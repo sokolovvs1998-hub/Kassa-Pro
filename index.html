@@ -1206,7 +1206,7 @@ function proProjection(horizon=30){
     DB.plans.forEach(p=>{
       if(p.lastDone===ym||!Number.isFinite(Number(p.sum))||Number(p.sum)<=0)return;
       const d=effDate(p,base.getFullYear(),base.getMonth());
-      if(d<today){if(m!==0)return;d.setTime(today.getTime());}
+      if(d<today){if(m!==0||p.type==='inc')return;d.setTime(today.getTime());}
       const day=Math.round((d-today)/86400000);
       if(day<=horizon)events.push({day,date:proISO(d),name:p.name,type:p.type,sum:Number(p.sum)});
     });
