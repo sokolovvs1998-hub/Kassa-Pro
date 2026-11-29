@@ -10,8 +10,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="КАССА PRO">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-192.png">
-<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
 <style>
   :root{
     --bg:#EFF2EE; --card:#FFFFFF; --ink:#16241F; --ink2:#5C6B63;
@@ -2561,6 +2561,7 @@ faqWrap.onclick = e => { if (e.target===faqWrap) faqWrap.classList.remove('open'
 // ============ ИМПОРТ ВЫПИСКИ ИЗ БАНКА ============
 const bankWrap = $('bankWrap');
 let bankPending = [];
+let proImportTarget=null;
 const BANK_CATS = [
   [/пятерочк|пятёрочк|магнит|перекрест|лента|ашан|дикси|вкусвилл|окей|spar|метро|светофор|верный|продукт|супермарк|grocer/i, 'Еда'],
   [/кафе|ресторан|кофе|coffee|бар |бургер|burger|kfc|макдон|вкусно|шаурм|суши|пицц|pizza|додо|теремок|столов/i, 'Кафе'],
@@ -2737,6 +2738,7 @@ function parseBankCsv(text){
   let iSum = find(/сумма.?операции/, /сумма.?платеж/, /^сумма/, /amount/);
   const iDesc = find(/описание/, /назначение/, /категория/, /контрагент/, /детали/, /операция/, /description|merchant/);
   const iStatus = find(/статус|status/);
+  const iDirection = find(/тип операции|направление|вид операции|^тип$|^direction$|^type$/);
   if (iDate < 0 || iSum < 0) return {err: 'Не нашёл колонки «Дата» и «Сумма». Проверь, что это CSV-выписка с заголовками.'};
   const res = [];
   for (let k = hIdx+1; k < lines.length; k++){
@@ -2749,11 +2751,13 @@ function parseBankCsv(text){
     if ((m = dRaw.match(/^(\d{2})\.(\d{2})\.(\d{4})/))) iso = m[3]+'-'+m[2]+'-'+m[1];
     else if ((m = dRaw.match(/^(\d{4})-(\d{2})-(\d{2})/))) iso = m[1]+'-'+m[2]+'-'+m[3];
     if (!iso) continue;
-    const sRaw = (cells[iSum]||'').replace(/\s|\u00a0/g,'').replace(',','.');
-    const val = parseFloat(sRaw);
+    const sRaw = (cells[iSum]||'').trim().replace(/[\s\u00a0\u202f]/g,'').replace('−','-').replace(',','.');
+    if(!/^[+-]?\d+(\.\d+)?$/.test(sRaw)) continue;
+    const val = Number(sRaw);
     if (!val || isNaN(val)) continue;
     const desc = iDesc >= 0 ? (cells[iDesc]||'').slice(0,60) : '';
-    const type = val < 0 ? 'exp' : 'inc';
+    const direction=iDirection>=0?String(cells[iDirection]||'').trim().toLowerCase():'';
+    const type = /расход|списан|дебет|debit|outgoing/.test(direction)?'exp':/доход|зачислен|приход|credit|incoming/.test(direction)?'inc':val < 0 ? 'exp' : 'inc';
     res.push({
       date: iso, type, sum: Math.abs(val),
       cat: type==='exp' ? autoCat(desc) : 'Другое',
@@ -2872,7 +2876,10 @@ async function pdfToText(file){
 
 $('bankFile').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
+  bankPending=[]; $("bankImportBtn").style.display="none";
+  const selectedBank=bankPick, selectedAccount=bankAccPick;
   const handle = (text, isPdf) => {
+    if(selectedBank!==bankPick||selectedAccount!==bankAccPick){$("bankResult").textContent="Банк или счёт изменился. Выбери файл заново.";return;}
     const p = isPdf ? parseBankText(text) : parseBankCsv(text);
     if (p.err){ $('bankResult').innerHTML = '<div class="plans-empty">⚠️ '+p.err+'</div>'; return; }
     if (!p.rows.length){ $('bankResult').innerHTML = '<div class="plans-empty">⚠️ Не нашёл операций в файле. Если это PDF-скан (картинка) — прочитать не получится. Попробуй выгрузить CSV, инструкция в FAQ.</div>'; return; }
@@ -2885,12 +2892,12 @@ $('bankFile').onchange = e => {
     const accOf = t => t.src || t.dst || '';
     const plainKey = (t, bank, acc) =>
       t.date+'|'+t.type+'|'+t.sum+'|'+String(t.note||'').trim().toLowerCase()+'|'+(bank||'')+'|'+(acc||'');
-    const refKey = (ref, bank, acc) => 'ref|'+(bank||'')+'|'+(acc||'')+'|'+ref;
+    const refKey = (t, bank, acc) => 'ref|'+(bank||'')+'|'+(acc||'')+'|'+t.date+'|'+t.type+'|'+t.sum+'|'+t.ref;
 
     const haveRefs = new Set();
     const haveCount = new Map();
     DB.txs.forEach(t => {
-      if (t.ref) haveRefs.add(refKey(t.ref, t.bank, accOf(t)));
+      if (t.ref) haveRefs.add(refKey(t, t.bank, accOf(t)));
       else {
         const k = plainKey(t, t.bank, accOf(t));
         haveCount.set(k, (haveCount.get(k)||0) + 1);
@@ -2903,7 +2910,7 @@ $('bankFile').onchange = e => {
     p.rows.forEach(r => {
       r.bank = bankPick;
       if (r.ref){
-        const rk = refKey(r.ref, bankPick, bankAccPick);
+        const rk = refKey(r, bankPick, bankAccPick);
         if (haveRefs.has(rk)){ dup++; return; }
         haveRefs.add(rk);
         bankPending.push(r);
@@ -2916,6 +2923,7 @@ $('bankFile').onchange = e => {
       if (used < already){ dup++; return; }   // столько таких уже записано
       bankPending.push(r);
     });
+    proImportTarget={bank:bankPick,account:bankAccPick};
     const exp = bankPending.filter(r=>r.type==='exp').length;
     const inc = bankPending.filter(r=>r.type==='inc').length;
     const sExp = bankPending.filter(r=>r.type==='exp').reduce((s,r)=>s+r.sum,0);
@@ -2965,6 +2973,8 @@ $('bankFile').onchange = e => {
   e.target.value = '';
 };
 $('bankImportBtn').onclick = () => {
+  if(!bankPending.length||!proImportTarget||proImportTarget.bank!==bankPick||proImportTarget.account!==bankAccPick){alert('Выбери выписку заново: банк или счёт изменился.');return;}
+  if(!confirm('Добавить '+bankPending.length+' операций? Проверь суммы доходов и расходов перед импортом.'))return;
   // если банк принёс категорию, которой нет в приложении — заводим её
   const known = new Set(getCats('exp').map(c=>c.n));
   const ICO = {'Наличные':'💵','Переводы':'↔️'};
