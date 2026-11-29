@@ -468,7 +468,7 @@ body[data-font="xl"] h2,body[data-font="xl"] .pro-block h3{font-size:22px}
       <input type="text" id="searchIn" placeholder="🔍 Поиск по всем записям…">
       <button class="search-clear" id="searchClear" aria-label="Очистить">✕</button>
     </div>
-    <div class="pro-block" id="proTransferReview"></div><div id="history"></div>
+    <div class="pro-block" id="proTransferReview"></div><button class="pro-switch" id="proHistoryAdd" style="width:100%;margin:8px 0">＋ Записать операцию</button><div id="history"></div>
   </div>
 
   <div id="proPlanView" style="display:none"><section id="proPlanning" class="pro-plans"></section></div>
@@ -481,7 +481,7 @@ body[data-font="xl"] h2,body[data-font="xl"] .pro-block h3{font-size:22px}
       <div class="balance num" id="mixTotal" style="color:var(--ink);margin-bottom:0">0 ₽</div>
     </div>
     <h2>Из чего состоит</h2>
-    <div id="capList"></div><div class="pro-block" id="proGoals"></div>
+    <div class="backup"><button id="proNewAccount">＋ Новый счёт</button><button id="proWalletEdit">Изменить наличные</button></div><div id="capList"></div><div class="pro-block" id="proGoals"></div>
     <p class="hint">Тапни по счёту, чтобы изменить его. Инвестиции считаются по текущей стоимости, если она указана.</p>
   </div>
 
@@ -1301,6 +1301,8 @@ $('proMode').onchange=()=>{DB.settings.proSimple=$('proMode').checked;save();ren
 
 // ---- Капитал ----
 function renderCapital(){
+  $('proNewAccount').onclick=()=>openAccSheet(null);
+  $('proWalletEdit').onclick=()=>$('handEditBtn').click();
   const mix = DB.settings.mix;
   const groups = [
     {k:'hand', i:'👛', n:'Кошелёк и счета'},
@@ -1901,6 +1903,7 @@ function renderProTransfers(){
 }
 function proTransferCandidates(txs){const inc=txs.filter(t=>t.type==='inc'&&t.dst&&t.bank&&/перевод|transfer|сбп|между счет/i.test(t.note||''));return txs.filter(t=>t.type==='exp'&&t.src&&t.bank&&/перевод|transfer|сбп|между счет/i.test(t.note||'')).map(e=>({e,matches:inc.filter(i=>i.dst!==e.src&&i.date===e.date&&Math.round(i.sum*100)===Math.round(e.sum*100))})).filter(x=>x.matches.length===1).filter((x,_,all)=>all.filter(y=>y.matches[0].id===x.matches[0].id).length===1).map(x=>({out:x.e,in:x.matches[0]}));}
 function renderHistory(scope){
+  $('proHistoryAdd').onclick=()=>$('addBtn').click();
   const hist = $('history');
   let list = scope;
   if (searchQ){
@@ -2511,6 +2514,7 @@ $('nextM').onclick = () => {
 
 // ============ ДАННЫЕ ============
 function download(name, content, mime){
+  if(window.KassaAndroid&&typeof window.KassaAndroid.exportText==='function'){window.KassaAndroid.exportText(name,content,mime);return;}
   const blob = new Blob([content], {type:mime});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -3006,7 +3010,7 @@ $('bankCancelBtn').onclick = () => bankWrap.classList.remove('open');
 bankWrap.onclick = e => { if (e.target===bankWrap) bankWrap.classList.remove('open'); };
 $('bankPickBtn').onclick = () => $('bankFile').click();
 // подгружаем библиотеку чтения PDF по требованию
-const PDF_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+const PDF_CDN = window.KassaAndroid ? './vendor/' : 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 function loadPdfLib(){
   if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
   return new Promise((res, rej) => {
@@ -3334,7 +3338,7 @@ function renderSettings(){
 })();
 
 // ============ ОФЛАЙН ============
-if ('serviceWorker' in navigator){
+if (!window.KassaAndroid && 'serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').catch(()=>{});
 }
 
