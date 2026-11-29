@@ -30,11 +30,31 @@ jobs:
       - name: Check JavaScript
         run: |
           node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.slice(s.indexOf('<script>\\n')+9,s.lastIndexOf('</script>')))"
-      - name: Build debug APK
+      - name: Check permanent key is configured
+        run: test -s android/signing-key.enc || { echo "Generate permanent signing key before building."; exit 1; }
+      - name: Build unsigned release APK
         working-directory: android
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon assembleRelease
+      - name: Sign and verify APK
+        shell: bash
+        env:
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          WRAP_PASSWORD: ${{ secrets.KEY_WRAP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/kassapro.p12"' EXIT
+          printf '%s\n' "$WRAP_PASSWORD" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --output "$RUNNER_TEMP/kassapro.p12" --decrypt android/signing-key.enc
+          SIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          test -x "$SIGNER"
+          mkdir -p dist
+          "$SIGNER" sign --ks "$RUNNER_TEMP/kassapro.p12" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out dist/Kassa-Pro.apk android/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$SIGNER" verify --verbose --print-certs dist/Kassa-Pro.apk
+          (cd dist && sha256sum Kassa-Pro.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: Kassa-Pro-test-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Kassa-Pro-signed-APK
+          path: dist/
           if-no-files-found: error
