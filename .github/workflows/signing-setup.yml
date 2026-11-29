@@ -1,0 +1,43 @@
+name: Generate permanent Android signing key
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: signing-key-setup
+  cancel-in-progress: false
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    env:
+      STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Generate once and encrypt
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e android/signing-key.enc || { echo "Permanent key already exists. Refusing rotation."; exit 1; }
+          test "${#STORE_PASSWORD}" -ge 20
+          test "$STORE_PASSWORD" = "$KEY_PASSWORD"
+          test "$KEY_ALIAS" = kassapro
+          umask 077
+          keytool -genkeypair -storetype PKCS12 -keystore "$RUNNER_TEMP/kassapro.p12" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD -alias "$KEY_ALIAS" -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Kassa Pro"
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 1000000 -md sha256 -pass env:STORE_PASSWORD -in "$RUNNER_TEMP/kassapro.p12" -out android/signing-key.enc
+          keytool -list -keystore "$RUNNER_TEMP/kassapro.p12" -storepass:env STORE_PASSWORD -alias "$KEY_ALIAS" -v | grep 'SHA256:'
+          rm -f "$RUNNER_TEMP/kassapro.p12"
+      - name: Save encrypted key
+        run: |
+          git config user.name "Kassa signing setup"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android/signing-key.enc
+          git commit -m "Store encrypted permanent Android signing key"
+          git push origin HEAD:main
