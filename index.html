@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>КАССА PRO — учёт денег</title>
-<meta name="theme-color" content="#16241F">
+<meta name="theme-color" content="#102436">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -314,6 +314,54 @@ h2{font-size:15px;text-transform:none;letter-spacing:.1px;margin-top:26px;color:
 .pro-simple #monthView h2[data-sec="six"],.pro-simple #monthView h2[data-sec="six"]+div,.pro-simple #monthView h2[data-sec="subs"],.pro-simple #monthView h2[data-sec="subs"]+div,.pro-simple #monthView h2[data-sec="advice"],.pro-simple #monthView h2[data-sec="advice"]+div,.pro-simple #monthView h2[data-sec="cal"],.pro-simple #monthView h2[data-sec="cal"]+div{display:none!important}
 @media(min-width:700px){main{padding:24px 32px}.pro-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.pro-actions{grid-template-columns:repeat(4,minmax(0,1fr))}}
 button:focus-visible,[role=button]:focus-visible{outline:3px solid #46a8ce;outline-offset:3px}
+/* 2.2 — compact mobile shell, task-based navigation */
+body{max-width:760px;background:var(--bg)}
+header{background:none;color:var(--ink);box-shadow:none;border-radius:0;padding:calc(12px + env(safe-area-inset-top)) 18px 0}
+.pro-brand{color:var(--ink);margin-bottom:14px;font-size:17px;letter-spacing:-.3px}
+.pro-brand small{color:var(--ink2);letter-spacing:1px;font-size:10px}
+.month-nav{margin:0;justify-content:center;gap:10px}
+.month-nav button{background:var(--card);border:1px solid var(--line);color:var(--ink);width:34px;height:34px}
+.month-name{flex:1;text-align:center;font-size:14px}
+header>.balance-label,header>.balance,header>.wallet-line,header>.savings-line,header>.totals,header>.forecast{display:none!important}
+main{padding:14px 16px 30px}
+.pro-panel{padding:0;border:none;background:none;margin:0}
+.pro-hero{background:linear-gradient(120deg,#102c3e,#22556a);color:#fff;border-radius:24px;padding:20px;position:relative;overflow:hidden}
+.pro-hero:after{content:'';position:absolute;right:-45px;top:-65px;width:180px;height:180px;border:1px solid #ffffff25;border-radius:50%;pointer-events:none}
+.pro-hero .pro-kicker{color:#c5e0ea}
+.pro-hero .pro-big{font-size:36px;line-height:1.15}
+.pro-hero-foot{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px;border-top:1px solid #ffffff26;padding-top:14px}
+.pro-hero-foot strong{display:block;font-size:17px;overflow-wrap:anywhere}
+.pro-actions{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:18px 0}
+.pro-actions button{border:none;background:transparent;font-size:11px;font-weight:600;padding:0;min-width:0}
+.pro-actions button svg{display:block;width:46px;height:46px;padding:12px;margin:0 auto 7px;background:var(--card);border:1px solid var(--line);border-radius:16px;stroke:var(--ink);fill:none;stroke-width:1.8}
+.pro-block{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin-top:12px}
+.pro-block h3{font-size:15px;margin-bottom:12px}
+.pro-flow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pro-flow strong{display:block;font-size:21px;letter-spacing:-.5px;overflow-wrap:anywhere}
+.pro-flow .pro-kicker{font-size:12px}
+.pro-track{height:7px;display:flex;overflow:hidden;border-radius:8px;background:var(--bg);margin:15px 0 9px}
+.pro-track i{height:100%}
+.pro-caption{font-size:12px;color:var(--ink2);line-height:1.5}
+.pro-empty{padding:12px 0;color:var(--ink2);font-size:13px;line-height:1.5}
+.pro-row{display:flex;align-items:center;gap:10px;margin:12px 0;font-size:13px}
+.pro-row span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pro-row strong{white-space:nowrap}
+.pro-mini{height:5px;border-radius:5px;background:var(--bg);overflow:hidden}
+.pro-mini i{height:100%;display:block;background:var(--sav);border-radius:5px}
+.pro-link{background:none;border:0;color:var(--ink);font:inherit;font-size:12px;text-decoration:underline;cursor:pointer;padding:8px 0}
+.mode-tabs{width:min(calc(100% - 20px),600px);bottom:calc(8px + env(safe-area-inset-bottom));border-radius:20px}
+.mode-tabs button{font-size:10px;min-height:55px;padding:7px 2px}
+.mode-tabs button svg{width:21px;height:21px;display:block;margin:0 auto 5px;fill:none;stroke:currentColor;stroke-width:1.8}
+.mode-tabs button.on{color:var(--sav);background:var(--sav-bg)}
+.fab{display:none!important}
+body.pro-home #monthView>h2,body.pro-home #monthView>h2+div{display:none!important}
+body.pro-home #monthView>#dueBox{display:none}
+body.pro-ledger #proDashboard,body.pro-ledger #monthView>#dueBox{display:none}
+body.pro-ledger #monthView>h2:not([data-sec=proHistory]),body.pro-ledger #monthView>h2:not([data-sec=proHistory])+div{display:none!important}
+body.pro-ledger #monthView>h2[data-sec=proHistory],body.pro-ledger #monthView>h2[data-sec=proHistory]+div{display:block!important}
+body.pro-tools #proDashboard{display:none}
+body.pro-tools #monthView>h2[data-sec=proHistory],body.pro-tools #monthView>h2[data-sec=proHistory]+div{display:none!important}
+.pro-simple .pro-extra{display:none}
 </style>
 </head>
 <body>
@@ -330,9 +378,9 @@ button:focus-visible,[role=button]:focus-visible{outline:3px solid #46a8ce;outli
   </div>
   <div class="mode-tabs">
     <button id="tabMonth" class="on">Главная</button>
-    <button id="tabYear">Аналитика</button>
+    <button id="tabHistory">История</button><button id="tabYear">Аналитика</button>
     <button id="tabCap">Капитал</button>
-    <button id="tabSet">Настройки</button>
+    <button id="tabSet">Ещё</button>
   </div>
   <div class="balance-label" id="handEditBtn" role="button" style="cursor:pointer">👛 На руках (переходит из месяца в месяц) · изменить</div>
   <div class="balance num" id="wallet">0 ₽</div>
@@ -376,7 +424,7 @@ button:focus-visible,[role=button]:focus-visible{outline:3px solid #46a8ce;outli
     <h2 data-sec="chart">Расходы по категориям <span class="h-btns"><button id="budgetBtn">Лимиты</button></span></h2>
     <div class="card" id="chart"><div class="plans-empty">В этом месяце расходов пока нет.</div></div>
 
-    <h2>Операции</h2>
+    <h2 data-sec="proHistory">Операции</h2>
     <div class="search-box">
       <input type="text" id="searchIn" placeholder="🔍 Поиск по всем записям…">
       <button class="search-clear" id="searchClear" aria-label="Очистить">✕</button>
@@ -865,6 +913,7 @@ let viewYear, viewMonth, viewMode = 'month';
 let formType = 'exp', formCat = BASE_CATS.exp[0].n, formAcc = '';
 let planType = 'exp', editingId = null, editingAccId = null, accKind = 'sav';
 let searchQ = '';
+let proPage='home';
 
 const CURRENCIES = ['₽','$','€'];
 
@@ -1045,6 +1094,9 @@ window.addEventListener('unhandledrejection', e => {
 
 // ============ ОТРИСОВКА ============
 function render(){
+  document.body.classList.toggle('pro-home',viewMode==='month'&&proPage==='home');
+  document.body.classList.toggle('pro-ledger',viewMode==='month'&&proPage==='ledger');
+  document.body.classList.toggle('pro-tools',viewMode==='month'&&proPage==='tools');
   document.body.classList.toggle("pro-simple",!!DB.settings.proSimple);
   $("proMode").textContent=DB.settings.proSimple?"Простой режим · включить расширенный":"Расширенный режим · включить простой";
   const isYear = viewMode==='year';
@@ -1054,7 +1106,8 @@ function render(){
   $('yearView').style.display  = isYear ? 'block' : 'none';
   $('capView').style.display   = isCap ? 'block' : 'none';
   $('setView').style.display   = isSet ? 'block' : 'none';
-  $('tabMonth').className = (!isYear && !isCap && !isSet) ? 'on' : '';
+  $('tabMonth').className = (!isYear && !isCap && !isSet && proPage==='home') ? 'on' : '';
+  $('tabHistory').className = (!isYear && !isCap && !isSet && proPage==='ledger')?'on':'';
   $('tabYear').className  = isYear ? 'on' : '';
   $('tabCap').className   = isCap ? 'on' : '';
   $('tabSet').className   = isSet ? 'on' : '';
@@ -1116,25 +1169,33 @@ function render(){
   }
 }
 
+const proIcon=(name)=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+({plus:'<path d="M12 5v14M5 12h14"/>',bank:'<path d="M3 9l9-5 9 5M5 10v8m5-8v8m4-8v8m5-8v8M3 20h18"/>',wallet:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M16 11h5v4h-5z"/>',more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',home:'<path d="M3 11l9-8 9 8v10h-6v-7H9v7H3z"/>',history:'<path d="M4 6h16M4 12h16M4 18h16"/><path d="M7 3v6m10 0v6M8 15v6"/>',chart:'<path d="M4 20V10m5 10V4m5 16V13m5 7V7M2 20h20"/>'}[name]||'')+'</svg>';
 function renderProDashboard(inc,exp){
-  const capital=handTotal()+kindTotal('sav')+DB.accounts.filter(a=>a.kind==='inv').reduce((sum,a)=>sum+(a.value>0?a.value*rateOf(a.cur||DB.settings.cur):accBalanceBase(a)),0);
+  const scope=monthTx(viewYear,viewMonth), liquid=handTotal(), saved=kindTotal('sav');
+  const invested=DB.accounts.filter(a=>a.kind==='inv').reduce((sum,a)=>sum+(a.value>0?a.value*rateOf(a.cur||DB.settings.cur):accBalanceBase(a)),0);
+  const cats=new Map();scope.filter(t=>t.type==='exp').forEach(t=>cats.set(t.cat,(cats.get(t.cat)||0)+t.sum));
+  const top=[...cats].sort((a,b)=>b[1]-a[1]).slice(0,4);
+  const recent=[...scope].sort((a,b)=>b.date.localeCompare(a.date)||String(b.id).localeCompare(String(a.id))).slice(0,4);
+  const pct=inc+exp>0?inc/(inc+exp)*100:0;
+  const now=new Date(), isCurrent=now.getFullYear()===viewYear&&now.getMonth()===viewMonth;
   const days=new Date(viewYear,viewMonth+1,0).getDate();
-  const now=new Date(), current=now.getFullYear()===viewYear&&now.getMonth()===viewMonth;
-  const elapsed=current?now.getDate():days;
-  const prev=new Date(viewYear,viewMonth-1,1);
-  const prevExp=monthTx(prev.getFullYear(),prev.getMonth()).filter(t=>t.type==='exp').reduce((s,t)=>s+t.sum,0);
-  const months=Array.from({length:6},(_,i)=>{const d=new Date(viewYear,viewMonth-5+i,1),tx=monthTx(d.getFullYear(),d.getMonth());return {m:MONTHS[d.getMonth()].slice(0,3),inc:tx.filter(t=>t.type==='inc').reduce((s,t)=>s+t.sum,0),exp:tx.filter(t=>t.type==='exp').reduce((s,t)=>s+t.sum,0)}});
-  const max=Math.max(1,...months.flatMap(m=>[m.inc,m.exp]));
-  const limits=Object.entries(DB.budgets).filter(([k,v])=>Number(v)>0);
-  const totalLimit=limits.reduce((s,[k,v])=>s+Number(v),0);
-  const scope=monthTx(viewYear,viewMonth);
-  const budgetSpent=scope.filter(t=>t.type==='exp'&&limits.some(([k])=>k===t.cat)).reduce((s,t)=>s+t.sum,0);
-  const metric=(label,value)=>'<div class="pro-metric"><div class="pro-kicker">'+label+'</div><strong class="num">'+esc(value)+'</strong></div>';
-  $('proDashboard').innerHTML='<div class="pro-kicker">Общий капитал · текущий</div><div class="pro-big num">'+esc(fmt(capital))+'</div><div class="pro-grid">'+metric('Денежный поток',signFmt(inc-exp))+metric('Доля свободных доходов',inc>0?Math.round((inc-exp)/inc*100)+'%':'—')+metric('Расходы в день',fmt(exp/elapsed))+metric('Лимиты: остаток',totalLimit?fmt(totalLimit-budgetSpent):'Не заданы')+'</div><div class="pro-kicker">Доходы и расходы · 6 месяцев</div><div class="pro-bars">'+months.map(m=>'<div class="pro-bar" title="'+esc(m.m+' · '+fmt(m.inc)+' / '+fmt(m.exp))+'"><i style="height:'+Math.max(0,m.inc/max*100)+'%;background:var(--inc)"></i><i style="height:'+Math.max(0,m.exp/max*100)+'%;background:var(--exp)"></i></div>').join('')+'</div><div class="pro-labels">'+months.map(m=>'<span>'+m.m+'</span>').join('')+'</div><p class="hint">Доходы — зелёные, расходы — красные. '+(prevExp?'Расходы прошлого полного месяца: '+esc(fmt(prevExp)):'Нет расходов за предыдущий месяц.')+'</p><div class="pro-actions"><button id="proAdd">＋ Операция</button><button id="proBank">↓ Выписка</button><button id="proHistory">История</button><button id="proBackup">Резервная копия</button></div>';
+  const avg=exp/(isCurrent?now.getDate():days);
+  const limit=Object.entries(DB.budgets).filter(([k,v])=>Number(v)>0);
+  const totalLimit=limit.reduce((sum,[k,v])=>sum+Number(v),0), used=scope.filter(t=>t.type==='exp'&&limit.some(([k])=>k===t.cat)).reduce((sum,t)=>sum+t.sum,0);
+  const action=(id,icon,label)=>'<button id="'+id+'">'+proIcon(icon)+label+'</button>';
+  $('proDashboard').innerHTML='<div class="pro-hero"><div class="pro-kicker">Доступно сейчас</div><div class="pro-big num">'+esc(fmt(liquid))+'</div><div class="pro-hero-foot"><div><div class="pro-kicker">Накопления</div><strong>'+esc(fmt(saved))+'</strong></div><div><div class="pro-kicker">Инвестиции</div><strong>'+esc(fmt(invested))+'</strong></div></div></div>'+
+  '<div class="pro-actions">'+action('proAdd','plus','Записать')+action('proBank','bank','Выписка')+action('proAccounts','wallet','Счета')+action('proTools','more','Управление')+'</div>'+
+  '<div class="pro-block"><h3>Деньги за месяц</h3><div class="pro-flow"><div><div class="pro-kicker">Доходы</div><strong style="color:var(--inc)">'+esc(fmt(inc))+'</strong></div><div><div class="pro-kicker">Расходы</div><strong style="color:var(--exp)">'+esc(fmt(exp))+'</strong></div></div><div class="pro-track">'+(inc+exp>0?'<i style="width:'+pct+'%;background:var(--inc)"></i><i style="width:'+(100-pct)+'%;background:var(--exp)"></i>':'')+'</div><div class="pro-row"><span>Разница доходов и расходов</span><strong>'+esc(signFmt(inc-exp))+'</strong></div></div>'+
+  '<div class="pro-block"><h3>Куда уходят деньги</h3>'+(top.length?top.map(([k,v])=>'<div class="pro-row"><span>'+esc(k)+'</span><strong>'+esc(fmt(v))+'</strong></div><div class="pro-mini"><i style="width:'+Math.min(100,v/exp*100)+'%"></i></div>').join(''):'<div class="pro-empty">Пока нет расходов. Добавь операцию или загрузи выписку.</div>')+'<button class="pro-link" id="proAnalytics">Вся аналитика →</button></div>'+
+  '<div class="pro-block pro-extra"><h3>Контроль бюджета</h3><div class="pro-row"><span>Расходы в день</span><strong>'+esc(fmt(avg))+'</strong></div><div class="pro-row"><span>Остаток по лимитам</span><strong>'+esc(totalLimit?fmt(totalLimit-used):'Не заданы')+'</strong></div><button class="pro-link" id="proLimits">Настроить лимиты →</button></div>'+
+  '<div class="pro-block"><h3>Последние операции</h3>'+(recent.length?recent.map(t=>'<div class="pro-row"><span>'+esc(t.date.slice(8,10)+'.'+t.date.slice(5,7)+' · '+txLabel(t))+'</span><strong>'+esc((t.type==='inc'?'+':t.type==='exp'?'−':'')+fmt(t.sum))+'</strong></div>').join(''):'<div class="pro-empty">История пока пуста.</div>')+'<button class="pro-link" id="proHistory">Открыть историю →</button></div>';
   $('proAdd').onclick=()=>$('addBtn').click();
   $('proBank').onclick=()=>$('bankBtn').click();
-  $('proBackup').onclick=()=>$('exportBtn').click();
-  $('proHistory').onclick=()=>{const section=SECS.find(s=>s.key==='Операции');if(section){DB.settings.collapsed[section.key]=false;section.apply();save();}$('searchIn').scrollIntoView({block:'center'});$('searchIn').focus();};
+  $('proAccounts').onclick=()=>{viewMode='cap';render();window.scrollTo(0,0);};
+  $('proTools').onclick=()=>{proPage='tools';viewMode='month';render();window.scrollTo(0,0);};
+  $('proHistory').onclick=()=>$('tabHistory').click();
+  $('proAnalytics').onclick=()=>$('tabYear').click();
+  $('proLimits').onclick=()=>$('budgetBtn').click();
 }
 $('proMode').onclick=()=>{DB.settings.proSimple=!DB.settings.proSimple;save();render();};
 
@@ -2315,10 +2376,12 @@ $('budgetSaveBtn').onclick = () => {
 };
 
 // ============ ВКЛАДКИ И МЕСЯЦЫ ============
-$('tabMonth').onclick = () => { viewMode='month'; render(); };
+$('tabMonth').onclick = () => { proPage='home';viewMode='month';render();window.scrollTo(0,0); };
+$('tabHistory').onclick=()=>{proPage='ledger';viewMode='month';render();window.scrollTo(0,0);};
 $('tabYear').onclick  = () => { viewMode='year';  render(); };
 $('tabCap').onclick   = () => { viewMode='cap';   render(); };
-$('tabSet').onclick   = () => { viewMode='set';   render(); };
+$('tabSet').onclick   = () => { viewMode='set';render();window.scrollTo(0,0); };
+[['tabMonth','home','Главная'],['tabHistory','history','История'],['tabYear','chart','Аналитика'],['tabCap','wallet','Капитал'],['tabSet','more','Ещё']].forEach(([id,ico,label])=>{$(id).innerHTML=proIcon(ico)+label;});
 $('prevM').onclick = () => {
   if (viewMode==='year'){ viewYear--; }
   else { viewMonth--; if (viewMonth<0){ viewMonth=11; viewYear--; } }
