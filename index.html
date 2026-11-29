@@ -380,6 +380,16 @@ body[data-font="xl"] h2,body[data-font="xl"] .pro-block h3{font-size:22px}
 .pro-settings-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0}
 .pro-settings-row select{max-width:55%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px;font:inherit}
 .pro-hero .pro-link{color:#e0f5ff}
+.pro-settings-row{min-height:52px;margin:0;padding:10px 0;border-bottom:1px solid var(--line)}
+.pro-settings-row:last-child{border-bottom:0}.pro-settings-row label{flex:1;font-size:inherit;line-height:1.35}
+.pro-settings-row input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:0 0 48px;width:48px;height:28px;border:0;border-radius:20px;background:var(--line);position:relative;cursor:pointer;transition:background .18s;margin:0}
+.pro-settings-row input[type=checkbox]:before{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0003;transition:transform .18s}
+.pro-settings-row input[type=checkbox]:checked{background:#228968}
+.pro-settings-row input[type=checkbox]:checked:before{transform:translateX(20px)}
+.pro-settings-row input[type=checkbox]:focus-visible{outline:3px solid #46a8ce;outline-offset:3px}
+#secChips{display:block}#secChips .pro-settings-row{width:100%}
+#setView .backup button{min-height:48px;border-width:1px;padding:12px;font-size:14px}
+.pro-plan-edit{min-height:38px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -490,8 +500,8 @@ body[data-font="xl"] h2,body[data-font="xl"] .pro-block h3{font-size:22px}
   </div>
 
   <div id="setView" style="display:none">
-    <h2>Режим приложения</h2><div class="card"><button class="pro-switch" id="proMode">Переключить режим</button><p class="hint">Простой режим скрывает второстепенные блоки на главной, не удаляя данные.</p></div>
-    <h2>Внешний вид и конфиденциальность</h2><div class="card"><div class="pro-settings-row"><label for="proFont">Размер шрифта</label><select id="proFont"><option value="normal">Обычный</option><option value="large">Крупный</option><option value="xl">Очень крупный</option></select></div><div class="pro-settings-row"><label for="proPrivacy">Скрывать суммы главной</label><input type="checkbox" id="proPrivacy"></div><div class="pro-settings-row"><label for="proShowCats">Категории на главной</label><input type="checkbox" id="proShowCats"></div><div class="pro-settings-row"><label for="proShowRecent">Последние операции</label><input type="checkbox" id="proShowRecent"></div><div class="pro-settings-row"><label for="proShowBudget">Контроль бюджета</label><input type="checkbox" id="proShowBudget"></div><button class="pro-switch" id="proOpenCapital">Все счета и капитал</button></div>
+    <h2>Режим приложения</h2><div class="card"><div class="pro-settings-row"><label for="proMode">Простой режим</label><input type="checkbox" role="switch" id="proMode"></div><p class="hint">Простой режим скрывает второстепенные блоки на главной, не удаляя данные.</p></div>
+    <h2>Внешний вид и конфиденциальность</h2><div class="card"><div class="pro-settings-row"><label for="proFont">Размер шрифта</label><select id="proFont"><option value="normal">Обычный</option><option value="large">Крупный</option><option value="xl">Очень крупный</option></select></div><div class="pro-settings-row"><label for="proPrivacy">Скрывать суммы главной</label><input type="checkbox" role="switch" id="proPrivacy"></div><div class="pro-settings-row"><label for="proShowCats">Категории на главной</label><input type="checkbox" role="switch" id="proShowCats"></div><div class="pro-settings-row"><label for="proShowRecent">Последние операции</label><input type="checkbox" role="switch" id="proShowRecent"></div><div class="pro-settings-row"><label for="proShowBudget">Контроль бюджета</label><input type="checkbox" role="switch" id="proShowBudget"></div><button class="pro-switch" id="proOpenCapital">Все счета и капитал</button></div>
     <h2>Оформление</h2>
     <div class="backup">
       <button id="palBtn">🎨 Цветовая схема</button>
@@ -934,6 +944,7 @@ let formType = 'exp', formCat = BASE_CATS.exp[0].n, formAcc = '';
 let planType = 'exp', editingId = null, editingAccId = null, accKind = 'sav';
 let searchQ = '';
 let proPage='home';
+let proEditingPlan=null;
 
 const CURRENCIES = ['₽','$','€'];
 
@@ -1121,7 +1132,7 @@ function render(){
   document.body.classList.toggle('pro-ledger',viewMode==='month'&&proPage==='ledger');
   document.body.classList.toggle('pro-tools',viewMode==='month'&&proPage==='tools');
   document.body.classList.toggle("pro-simple",!!DB.settings.proSimple);
-  $("proMode").textContent=DB.settings.proSimple?"Простой режим · включить расширенный":"Расширенный режим · включить простой";
+  $("proMode").checked=!!DB.settings.proSimple;
   const isYear = viewMode==='year';
   const isCap  = viewMode==='cap';
   const isSet  = viewMode==='set';
@@ -1223,17 +1234,19 @@ function proProjection(horizon=30){
 }
 function proDebts(){return Array.isArray(DB.settings.proDebts)?DB.settings.proDebts:[];}
 function proNetCapital(){return handTotal()+kindTotal('sav')+DB.accounts.filter(a=>a.kind==='inv').reduce((s,a)=>s+(a.value>0?a.value*rateOf(a.cur||DB.settings.cur):accBalanceBase(a)),0)-proDebts().reduce((s,d)=>s+Number(d.balance||0),0);}
+function proPlanFact(year,month){const tx=monthTx(year,month);const sum=(items,type)=>items.filter(t=>t.type===type).reduce((n,t)=>n+Number(t.sum||0),0);return {income:sum(tx,'inc'),expense:sum(tx,'exp'),plannedIncome:sum(DB.plans,'inc'),plannedExpense:sum(DB.plans,'exp')};}
 function renderProPlanning(){
   const p=proProjection(), debts=proDebts();
+  const now=new Date(),pf=proPlanFact(now.getFullYear(),now.getMonth());
   const min=Math.min(0,...p.points.map(x=>x.balance)),max=Math.max(1,...p.points.map(x=>x.balance)),span=max-min||1;
   const coords=p.points.map((x,i)=>(12+x.day/30*296).toFixed(1)+','+(112-(x.balance-min)/span*96).toFixed(1)).join(' ');
   const row=(k,v)=>'<div class="pro-row"><span>'+esc(k)+'</span><strong class="pro-sensitive">'+esc(v)+'</strong></div>';
-  $('proPlanning').innerHTML='<div class="pro-block"><h3>План на ближайшие 30 дней</h3><div class="pro-kicker">Остаток по записанным планам</div><svg class="pro-chart" viewBox="0 0 320 132" role="img" aria-label="Прогноз остатка на 30 дней"><path d="M12 112H308" stroke="currentColor" opacity=".2"/><polyline points="'+coords+'" fill="none" stroke="#569bd9" stroke-width="2.5"/><text x="12" y="128">Сегодня</text><text x="260" y="128">30 дней</text></svg>'+row('Прогноз через 30 дней',fmt(p.points.at(-1).balance))+'<p class="pro-caption">Только записанные регулярные платежи, без незапланированных расходов.</p></div>'+
+  $('proPlanning').innerHTML='<div class="pro-block"><h3>План и факт · '+esc(MONTHS[now.getMonth()])+'</h3>'+row('Доходы по плану',fmt(pf.plannedIncome))+row('Получено',fmt(pf.income))+row('Расходы по плану',fmt(pf.plannedExpense))+row('Потрачено',fmt(pf.expense))+row('Разница расходов с планом',signFmt(pf.plannedExpense-pf.expense))+'<p class="pro-caption">План — сумма регулярных платежей. Факт — все записанные операции текущего месяца, поэтому незапланированные покупки тоже учитываются.</p></div>'+'<div class="pro-block"><h3>План на ближайшие 30 дней</h3><div class="pro-kicker">Остаток по записанным планам</div><svg class="pro-chart" viewBox="0 0 320 132" role="img" aria-label="Прогноз остатка на 30 дней"><path d="M12 112H308" stroke="currentColor" opacity=".2"/><polyline points="'+coords+'" fill="none" stroke="#569bd9" stroke-width="2.5"/><text x="12" y="128">Сегодня</text><text x="260" y="128">30 дней</text></svg>'+row('Прогноз через 30 дней',fmt(p.points.at(-1).balance))+'<p class="pro-caption">Только записанные регулярные платежи, без незапланированных расходов.</p></div>'+
   '<div class="pro-block"><h3>Ближайшие платежи</h3>'+(p.events.length?p.events.slice(0,15).map(e=>row(e.date.slice(5)+' · '+e.name,(e.type==='inc'?'+':'−')+fmt(e.sum))).join(''):'<p class="pro-empty">Добавь зарплату и обязательные платежи.</p>')+'<button class="pro-switch" id="proEditPlans">Управлять платежами</button></div>'+
   '<div class="pro-block"><h3>Бюджет до поступления</h3>'+row('Доступно',fmt(p.available))+row('Обязательные расходы',fmt(p.obligations))+row('Неснижаемый резерв',fmt(p.reserve))+row('Расчёт на день',p.next?fmt(p.daily):'Укажи доход')+'<div class="pro-form"><label for="proReserve">Резерв, который нельзя тратить</label><input id="proReserve" type="number" min="0" step="0.01" value="'+p.reserve+'"><button class="pro-switch" id="proSaveReserve">Сохранить резерв</button></div></div>'+
   '<div class="pro-block"><h3>Симулятор покупки</h3><div class="pro-form"><label for="proPurchase">Стоимость покупки</label><input id="proPurchase" type="number" min="0" step="0.01" placeholder="0"><div id="proPurchaseResult" aria-live="polite"></div></div><p class="pro-caption">Расчёт не создаёт операцию. Учитывает записанные обязательства и резерв.</p></div>'+
   '<div class="pro-block"><h3>Долги и чистый капитал</h3>'+row('Остаток долгов',fmt(debts.reduce((s,d)=>s+Number(d.balance),0)))+row('Чистый капитал',fmt(proNetCapital()))+debts.map((d,i)=>row(d.name,fmt(d.balance))+'<button class="pro-link pro-debt-edit" data-i="'+i+'">Изменить</button> · <button class="pro-link pro-debt-delete" data-i="'+i+'">Удалить</button>').join('')+'<div class="pro-form"><label for="proDebtName">Название кредита</label><input id="proDebtName" type="text" maxlength="80" placeholder="Кредит / ипотека"><label for="proDebtBalance">Остаток долга</label><input id="proDebtBalance" type="number" min="0" step="0.01"><button class="pro-switch" id="proDebtAdd">Добавить долг</button></div><p class="pro-caption">Остатки долгов обновляются вручную. Ежемесячные взносы добавляются в планы отдельно.</p></div>';
-  $('proEditPlans').onclick=()=>{proPage='tools';viewMode='month';render();$('addPlanBtn').scrollIntoView({block:'center'});};
+  $('proEditPlans').onclick=()=>{proPage='tools';viewMode='month';DB.settings.hidden.plans=false;DB.settings.collapsed.plans=false;applyAllSecs();render();$('addPlanBtn').scrollIntoView({block:'center'});};
   $('proSaveReserve').onclick=()=>{const v=Number($('proReserve').value);if(!Number.isFinite(v)||v<0)return;DB.settings.proReserve=v;save();render();};
   const simulate=()=>{const v=Number($('proPurchase').value);if(!Number.isFinite(v)||v<0)return;const left=p.free-v;$('proPurchaseResult').innerHTML=row('После покупки и резерва',fmt(left))+row('На день после покупки',p.next?fmt(Math.max(0,left/p.days)):'—')+'<p class="pro-caption">'+(left<0?'Покупка превышает расчётный свободный остаток.':'Покупка помещается в записанный план. Неучтённые расходы могут изменить результат.')+'</p>';};
   $('proPurchase').oninput=simulate;simulate();
@@ -1272,7 +1285,7 @@ function renderProDashboard(inc,exp){
   $('proAnalytics').onclick=()=>$('tabYear').click();
   $('proLimits').onclick=()=>$('budgetBtn').click();
 }
-$('proMode').onclick=()=>{DB.settings.proSimple=!DB.settings.proSimple;save();render();};
+$('proMode').onchange=()=>{DB.settings.proSimple=$('proMode').checked;save();render();};
 
 // ---- Капитал ----
 function renderCapital(){
@@ -1639,8 +1652,9 @@ function renderPlans(){
         <div class="plan-sub">${sub}</div>
       </div>
       <div class="plan-sum num ${p.type}">${p.type==='inc'?'+':'−'}${fmt(p.sum)}</div>
-      <button class="tx-del" data-id="${p.id}" aria-label="Удалить план">✕</button>
+      <button class="pro-plan-edit" data-id="${esc(p.id)}" aria-label="Изменить план">Изм.</button><button class="tx-del" data-id="${p.id}" aria-label="Удалить план">✕</button>
     </div>`;}).join('');
+  box.querySelectorAll('.pro-plan-edit').forEach(b=>b.onclick=()=>{const p=DB.plans.find(x=>x.id===b.dataset.id);if(!p)return;proEditingPlan=p.id;$('pname').value=p.name;$('psum').value=p.sum;$('pday').value=p.day;planShift=p.shift||'none';renderShiftChips();setPlanType(p.type);planWrap.classList.add('open');});
   box.querySelectorAll('.tx-del').forEach(b => b.onclick = () => {
     if (confirm('Удалить этот плановый платёж?')){
       DB.plans = DB.plans.filter(p=>p.id!==b.dataset.id);
@@ -2408,6 +2422,7 @@ function setPlanType(t){
 $('psegExp').onclick = () => setPlanType('exp');
 $('psegInc').onclick = () => setPlanType('inc');
 $('addPlanBtn').onclick = () => {
+  proEditingPlan=null;
   $('pname').value=''; $('psum').value=''; $('pday').value='';
   planShift = 'none';
   renderShiftChips();
@@ -2423,7 +2438,9 @@ $('planSaveBtn').onclick = () => {
   if (!name){ alert('Введи название'); return; }
   if (!sum || sum<=0){ alert('Введи сумму'); return; }
   if (!day || day<1 || day>31){ alert('Введи число месяца от 1 до 31'); return; }
-  DB.plans.push({ id: uid(), type: planType, name, sum, day, shift: planShift });
+  const record={id:uid(),type:planType,name,sum,day,shift:planShift};
+  if(proEditingPlan){const i=DB.plans.findIndex(p=>p.id===proEditingPlan);if(i>=0)DB.plans[i]={...DB.plans[i],...record,id:proEditingPlan};}else DB.plans.push(record);
+  proEditingPlan=null;
   save(); planWrap.classList.remove('open'); render();
 };
 
@@ -3271,13 +3288,9 @@ function renderSettings(){
   $('proPrivacy').onchange=()=>{DB.settings.proPrivacy=$('proPrivacy').checked;save();render();};
   [['proShowCats','category'],['proShowRecent','recent'],['proShowBudget','budget']].forEach(([id,k])=>{const w=DB.settings.proWidgets||(DB.settings.proWidgets={});$(id).checked=!w[k];$(id).onchange=()=>{w[k]=!$(id).checked;save();render();};});
   $('proOpenCapital').onclick=()=>{viewMode='cap';render();window.scrollTo(0,0);};
-  $('proMode').textContent=DB.settings.proSimple?'Простой режим · включить расширенный':'Расширенный режим · включить простой';
-  $('secChips').innerHTML = TOGGLABLE.map(s =>
-    `<button class="chip ${!DB.settings.hidden[s.k]?'sel':''}" data-k="${s.k}">${s.n}</button>`).join('');
-  $('secChips').querySelectorAll('.chip').forEach(ch => ch.onclick = () => {
-    DB.settings.hidden[ch.dataset.k] = !DB.settings.hidden[ch.dataset.k];
-    save(); applyAllSecs(); renderSettings();
-  });
+  $('proMode').checked=!!DB.settings.proSimple;
+  $('secChips').innerHTML=TOGGLABLE.map((item,i)=>'<div class="pro-settings-row"><label for="proSection'+i+'">'+esc(item.n)+'</label><input id="proSection'+i+'" type="checkbox" role="switch" data-k="'+esc(item.k)+'" '+(!DB.settings.hidden[item.k]?'checked':'')+'></div>').join('');
+  $('secChips').querySelectorAll('input').forEach(ch=>ch.onchange=()=>{DB.settings.hidden[ch.dataset.k]=!ch.checked;save();applyAllSecs();});
 }
 
 // ============ ТИШИНА В КОНСОЛИ ============
