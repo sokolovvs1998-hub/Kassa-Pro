@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>КАССА PRO — учёт денег</title>
 <meta name="theme-color" content="#16241F">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -286,11 +286,40 @@
     padding:12px 8px;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;
   }
   .hint{font-size:12px;color:var(--ink2);text-align:center;margin-top:10px;line-height:1.5}
+
+/* PRO — responsive dashboard */
+body{max-width:960px;margin:auto;min-height:100%;padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+header{background:linear-gradient(145deg,#102436,#1b3e52);padding:calc(16px + env(safe-area-inset-top)) 20px 22px;box-shadow:0 12px 32px #10243620}
+.pro-brand{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;font-size:18px;font-weight:800;letter-spacing:1.5px;color:#fff}
+.pro-brand small{font-size:10px;letter-spacing:2px;color:#a9d8cd}
+.mode-tabs{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(94%,580px);z-index:45;margin:0;background:var(--card);border:1px solid var(--line);box-shadow:0 8px 32px #0003;padding:5px;border-radius:20px}
+.mode-tabs button{color:var(--ink2);opacity:1;padding:12px 3px;font-size:12px;min-height:48px}
+.mode-tabs button.on{color:var(--ink);background:var(--bg)}
+.fab{bottom:calc(86px + env(safe-area-inset-bottom))}
+.card,.acc{border:1px solid var(--line);box-shadow:0 4px 18px #00000007;border-radius:20px}
+h2{font-size:15px;text-transform:none;letter-spacing:.1px;margin-top:26px;color:var(--ink);font-weight:700}
+.pro-panel{margin-bottom:16px;padding:18px;background:var(--card);border:1px solid var(--line);border-radius:22px}
+.pro-kicker{font-size:12px;color:var(--ink2);font-weight:600;margin-bottom:6px}
+.pro-big{font-size:28px;font-weight:800;letter-spacing:-.7px;overflow-wrap:anywhere}
+.pro-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}
+.pro-metric{border-radius:15px;background:var(--bg);padding:12px;min-width:0}
+.pro-metric strong{display:block;font-size:17px;overflow-wrap:anywhere}
+.pro-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0 0}
+.pro-actions button,.pro-switch{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:13px;font:inherit;font-weight:600;font-size:13px;padding:12px 6px;min-height:44px;cursor:pointer}
+.pro-bars{display:flex;gap:8px;height:96px;align-items:end;margin:12px 0 6px}
+.pro-bar{flex:1;min-width:0;height:100%;display:flex;align-items:end;justify-content:center;gap:3px;background:var(--bg);border-radius:8px;padding:4px}
+.pro-bar i{width:35%;border-radius:4px 4px 0 0}
+.pro-labels{display:flex;gap:8px;font-size:10px;color:var(--ink2)}
+.pro-labels span{flex:1;text-align:center}
+.pro-simple #monthView h2[data-sec="six"],.pro-simple #monthView h2[data-sec="six"]+div,.pro-simple #monthView h2[data-sec="subs"],.pro-simple #monthView h2[data-sec="subs"]+div,.pro-simple #monthView h2[data-sec="advice"],.pro-simple #monthView h2[data-sec="advice"]+div,.pro-simple #monthView h2[data-sec="cal"],.pro-simple #monthView h2[data-sec="cal"]+div{display:none!important}
+@media(min-width:700px){main{padding:24px 32px}.pro-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.pro-actions{grid-template-columns:repeat(4,minmax(0,1fr))}}
+button:focus-visible,[role=button]:focus-visible{outline:3px solid #46a8ce;outline-offset:3px}
 </style>
 </head>
 <body>
 
 <header>
+  <div class="pro-brand"><span>КАССА <small>PRO</small></span><small>ЛИЧНЫЕ ФИНАНСЫ</small></div>
   <div class="month-nav">
     <button id="prevM" aria-label="Назад">‹</button>
     <div class="month-name num" id="monthName"></div>
@@ -300,10 +329,10 @@
     </div>
   </div>
   <div class="mode-tabs">
-    <button id="tabMonth" class="on">Месяц</button>
-    <button id="tabYear">Год</button>
+    <button id="tabMonth" class="on">Главная</button>
+    <button id="tabYear">Аналитика</button>
     <button id="tabCap">Капитал</button>
-    <button id="tabSet">⚙️</button>
+    <button id="tabSet">Настройки</button>
   </div>
   <div class="balance-label" id="handEditBtn" role="button" style="cursor:pointer">👛 На руках (переходит из месяца в месяц) · изменить</div>
   <div class="balance num" id="wallet">0 ₽</div>
@@ -320,6 +349,7 @@
 
 <main>
   <div id="monthView">
+    <section class="pro-panel" id="proDashboard" aria-label="Финансовый обзор"></section>
     <div id="dueBox"></div>
 
     <h2 data-sec="tpl">Быстрые траты <span class="h-btns"><button id="tplBtn">настроить</button></span></h2>
@@ -393,6 +423,7 @@
   </div>
 
   <div id="setView" style="display:none">
+    <h2>Режим приложения</h2><div class="card"><button class="pro-switch" id="proMode">Переключить режим</button><p class="hint">Простой режим скрывает второстепенные блоки на главной, не удаляя данные.</p></div>
     <h2>Оформление</h2>
     <div class="backup">
       <button id="palBtn">🎨 Цветовая схема</button>
@@ -878,7 +909,7 @@ function migrate(db){
 }
 function save(){
   try { localStorage.setItem(KEY, JSON.stringify(DB)); }
-  catch(e){}
+  catch(e){ const b=document.getElementById('errBanner'); if(b){b.querySelector('span').textContent='Не удалось сохранить данные. Не закрывай приложение: сделай резервную копию.';b.style.display='flex';} }
 }
 
 // ============ ФОРМАТ И СЧЁТЧИКИ ============
@@ -1014,6 +1045,8 @@ window.addEventListener('unhandledrejection', e => {
 
 // ============ ОТРИСОВКА ============
 function render(){
+  document.body.classList.toggle("pro-simple",!!DB.settings.proSimple);
+  $("proMode").textContent=DB.settings.proSimple?"Простой режим · включить расширенный":"Расширенный режим · включить простой";
   const isYear = viewMode==='year';
   const isCap  = viewMode==='cap';
   const isSet  = viewMode==='set';
@@ -1068,6 +1101,7 @@ function render(){
     $('forecast').style.display='none';
     safe('год', renderYear);
   } else {
+    safe('финансовый обзор', () => renderProDashboard(inc, exp));
     safe('прогноз', () => renderForecast(inc - exp));
     safe('план к записи', renderDue);
     safe('быстрые траты', renderTemplates);
@@ -1081,6 +1115,28 @@ function render(){
     safe('история', () => renderHistory(scope));
   }
 }
+
+function renderProDashboard(inc,exp){
+  const capital=handTotal()+kindTotal('sav')+DB.accounts.filter(a=>a.kind==='inv').reduce((sum,a)=>sum+(a.value>0?a.value*rateOf(a.cur||DB.settings.cur):accBalanceBase(a)),0);
+  const days=new Date(viewYear,viewMonth+1,0).getDate();
+  const now=new Date(), current=now.getFullYear()===viewYear&&now.getMonth()===viewMonth;
+  const elapsed=current?now.getDate():days;
+  const prev=new Date(viewYear,viewMonth-1,1);
+  const prevExp=monthTx(prev.getFullYear(),prev.getMonth()).filter(t=>t.type==='exp').reduce((s,t)=>s+t.sum,0);
+  const months=Array.from({length:6},(_,i)=>{const d=new Date(viewYear,viewMonth-5+i,1),tx=monthTx(d.getFullYear(),d.getMonth());return {m:MONTHS[d.getMonth()].slice(0,3),inc:tx.filter(t=>t.type==='inc').reduce((s,t)=>s+t.sum,0),exp:tx.filter(t=>t.type==='exp').reduce((s,t)=>s+t.sum,0)}});
+  const max=Math.max(1,...months.flatMap(m=>[m.inc,m.exp]));
+  const limits=Object.entries(DB.budgets).filter(([k,v])=>Number(v)>0);
+  const totalLimit=limits.reduce((s,[k,v])=>s+Number(v),0);
+  const scope=monthTx(viewYear,viewMonth);
+  const budgetSpent=scope.filter(t=>t.type==='exp'&&limits.some(([k])=>k===t.cat)).reduce((s,t)=>s+t.sum,0);
+  const metric=(label,value)=>'<div class="pro-metric"><div class="pro-kicker">'+label+'</div><strong class="num">'+esc(value)+'</strong></div>';
+  $('proDashboard').innerHTML='<div class="pro-kicker">Общий капитал · текущий</div><div class="pro-big num">'+esc(fmt(capital))+'</div><div class="pro-grid">'+metric('Денежный поток',signFmt(inc-exp))+metric('Доля свободных доходов',inc>0?Math.round((inc-exp)/inc*100)+'%':'—')+metric('Расходы в день',fmt(exp/elapsed))+metric('Лимиты: остаток',totalLimit?fmt(totalLimit-budgetSpent):'Не заданы')+'</div><div class="pro-kicker">Доходы и расходы · 6 месяцев</div><div class="pro-bars">'+months.map(m=>'<div class="pro-bar" title="'+esc(m.m+' · '+fmt(m.inc)+' / '+fmt(m.exp))+'"><i style="height:'+Math.max(0,m.inc/max*100)+'%;background:var(--inc)"></i><i style="height:'+Math.max(0,m.exp/max*100)+'%;background:var(--exp)"></i></div>').join('')+'</div><div class="pro-labels">'+months.map(m=>'<span>'+m.m+'</span>').join('')+'</div><p class="hint">Доходы — зелёные, расходы — красные. '+(prevExp?'Расходы прошлого полного месяца: '+esc(fmt(prevExp)):'Нет расходов за предыдущий месяц.')+'</p><div class="pro-actions"><button id="proAdd">＋ Операция</button><button id="proBank">↓ Выписка</button><button id="proHistory">История</button><button id="proBackup">Резервная копия</button></div>';
+  $('proAdd').onclick=()=>$('addBtn').click();
+  $('proBank').onclick=()=>$('bankBtn').click();
+  $('proBackup').onclick=()=>$('exportBtn').click();
+  $('proHistory').onclick=()=>{const section=SECS.find(s=>s.key==='Операции');if(section){DB.settings.collapsed[section.key]=false;section.apply();save();}$('searchIn').scrollIntoView({block:'center'});$('searchIn').focus();};
+}
+$('proMode').onclick=()=>{DB.settings.proSimple=!DB.settings.proSimple;save();render();};
 
 // ---- Капитал ----
 function renderCapital(){
@@ -2281,10 +2337,10 @@ function download(name, content, mime){
   a.href = URL.createObjectURL(blob);
   a.download = name;
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(()=>URL.revokeObjectURL(a.href), 30000);
 }
 $('exportBtn').onclick = () =>
-  download('kassa-backup-'+new Date().toISOString().slice(0,10)+'.json',
+  download('kassa-pro-backup-'+new Date().toISOString().slice(0,10)+'.json',
     JSON.stringify(DB,null,2), 'application/json');
 
 $('csvBtn').onclick = () => {
@@ -2330,7 +2386,11 @@ $('importFile').onchange = e => {
       } else throw 0;
       migrate(next);
       if (confirm('Заменить текущие данные данными из файла? Записей в файле: '+next.txs.length)){
-        DB = next; save(); render();
+        if(!next.txs.every(t=>t&&typeof t.id==='string'&&['inc','exp','save','take','invest','divest','move'].includes(t.type)&&Number.isFinite(t.sum)&&t.sum>=0&&/^\d{4}-\d{2}-\d{2}$/.test(t.date))) throw Error('invalid operations');
+        const serialized=JSON.stringify(next);
+        localStorage.setItem(KEY+'_before_restore',JSON.stringify(DB));
+        localStorage.setItem(KEY,serialized);
+        DB=next; applyTheme(); applyAllSecs(); render();
       }
     } catch(_) { alert('Не получилось прочитать файл. Нужен файл, сохранённый кнопкой «Бэкап».'); }
   };
@@ -3058,6 +3118,7 @@ const TOGGLABLE = [
   {k:'subs',   n:'🔁 Регулярные списания'}
 ];
 function renderSettings(){
+  $('proMode').textContent=DB.settings.proSimple?'Простой режим · включить расширенный':'Расширенный режим · включить простой';
   $('secChips').innerHTML = TOGGLABLE.map(s =>
     `<button class="chip ${!DB.settings.hidden[s.k]?'sel':''}" data-k="${s.k}">${s.n}</button>`).join('');
   $('secChips').querySelectorAll('.chip').forEach(ch => ch.onclick = () => {
