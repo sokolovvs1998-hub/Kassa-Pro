@@ -2568,15 +2568,23 @@ $('importFile').onchange = e => {
         next._oldGoal = data.goal||0;
         next._oldInvestValue = data.investValue||0;
       } else throw 0;
+      if(!Array.isArray(next.accounts)||!Array.isArray(next.plans)||!Array.isArray(next.templates)||!Array.isArray(next.rules))throw Error('Неверный формат разделов');
       migrate(next);
-      if (confirm('Заменить текущие данные данными из файла? Записей в файле: '+next.txs.length)){
+      const ids=new Set(),accounts=new Set(next.accounts.map(a=>a.id));
+      for(const t of next.txs){
+        if(!t||ids.has(t.id)||!Number.isFinite(t.sum)||!Number.isFinite(Date.parse(t.date+'T00:00:00Z'))||new Date(t.date+'T00:00:00Z').toISOString().slice(0,10)!==t.date)throw Error('Повторная или неверная операция');
+        ids.add(t.id);
+        for(const k of ['acc','to','src','dst'])if(t[k]&&!accounts.has(t[k]))throw Error('Не найден счёт операции');
+      }
+      const income=next.txs.filter(t=>t.type==='inc').reduce((n,t)=>n+t.sum,0),expense=next.txs.filter(t=>t.type==='exp').reduce((n,t)=>n+t.sum,0);
+      if (confirm('Восстановить резервную копию?\n\nОпераций: '+next.txs.length+'\nСчетов: '+next.accounts.length+'\nПлатежей: '+next.plans.length+'\nДоходы: '+income.toLocaleString('ru-RU')+' '+next.settings.cur+'\nРасходы: '+expense.toLocaleString('ru-RU')+' '+next.settings.cur+'\n\nТекущие данные PRO будут заменены. Старая Касса не изменится.')){
         if(!next.txs.every(t=>t&&typeof t.id==='string'&&['inc','exp','save','take','invest','divest','move'].includes(t.type)&&Number.isFinite(t.sum)&&t.sum>=0&&/^\d{4}-\d{2}-\d{2}$/.test(t.date))) throw Error('invalid operations');
         const serialized=JSON.stringify(next);
         localStorage.setItem(KEY+'_before_restore',JSON.stringify(DB));
         localStorage.setItem(KEY,serialized);
         DB=next; applyTheme(); applyAllSecs(); render();
       }
-    } catch(_) { alert('Не получилось прочитать файл. Нужен файл, сохранённый кнопкой «Бэкап».'); }
+    } catch(e) { alert('Не удалось восстановить копию: '+(e.message||'неверный формат')+'. Проверь файл резервной копии.'); }
   };
   r.readAsText(f);
   e.target.value = '';
