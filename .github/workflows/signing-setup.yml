@@ -13,6 +13,7 @@ jobs:
       STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
       KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      WRAP_PASSWORD: ${{ secrets.KEY_WRAP_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,12 +30,14 @@ jobs:
           test "${#STORE_PASSWORD}" -ge 20
           test "$STORE_PASSWORD" = "$KEY_PASSWORD"
           test "$KEY_ALIAS" = kassapro
+          test "${#WRAP_PASSWORD}" -ge 32
+          test "$WRAP_PASSWORD" != "$STORE_PASSWORD"
           umask 077
+          trap 'rm -f "$RUNNER_TEMP/kassapro.p12"' EXIT
           keytool -genkeypair -storetype PKCS12 -keystore "$RUNNER_TEMP/kassapro.p12" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD -alias "$KEY_ALIAS" -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Kassa Pro"
-          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 1000000 -md sha256 -pass env:STORE_PASSWORD -in "$RUNNER_TEMP/kassapro.p12" -out android/signing-key.enc
+          printf '%s\n' "$WRAP_PASSWORD" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --cipher-algo AES256 --s2k-mode 3 --s2k-digest-algo SHA512 --s2k-count 65011712 --compress-algo none --output android/signing-key.enc --symmetric "$RUNNER_TEMP/kassapro.p12"
           keytool -list -keystore "$RUNNER_TEMP/kassapro.p12" -storepass:env STORE_PASSWORD -alias "$KEY_ALIAS" -v | grep 'SHA256:'
-          rm -f "$RUNNER_TEMP/kassapro.p12"
-      - name: Save encrypted key
+      - name: Save encrypted key only
         run: |
           git config user.name "Kassa signing setup"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
