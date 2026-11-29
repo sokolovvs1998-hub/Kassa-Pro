@@ -2514,6 +2514,7 @@ $('nextM').onclick = () => {
 
 // ============ ДАННЫЕ ============
 function download(name, content, mime){
+  if(typeof content!=='string')content=String(content);
   if(window.KassaAndroid&&typeof window.KassaAndroid.exportText==='function'){window.KassaAndroid.exportText(name,content,mime);return;}
   const blob = new Blob([content], {type:mime});
   const a = document.createElement('a');
@@ -2541,7 +2542,7 @@ $('csvBtn').onclick = () => {
       t.bank || '—',
       (t.note||'').replace(/[;\n]/g,' ')]);
   });
-  const csv = '\uFEFF' + rows.map(r=>r.join(';')).join('\r\n');
+  const csv = '\uFEFF' + rows.map(r=>r.map(v=>{let t=String(v??'');if(/^[=+@\-]/.test(t)&&!/^[-+]?\d+([.,]\d+)?$/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';}).join(';')).join('\r\n');
   download('kassa-'+new Date().toISOString().slice(0,10)+'.csv', csv, 'text/csv;charset=utf-8');
 };
 
@@ -2902,7 +2903,7 @@ function parseBankCsv(text){
   const lines = text.split(/\r?\n/).filter(l => l.trim());
   if (lines.length < 2) return {err: 'Файл пустой или слишком короткий.'};
   // разделитель — какой чаще в первых строках
-  const probe = lines.slice(0, 3).join('\n');
+  const probe = lines.find(l=>/дата|date/i.test(l))||lines[0];
   let sep = ';';
   const counts = {';': (probe.match(/;/g)||[]).length, ',': (probe.match(/,/g)||[]).length, '\t': (probe.match(/\t/g)||[]).length};
   sep = Object.entries(counts).sort((a,b)=>b[1]-a[1])[0][0];
@@ -2933,11 +2934,11 @@ function parseBankCsv(text){
     let iso = null, m;
     if ((m = dRaw.match(/^(\d{2})\.(\d{2})\.(\d{4})/))) iso = m[3]+'-'+m[2]+'-'+m[1];
     else if ((m = dRaw.match(/^(\d{4})-(\d{2})-(\d{2})/))) iso = m[1]+'-'+m[2]+'-'+m[3];
-    if (!iso) continue;
+    if (!iso || !Number.isFinite(Date.parse(iso+'T00:00:00Z')) || new Date(iso+'T00:00:00Z').toISOString().slice(0,10)!==iso) continue;
     const sRaw = (cells[iSum]||'').trim().replace(/[\s\u00a0\u202f]/g,'').replace('−','-').replace(',','.');
     if(!/^[+-]?\d+(\.\d+)?$/.test(sRaw)) continue;
     const val = Number(sRaw);
-    if (!val || isNaN(val)) continue;
+    if (!val || !Number.isFinite(val)) continue;
     const desc = iDesc >= 0 ? (cells[iDesc]||'').slice(0,60) : '';
     const direction=iDirection>=0?String(cells[iDirection]||'').trim().toLowerCase():'';
     const type = /расход|списан|дебет|debit|outgoing/.test(direction)?'exp':/доход|зачислен|приход|credit|incoming/.test(direction)?'inc':val < 0 ? 'exp' : 'inc';
