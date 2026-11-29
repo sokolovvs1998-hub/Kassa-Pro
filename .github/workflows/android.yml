@@ -31,6 +31,7 @@ jobs:
         run: |
           node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.slice(s.indexOf('<script>\\n')+9,s.lastIndexOf('</script>')))"
       - name: Check permanent key is configured
+        # First build after successful permanent key generation.
         run: test -s android/signing-key.enc || { echo "Generate permanent signing key before building."; exit 1; }
       - name: Build unsigned release APK
         working-directory: android
