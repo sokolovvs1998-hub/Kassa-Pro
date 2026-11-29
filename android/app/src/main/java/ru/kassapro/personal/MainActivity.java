@@ -1,0 +1,62 @@
+package ru.kassapro.personal;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.ViewGroup;
+import android.webkit.*;
+import android.widget.FrameLayout;
+import android.widget.Toast;
+import androidx.webkit.WebViewAssetLoader;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+
+public class MainActivity extends Activity {
+    private WebView web;
+    private ValueCallback<Uri[]> chooser;
+    private String pendingText;
+    private static final String HOME="https://appassets.androidplatform.net/assets/index.html";
+    @Override public void onCreate(Bundle b){
+        super.onCreate(b);
+        web=new WebView(this);
+        FrameLayout root=new FrameLayout(this);
+        root.addView(web,new FrameLayout.LayoutParams(-1,-1));
+        root.setOnApplyWindowInsetsListener((v,insets)->{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());return insets;});
+        setContentView(root);
+        WebSettings s=web.getSettings();
+        s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);s.setAllowContentAccess(true);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        WebViewAssetLoader loader=new WebViewAssetLoader.Builder().addPathHandler("/assets/",new WebViewAssetLoader.AssetsPathHandler(this)).build();
+        web.setWebViewClient(new WebViewClient(){
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
+                WebResourceResponse res=loader.shouldInterceptRequest(req.getUrl());
+                if(res!=null)return res;
+                if("blob".equals(req.getUrl().getScheme())||"data".equals(req.getUrl().getScheme()))return null;
+                return new WebResourceResponse("text/plain","UTF-8",403,"Blocked",java.util.Collections.emptyMap(),new java.io.ByteArrayInputStream(new byte[0]));
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){return !HOME.equals(req.getUrl().toString());}
+        });
+        web.setWebChromeClient(new WebChromeClient(){
+            @Override public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> cb,FileChooserParams params){
+                if(chooser!=null)chooser.onReceiveValue(null);chooser=cb;
+                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");
+                try{startActivityForResult(i,10);}catch(Exception e){chooser.onReceiveValue(null);chooser=null;}return true;
+            }
+        });
+        web.addJavascriptInterface(new Object(){
+            @JavascriptInterface public void exportText(String name,String text,String mime){
+                runOnUiThread(()->{if(pendingText!=null)return;pendingText=text;Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(mime.startsWith("text/csv")?"text/csv":"application/json");i.putExtra(Intent.EXTRA_TITLE,name);try{startActivityForResult(i,11);}catch(Exception e){pendingText=null;Toast.makeText(MainActivity.this,"Не удалось открыть сохранение",Toast.LENGTH_LONG).show();}});
+            }
+        },"KassaAndroid");
+        web.loadUrl(HOME);
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request==10&&chooser!=null){chooser.onReceiveValue(result==RESULT_OK&&data!=null&&data.getData()!=null?new Uri[]{data.getData()}:null);chooser=null;}
+        if(request==11){String text=pendingText;pendingText=null;if(result==RESULT_OK&&data!=null&&data.getData()!=null&&text!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"w")){if(out==null)throw new Exception();out.write(text.getBytes(StandardCharsets.UTF_8));Toast.makeText(this,"Файл сохранён",Toast.LENGTH_SHORT).show();}catch(Exception e){Toast.makeText(this,"Ошибка сохранения файла",Toast.LENGTH_LONG).show();}}}
+    }
+    @Override public void onBackPressed(){web.evaluateJavascript("(function(){var x=document.querySelector('.sheet-wrap.open');if(x){x.classList.remove('open');return true;}return false;})()",r->{if(!"true".equals(r))new AlertDialog.Builder(this).setMessage("Закрыть Кассу PRO?").setNegativeButton("Отмена",null).setPositiveButton("Закрыть",(d,w)->finish()).show();});}
+}
