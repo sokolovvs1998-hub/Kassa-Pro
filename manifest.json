@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "КАССА PRO",
+  "short_name": "Касса PRO",
+  "lang": "ru",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#102436",
+  "theme_color": "#102436",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
