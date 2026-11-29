@@ -457,7 +457,7 @@ body[data-font="xl"] h2,body[data-font="xl"] .pro-block h3{font-size:22px}
       <input type="text" id="searchIn" placeholder="🔍 Поиск по всем записям…">
       <button class="search-clear" id="searchClear" aria-label="Очистить">✕</button>
     </div>
-    <div id="history"></div>
+    <div class="pro-block" id="proTransferReview"></div><div id="history"></div>
   </div>
 
   <div id="proPlanView" style="display:none"><section id="proPlanning" class="pro-plans"></section></div>
@@ -470,7 +470,7 @@ body[data-font="xl"] h2,body[data-font="xl"] .pro-block h3{font-size:22px}
       <div class="balance num" id="mixTotal" style="color:var(--ink);margin-bottom:0">0 ₽</div>
     </div>
     <h2>Из чего состоит</h2>
-    <div id="capList"></div>
+    <div id="capList"></div><div class="pro-block" id="proGoals"></div>
     <p class="hint">Тапни по счёту, чтобы изменить его. Инвестиции считаются по текущей стоимости, если она указана.</p>
   </div>
 
@@ -1335,6 +1335,8 @@ function renderCapital(){
     </div>`;
   });
   $('capList').innerHTML = html;
+  const goals=DB.accounts.filter(a=>a.kind==='sav'&&a.goal>0);
+  $('proGoals').innerHTML='<h3>Цели накоплений</h3>'+(goals.length?goals.map(a=>{const left=Math.max(0,a.goal-accBalanceCur(a)),pct=Math.max(0,Math.min(100,accBalanceCur(a)/a.goal*100));return '<div class="pro-row"><span>'+esc(a.name)+'</span><strong>'+Math.round(pct)+'%</strong></div><div class="pro-mini"><i style="width:'+pct+'%"></i></div><p class="pro-caption">Осталось '+esc(fmtC(left,a.cur||DB.settings.cur))+' · на 6 месяцев: '+esc(fmtC(left/6,a.cur||DB.settings.cur))+' / мес.</p>';}).join(''):'<p class="pro-empty">Укажи цель в настройках копилки.</p>');
   $('capList').querySelectorAll('.acc[data-id]').forEach(el =>
     el.onclick = () => openAccSheet(accById(el.dataset.id)));
 }
@@ -1878,6 +1880,14 @@ function renderYear(){
 }
 
 // ---- История ----
+function renderProTransfers(){
+  const box=$('proTransferReview');if(!box)return;
+  const matches=proTransferCandidates(DB.txs).filter(p=>{const a=accById(p.out.src),b=accById(p.in.dst);return a&&b&&(a.cur||DB.settings.cur)===DB.settings.cur&&(b.cur||DB.settings.cur)===DB.settings.cur;});
+  box.style.display=matches.length?'block':'none';
+  box.innerHTML='<h3>Возможные переводы между своими счетами</h3><p class="pro-caption">Совпадают дата и сумма. Подтверди только если обе операции — твой перевод.</p>'+matches.slice(0,15).map((p,i)=>'<div class="pro-row"><span>'+esc(p.out.date+' · '+accById(p.out.src).name+' → '+accById(p.in.dst).name)+'</span><strong>'+esc(fmt(p.out.sum))+'</strong></div><button class="pro-switch pro-pair" data-i="'+i+'">Объединить в перевод</button>').join('');
+  box.querySelectorAll('.pro-pair').forEach(b=>b.onclick=()=>{const p=matches[Number(b.dataset.i)];if(!confirm('Объединить две записи в один внутренний перевод? Остатки счетов сохранятся.'))return;try{localStorage.setItem(KEY+'_before_transfer',JSON.stringify(DB));}catch(e){alert('Не удалось создать страховочную копию.');return;}DB.txs=DB.txs.filter(t=>t.id!==p.out.id&&t.id!==p.in.id);DB.txs.push({id:uid(),type:'move',cat:'Перевод',sum:p.out.sum,date:p.out.date,acc:p.out.src,to:p.in.dst,note:'Объединённый банковский перевод',proOriginals:[p.out,p.in]});save();render();});
+}
+function proTransferCandidates(txs){const inc=txs.filter(t=>t.type==='inc'&&t.dst&&t.bank&&/перевод|transfer|сбп|между счет/i.test(t.note||''));return txs.filter(t=>t.type==='exp'&&t.src&&t.bank&&/перевод|transfer|сбп|между счет/i.test(t.note||'')).map(e=>({e,matches:inc.filter(i=>i.dst!==e.src&&i.date===e.date&&Math.round(i.sum*100)===Math.round(e.sum*100))})).filter(x=>x.matches.length===1).filter((x,_,all)=>all.filter(y=>y.matches[0].id===x.matches[0].id).length===1).map(x=>({out:x.e,in:x.matches[0]}));}
 function renderHistory(scope){
   const hist = $('history');
   let list = scope;
@@ -1888,6 +1898,7 @@ function renderHistory(scope){
       (t.note||'').toLowerCase().includes(q) ||
       String(t.sum).includes(q));
   }
+  renderProTransfers();
   if (!list.length){
     hist.innerHTML = searchQ
       ? `<div class="empty"><b>🔍</b>Ничего не нашлось по запросу «${esc(searchQ)}».</div>`
@@ -2188,6 +2199,7 @@ $('saveBtn').onclick = () => {
       });
       if (n) setTimeout(()=>alert('Запомнил: «'+k+'» → '+rec.cat+'.\nОбновил ещё '+n+' похожих операций.'), 60);
     }
+    if(prev&&prev.bank){rec.bank=prev.bank;rec.ref=prev.ref;}if(prev&&prev.proOriginals)rec.proOriginals=prev.proOriginals;
     if (i>=0) DB.txs[i] = rec; else DB.txs.push(rec);
   } else DB.txs.push(rec);
   save();
@@ -3051,7 +3063,7 @@ $('bankFile').onchange = e => {
 
     const haveRefs = new Set();
     const haveCount = new Map();
-    DB.txs.forEach(t => {
+    DB.txs.flatMap(t=>Array.isArray(t.proOriginals)?t.proOriginals:[t]).forEach(t => {
       if (t.ref) haveRefs.add(refKey(t, t.bank, accOf(t)));
       else {
         const k = plainKey(t, t.bank, accOf(t));
