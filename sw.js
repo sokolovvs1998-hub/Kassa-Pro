@@ -1,27 +1,25 @@
-// Касса: офлайн-режим. Сначала пробуем сеть (чтобы приходили обновления),
-// при её отсутствии отдаём сохранённую копию.
-const CACHE = 'kassa-cache-v1';
-
+// Kassa Pro: cache only this application's own resources.
+const CACHE = 'kassa-pro-cache-v2';
+const ROOT = new URL('./', self.location.href);
+const HOME = new URL('index.html', ROOT).href;
 self.addEventListener('install', e => {
-  self.skipWaiting();
-  e.waitUntil(
-    caches.open(CACHE).then(c => c.addAll(['./', './index.html']).catch(()=>{}))
-  );
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll([ROOT.href, HOME])).then(() => self.skipWaiting()));
 });
-
 self.addEventListener('activate', e => {
-  e.waitUntil(self.clients.claim());
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('kassa-pro-cache-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
-  e.respondWith(
-    fetch(e.request)
-      .then(resp => {
-        const clone = resp.clone();
-        caches.open(CACHE).then(c => c.put(e.request, clone)).catch(()=>{});
-        return resp;
-      })
-      .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html')))
-  );
+  const url = new URL(e.request.url);
+  if (url.origin !== ROOT.origin || !url.pathname.startsWith(ROOT.pathname)) return;
+  e.respondWith(fetch(e.request).then(async response => {
+    if (response.ok && response.type === 'basic') {
+      const c = await caches.open(CACHE);
+      await c.put(e.request, response.clone()).catch(() => {});
+    }
+    return response;
+  }).catch(async () => {
+    const c = await caches.open(CACHE);
+    return (await c.match(e.request)) || (e.request.mode === 'navigate' ? await c.match(HOME) : null) || Response.error();
+  }));
 });
