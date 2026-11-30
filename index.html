@@ -1227,26 +1227,11 @@ const esc = s => String(s).replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // влияние операции на «на руках»
-const flow = t => {
-  if (t.type==='move') return 0;
-  if (t.type==='inc') return t.dst ? 0 : t.sum;
-  if (t.type==='exp') return t.src ? 0 : -t.sum;
-  return (t.type==='take'||t.type==='divest') ? t.sum : -t.sum;
-};
+const flow = t => KassaFinance.walletFlow(t);
 const getCats = type => BASE_CATS[type].concat(DB.customCats[type]||[]);
 const accById = id => DB.accounts.find(a=>a.id===id);
 // баланс счёта: переводы + доходы прямо на счёт − расходы прямо со счёта
-const accBalance = (acc,txs=proActualTxs()) => txs.reduce((s,t)=>{
-  if (t.type==='move'){
-    if (t.acc===acc.id) return s - t.sum;
-    if (t.to===acc.id)  return s + t.sum;
-    return s;
-  }
-  if (t.acc===acc.id) return s + ((t.type==='save'||t.type==='invest') ? t.sum : -t.sum);
-  if (t.type==='inc' && t.dst===acc.id) return s + t.sum;
-  if (t.type==='exp' && t.src===acc.id) return s - t.sum;
-  return s;
-}, 0);
+const accBalance = (acc,txs=proActualTxs()) => KassaFinance.accountDelta(acc.id,txs);
 function rateOf(cur){
   if (cur === DB.settings.cur) return 1;
   if (cur === '₽'){ const r = DB.settings.rates[DB.settings.cur]; return r ? 1/r : 1; }
