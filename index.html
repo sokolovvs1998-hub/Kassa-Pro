@@ -660,6 +660,7 @@ body[data-font="xl"].pro-home #proDashboard .pro-actions button:not(#proAdd){fon
 #ledgerDates[hidden]{display:none!important}
 #ledgerDateError:empty{display:none}
 #ledgerMore{width:100%;margin:12px 0;min-height:44px}
+#proRecoveryCopies summary{cursor:pointer;padding:12px 0;color:var(--sav)}#proCategoryRules select{width:100%;min-height:44px;background:var(--card);color:var(--ink)}
 #ledgerBulk[hidden]{display:none!important}#ledgerBulk summary{cursor:pointer;padding:8px 0;color:var(--sav);font-weight:600}
 .v3-category-drill{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;padding:10px 0;cursor:pointer;min-height:44px}
 .v3-category-drill>span{min-width:0;overflow-wrap:anywhere;flex:1}
@@ -919,7 +920,7 @@ body.pro-privacy .v3-compare-bars{visibility:hidden}
       <button id="importBtn">↑ Восстановить из копии</button><button id="restoreCheckpointBtn" hidden>Вернуть предыдущее состояние</button>
       <button id="csvBtn">Экспорт в Excel (CSV)</button>
     </div>
-    <input type="file" id="importFile" accept=".json,.kassa,application/json" style="display:none"><p class="pro-caption" id="backupCheckpointStatus"></p><p class="pro-caption">Защищённая копия шифруется паролем. Без него восстановление невозможно. Обычная база и обычный JSON пока не зашифрованы.</p>
+    <input type="file" id="importFile" accept=".json,.kassa,application/json" style="display:none"><p class="pro-caption" id="backupCheckpointStatus"></p><div id="proRecoveryCopies"></div><p class="pro-caption">Защищённая копия шифруется паролем. Без него восстановление невозможно. Обычная база и обычный JSON пока не зашифрованы.</p>
     <p class="hint">Данные хранятся только на этом телефоне.<br>Время от времени делай бэкап в файл.</p>
 
     <h2>Помощь</h2>
@@ -4070,18 +4071,31 @@ function renderCategoryRules(){
     const key=keys[Number(el.dataset.ruleDelete)];if(confirm('Удалить правило «'+key+'»? Существующие операции сохранятся.')&&commitGuarded({...DB,rules:KassaFinance.updateCategoryRule(rules,key,null)}))render();
   });
 }
+function renderRecoveryCopies(){
+  const box=$('proRecoveryCopies'),labels={_last_good:'Предыдущее сохранение',_before_restore:'До восстановления или массового изменения',_before_transfer:'До объединения / разделения перевода',_before_bank_import:'До банковского импорта'};
+  const copies=storage.recoveryCopies();
+  box.innerHTML=copies.length?'<details><summary>Локальные страховочные копии · '+copies.length+'</summary><p class="pro-caption">Это полные состояния базы, а не отдельные операции. Сначала выгрузи текущую копию, если хочешь сохранить последние изменения.</p>'+copies.map((r,i)=>'<div class="v3-goal"><div class="pro-row"><span>'+esc(labels[r.suffix])+'</span><strong>'+r.count+' оп.</strong></div><div class="v3-ledger-actions"><button type="button" class="pro-switch" data-copy-export="'+i+'">Выгрузить JSON</button><button type="button" class="pro-switch" data-copy-restore="'+i+'">Восстановить</button></div></div>').join('')+'</details>':'<p class="pro-caption">Страховочные копии появятся после изменений.</p>';
+  box.querySelectorAll('[data-copy-export]').forEach(el=>el.onclick=()=>{
+    const r=copies[Number(el.dataset.copyExport)];download('kassa-'+r.suffix.slice(1)+'-'+proISO(new Date())+'.json',r.raw,'application/json');
+  });
+  box.querySelectorAll('[data-copy-restore]').forEach(el=>el.onclick=()=>{
+    const r=copies[Number(el.dataset.copyRestore)];
+    if(!confirm('Восстановить состояние «'+labels[r.suffix]+'»? Текущая база будет заменена полностью. Операций в копии: '+r.count+'.'))return;
+    try{const next=load(r.raw);storage.replace(next);DB=next;applyTheme();applyAllSecs();render();}catch(e){alert('Восстановление не выполнено: '+e.message);}
+  });
+}
 function renderSettings(){
-  renderCategoryRules();
+  renderCategoryRules();renderRecoveryCopies();
   window.proRefreshSecurity();
   let checkpoint=null;try{const raw=storage.checkpoint();if(raw!==null)checkpoint=load(raw);}catch(e){}
   $('restoreCheckpointBtn').hidden=!checkpoint;$('backupCheckpointStatus').textContent=checkpoint?'Предыдущее корректное состояние доступно: '+checkpoint.txs.length+' операций. Это локальная копия, не замена внешнему бэкапу.':'Локальная копия предыдущего состояния пока недоступна.';
   $('proDemoText').textContent=DEMO_MODE?'Сейчас открыта отдельная база с вымышленными данными. Личные записи не изменяются.':'Открой отдельную базу с вымышленными операциями, счетами, кредитами и планами. Личные записи останутся на месте.';
   $('proDemoToggle').textContent=DEMO_MODE?'Вернуться к моим данным':'Открыть деморежим';
   $('proDemoToggle').onclick=()=>switchDemo(!DEMO_MODE);
-  const audit=$('proDataAudit'),monthCounts=new Map();
+  const audit=$('proDataAudit'),monthCounts=new Map(),integrity=KassaFinance.dataAudit(DB,proISO(new Date()));
   for(const t of DB.txs){const month=t.date.slice(0,7);monthCounts.set(month,(monthCounts.get(month)||0)+1);}
   const months=[...monthCounts.keys()].sort().reverse();
-  audit.innerHTML='<div class="pro-row"><span>Всего операций</span><strong>'+DB.txs.length+'</strong></div><div class="pro-row"><span>Счетов / платежей</span><strong>'+DB.accounts.length+' / '+DB.plans.length+'</strong></div>'+months.map(m=>'<button class="pro-switch pro-audit-month" data-month="'+esc(m)+'">'+esc(MONTHS[Number(m.slice(5))-1]+' '+m.slice(0,4))+' · '+monthCounts.get(m)+' оп. →</button>').join('')+'<p class="pro-caption">Нажми на месяц, чтобы проверить записи. Будущие операции сохранены отдельно по своим датам.</p>';
+  audit.innerHTML='<div class="pro-row"><span>Всего операций</span><strong>'+DB.txs.length+'</strong></div><div class="pro-row"><span>Счетов / платежей</span><strong>'+DB.accounts.length+' / '+DB.plans.length+'</strong></div>'+months.map(m=>'<button class="pro-switch pro-audit-month" data-month="'+esc(m)+'">'+esc(MONTHS[Number(m.slice(5))-1]+' '+m.slice(0,4))+' · '+monthCounts.get(m)+' оп. →</button>').join('')+'<p class="pro-caption">Нажми на месяц, чтобы проверить записи. Будущие операции сохранены отдельно по своим датам.</p><h4>Диагностика данных</h4>'+(integrity.findings.length?integrity.findings.map(x=>'<div class="pro-row"><span>'+esc(x.label)+'</span><strong>'+x.count+'</strong></div>').join(''):'<p class="pro-caption">Проверяемых отклонений не найдено.</p>')+'<p class="pro-caption">Это подсказки для проверки, не автоматическое исправление. Будущие и валютные записи могут быть нормальными.</p>';
   audit.querySelectorAll('button').forEach(b=>b.onclick=()=>{viewYear=Number(b.dataset.month.slice(0,4));viewMonth=Number(b.dataset.month.slice(5))-1;ledgerMode='month';proHistoryFilter='all';proHistoryAccount='';proHistoryCategory=null;searchQ='';$('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();});
 
   $('proFont').value=DB.settings.proFont||'normal';$('proPrivacy').checked=!!DB.settings.proPrivacy;
