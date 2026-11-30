@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useState,type ReactNode} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
 import {flushSync} from 'react-dom';
 
@@ -32,18 +32,42 @@ function Trend({rows,currency,initial,max,onOpen}:TrendProps){
     <button className="pro-link" id="proTrendOpen" type="button" onClick={()=>onOpen(selected)}>Открыть выбранный месяц →</button>
   </>;
 }
-let active:Root|null=null;
-function mountTrend(element:HTMLElement,props:TrendProps){
-  const host=document.createElement('div');
-  host.dataset.kassaReact='trend';
+const roots=new Map<string,Root>();
+function unmountAll(){for(const root of roots.values())root.unmount();roots.clear();}
+function mountComponent(key:string,element:HTMLElement,component:ReactNode){
+  const host=document.createElement('div');host.dataset.kassaReact=key;
   const root=createRoot(host);
   try{
-    flushSync(()=>root.render(<Trend {...props}/>));
-    if(!host.querySelector('h3'))throw Error('React trend did not render');
-    active?.unmount();
+    flushSync(()=>root.render(component));
+    if(!host.querySelector('h3'))throw Error('React component did not render');
+    roots.get(key)?.unmount();
     element.replaceChildren(host);
-    active=root;
+    roots.set(key,root);
   }catch(error){root.unmount();throw error;}
 }
-declare global{interface Window{KassaReact?:{mountTrend:(element:HTMLElement,props:TrendProps)=>void};}}
-window.KassaReact={mountTrend};
+function mountTrend(element:HTMLElement,props:TrendProps){
+  mountComponent('trend',element,<Trend {...props}/>);
+}
+type ExpenseRow=Readonly<{category:string;amount:number;count:number;share:number}>;
+type ExpenseProps=Readonly<{rows:ReadonlyArray<ExpenseRow>;total:number;currency:string;onOpen:(category:string)=>void;onAnalytics:()=>void}>;
+const palette=['#168b78','#4785b6','#8971c5','#d79a49','#cf756d'];
+function Expenses({rows,total,currency,onOpen,onAnalytics}:ExpenseProps){
+  const [expanded,setExpanded]=useState(false);
+  const number=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
+  const compact=new Intl.NumberFormat('ru-RU',{notation:'compact',maximumFractionDigits:1});
+  const rest=rows.slice(4).reduce((sum,r)=>sum+r.amount,0);
+  const segments=[...rows.slice(0,4).map(r=>({name:r.category,amount:r.amount})),...(rest>0?[{name:'Остальное',amount:rest}]:[])];
+  let position=0;
+  const gradient=segments.map((r,i)=>{const from=position;position+=r.amount/total*100;return palette[i]+' '+from+'% '+position+'%';}).join(',');
+  return <>
+    <h3>Куда уходят деньги</h3>
+    {total>0&&segments.length>0&&<div className="pro-donut-wrap"><div className="pro-donut" style={{background:'conic-gradient('+gradient+')'}} role="img" aria-label={'Всего расходов '+number.format(total)+' '+currency}><div><small>Расходы · {currency}</small><strong>{compact.format(total)}</strong></div></div><div className="pro-donut-legend">{segments.map((r,i)=><div key={i}><i style={{background:palette[i]}}/><span>{r.name}</span><b>{Math.round(r.amount/total*100)}%</b></div>)}</div></div>}
+    {!rows.length&&<p className="pro-empty">Пока нет расходов.</p>}
+    {rows.slice(0,expanded?rows.length:4).map(r=><div key={r.category}><button type="button" className="v3-category-drill" onClick={()=>onOpen(r.category)}><span>{r.category}<small>{r.count} оп. · {Math.round(r.share)}%</small></span><strong className="pro-sensitive">{number.format(r.amount)} {currency} ›</strong></button><div className="pro-mini"><i style={{width:Math.min(100,r.share)+'%'}}/></div></div>)}
+    {rows.length>4&&<button type="button" className="pro-link" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?'Свернуть':'Все категории · '+rows.length}</button>}
+    {' '}<button type="button" className="pro-link" id="proAnalytics" onClick={onAnalytics}>Вся аналитика →</button>
+  </>;
+}
+function mountExpenses(element:HTMLElement,props:ExpenseProps){mountComponent('expenses',element,<Expenses {...props}/>);}
+declare global{interface Window{KassaReact?:{mountTrend:(element:HTMLElement,props:TrendProps)=>void;mountExpenses:(element:HTMLElement,props:ExpenseProps)=>void;unmountAll:()=>void};}}
+window.KassaReact={mountTrend,mountExpenses,unmountAll};

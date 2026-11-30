@@ -84,11 +84,12 @@
     const valid=Array.isArray(saved)?saved.filter(k=>defaults.includes(k)):[];
     return [...new Set([...valid,...defaults])];
   }
-  function historyView(txs,{type='all',account='',query='',label=t=>t.cat||'',via=()=>''}={}){
+  function historyView(txs,{type='all',account='',category=null,query='',label=t=>t.cat||'',via=()=>''}={}){
     const norm=s=>String(s??'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е');
     const q=norm(query).trim(),num=q.replace(/\s/g,'').replace(',','.');
     const matches=txs.filter(t=>{
       if(type!=='all'&&(type==='transfer'?!['save','take','invest','divest','move'].includes(t.type):t.type!==type))return false;
+      if(category!==null&&(t.cat||'Без категории')!==category)return false;
       if(account==='@wallet'){
         if(t.type==='move'||(t.type==='inc'&&t.dst)||(t.type==='exp'&&t.src))return false;
       }else if(account&&![t.acc,t.to,t.src,t.dst].includes(account))return false;
@@ -98,6 +99,12 @@
     let income=0,expense=0;const map=new Map();
     for(const t of matches){if(t.type==='inc')income+=t.sum;else if(t.type==='exp')expense+=t.sum;if(!map.has(t.date))map.set(t.date,[]);map.get(t.date).push(t);}
     return {count:matches.length,income,expense,groups:[...map].sort((a,b)=>b[0].localeCompare(a[0])).map(([date,rows])=>({date,rows,net:rows.reduce((s,t)=>s+(t.type==='inc'?t.sum:t.type==='exp'?-t.sum:0),0)}))};
+  }
+  function expenseBreakdown(txs){
+    const map=new Map();let total=0;
+    for(const t of txs){if(t.type!=='exp')continue;const category=t.cat||'Без категории';const amount=Number(t.sum);if(!Number.isFinite(amount)||amount<=0)continue;const row=map.get(category)||{category,amount:0,count:0};row.amount+=amount;row.count++;map.set(category,row);total+=amount;}
+    const rows=[...map.values()].sort((a,b)=>b.amount-a.amount||a.category.localeCompare(b.category,'ru')).map(r=>({...r,share:total?r.amount/total*100:0}));
+    return {total,rows};
   }
   function financeInsights({txs=[],today,projection={},budgets={}}){
     const out=[],p=projection;
@@ -382,5 +389,5 @@
     for(const t of rows){const key=t.date.slice(0,7);if(!months.has(key))months.set(key,[]);months.get(key).push(t);if(t.date<=today)actual.push(t);}
     return {actual,month(year,month){return months.get(String(year).padStart(4,'0')+'-'+String(month+1).padStart(2,'0'))||[];}};
   }
-  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,storageKey,demoDatabase,widgetLayout,savingsGoal,recurringExpenses,reviewImport,categoryRule,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,loanDetails,recordLoanPayment,creditReminders,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,createStorageAdapter,transactionIndex});
+  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,storageKey,demoDatabase,widgetLayout,savingsGoal,recurringExpenses,reviewImport,categoryRule,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,loanDetails,recordLoanPayment,creditReminders,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,createStorageAdapter,transactionIndex});
 });
