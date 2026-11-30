@@ -7,7 +7,7 @@ on:
       - 'index.html'
       - '.github/workflows/android.yml'
 permissions:
-  contents: read
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -59,3 +59,10 @@ jobs:
           name: Kassa-Pro-signed-APK
           path: dist/
           if-no-files-found: error
+      - name: Publish signed APK to GitHub Releases
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v2.4.${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" dist/Kassa-Pro.apk dist/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Kassa PRO 2.4.${GITHUB_RUN_NUMBER}" --notes "Signed Android build. Back up your data before installing. Device testing pending." --latest
