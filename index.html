@@ -761,6 +761,13 @@ body.pro-privacy .v3-compare-bars{visibility:hidden}
 .v3-loan-payment label{display:flex;flex-direction:column;gap:6px}
 .v3-loan-log{border-top:1px solid var(--line);padding:8px 0}
 #v3DebtForm h4{margin:10px 0 0}
+
+.v3-password-dialog{width:min(90vw,390px);max-height:85dvh;overflow:auto;box-sizing:border-box;border:1px solid var(--line);border-radius:20px;padding:20px;background:var(--card);color:var(--ink);z-index:200}
+.v3-password-dialog::backdrop{background:rgba(0,0,0,.52)}
+.v3-password-dialog form{display:flex;flex-direction:column;gap:12px}
+.v3-password-dialog label{display:flex;flex-direction:column;gap:6px}
+.v3-password-dialog input{min-height:48px;box-sizing:border-box;width:100%;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;padding:12px}
+#restoreCheckpointBtn[hidden],#recoveryCheckpoint[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -893,11 +900,11 @@ body.pro-privacy .v3-compare-bars{visibility:hidden}
 
     <h2>Данные</h2>
     <div class="backup">
-      <button id="exportBtn">↓ Создать резервную копию</button>
-      <button id="importBtn">↑ Восстановить из копии</button>
+      <button id="exportBtn">↓ Создать резервную копию</button><button id="exportEncryptedBtn">Защищённая копия с паролем</button>
+      <button id="importBtn">↑ Восстановить из копии</button><button id="restoreCheckpointBtn" hidden>Вернуть предыдущее состояние</button>
       <button id="csvBtn">Экспорт в Excel (CSV)</button>
     </div>
-    <input type="file" id="importFile" accept=".json" style="display:none">
+    <input type="file" id="importFile" accept=".json,.kassa,application/json" style="display:none"><p class="pro-caption" id="backupCheckpointStatus"></p><p class="pro-caption">Защищённая копия шифруется паролем. Без него восстановление невозможно. Обычная база и обычный JSON пока не зашифрованы.</p>
     <p class="hint">Данные хранятся только на этом телефоне.<br>Время от времени делай бэкап в файл.</p>
 
     <h2>Помощь</h2>
@@ -1355,19 +1362,22 @@ function load(stored=localStorage.getItem(KEY)){
 function showStorageRecovery(error){
   const screen=document.createElement('main');
   screen.style.cssText='max-width:480px;margin:32px auto;padding:24px;line-height:1.55';
-  screen.innerHTML='<h1 style="font-size:23px;margin-bottom:16px">Данные требуют восстановления</h1><p style="margin-bottom:20px">Приложение не смогло прочитать сохранённую историю. Исходная база не изменена. Не удаляйте приложение и не очищайте его данные.</p><button class="save-btn" id="recoveryExport">Сохранить исходные данные</button><button class="save-btn" id="recoveryImport">Восстановить из исправной копии</button><input id="recoveryFile" type="file" accept=".json,application/json" hidden><p id="recoveryStatus" style="margin-top:16px"></p>';
+  screen.innerHTML='<h1 style="font-size:23px;margin-bottom:16px">Данные требуют восстановления</h1><p style="margin-bottom:20px">Приложение не смогло прочитать сохранённую историю. Исходная база не изменена. Не удаляйте приложение и не очищайте его данные.</p><button class="save-btn" id="recoveryExport">Сохранить исходные данные</button><button class="save-btn" id="recoveryImport">Восстановить из исправной копии</button><button class="save-btn" id="recoveryCheckpoint" hidden>Восстановить предыдущее состояние</button><input id="recoveryFile" type="file" accept=".json,.kassa,application/json" hidden><p id="recoveryStatus" style="margin-top:16px"></p>';
   document.body.replaceChildren(screen);
   const status=screen.querySelector('#recoveryStatus');
   status.textContent=String(error.message||error);
   const input=screen.querySelector('#recoveryFile');
   screen.querySelector('#recoveryExport').onclick=()=>{try{const raw=localStorage.getItem(KEY);if(raw===null)throw Error('Исходные данные недоступны');download('kassa-pro-recovery-raw.json',raw,'application/json');}catch(e){status.textContent=e.message;}};
   screen.querySelector('#recoveryImport').onclick=()=>input.click();
+  const checkpointBtn=screen.querySelector('#recoveryCheckpoint');
+  try{const raw=localStorage.getItem(KEY+'_last_good');if(raw!==null){load(raw);checkpointBtn.hidden=false;}}catch(e){}
+  checkpointBtn.onclick=()=>{try{const next=load(localStorage.getItem(KEY+'_last_good'));if(!confirm('Вернуть предыдущее корректное состояние? Последние изменения могут быть потеряны.'))return;const raw=localStorage.getItem(KEY);if(raw!==null)localStorage.setItem(KEY+'_before_restore',raw);localStorage.setItem(KEY,JSON.stringify(next));location.reload();}catch(e){status.textContent='Не удалось восстановить: '+e.message;}};
   input.onchange=()=>{
     const file=input.files[0];if(!file)return;
     const reader=new FileReader();
     reader.onerror=()=>{status.textContent='Не удалось прочитать файл';};
-    reader.onload=()=>{try{
-      const next=load(reader.result);
+    reader.onload=async()=>{try{
+      const decoded=await decodeBackupFile(reader.result);if(decoded===null)return;const next=load(decoded);
       if(!confirm('Восстановить '+next.txs.length+' операций из выбранной копии?'))return;
       const raw=localStorage.getItem(KEY);
       if(raw!==null)localStorage.setItem(KEY+'_before_restore',raw);
@@ -1392,7 +1402,7 @@ function migrate(db){
   delete db._oldGoal; delete db._oldInvestValue;
 }
 function save(){
-  try { localStorage.setItem(KEY, JSON.stringify(DB)); }
+  try { const next=JSON.stringify(DB); const previous=localStorage.getItem(KEY); localStorage.setItem(KEY,next); try{const checkpoint=KassaFinance.recoveryCheckpoint(previous,next);if(checkpoint!==null)localStorage.setItem(KEY+'_last_good',checkpoint);}catch(e){/* Primary write already succeeded; the optional checkpoint may fail due to storage quota. */} }
   catch(e){ const b=document.getElementById('errBanner'); if(b){b.querySelector('span').textContent='Не удалось сохранить данные. Не закрывай приложение: сделай резервную копию.';b.style.display='flex';} }
 }
 
@@ -3100,6 +3110,36 @@ function download(name, content, mime){
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href), 30000);
 }
+function askBackupPassword(create){
+  return new Promise(resolve=>{
+    const dlg=document.createElement('dialog');dlg.className='v3-password-dialog';
+    dlg.innerHTML='<form method="dialog"><h3>'+(create?'Защищённая резервная копия':'Открыть защищённую копию')+'</h3><p class="pro-caption">'+(create?'Придумай пароль не короче 12 символов. Сохрани его отдельно: восстановить забытый пароль нельзя.':'Введи пароль, заданный при создании копии.')+'</p><label>Пароль<input type="password" id="backupPassword" autocomplete="'+(create?'new-password':'off')+'" required maxlength="1024"></label>'+(create?'<label>Повтори пароль<input type="password" id="backupPasswordRepeat" autocomplete="new-password" required maxlength="1024"></label>':'')+'<p class="pro-caption" aria-live="polite" id="backupPasswordError"></p><button class="save-btn" type="submit">Продолжить</button><button class="cancel-btn" type="button" id="backupPasswordCancel">Отмена</button></form>';
+    document.body.appendChild(dlg);
+    let settled=false;const finish=value=>{if(settled)return;settled=true;dlg.querySelectorAll('input').forEach(e=>e.value='');dlg.remove();resolve(value);};
+    dlg.querySelector('form').onsubmit=e=>{e.preventDefault();const p=dlg.querySelector('#backupPassword').value,repeat=dlg.querySelector('#backupPasswordRepeat');if(create&&(p.length<12||p!==repeat.value)){dlg.querySelector('#backupPasswordError').textContent='Минимум 12 символов. Пароли должны совпадать.';return;}finish(p);};
+    dlg.querySelector('#backupPasswordCancel').onclick=()=>finish(null);dlg.oncancel=e=>{e.preventDefault();finish(null);};dlg.onclose=()=>finish(null);
+    try{dlg.showModal();}catch(e){finish(null);}
+  });
+}
+async function decodeBackupFile(raw){
+  const parsed=JSON.parse(raw);
+  if(!KassaFinance.isEncryptedBackup(parsed))return raw;
+  KassaFinance.backupEnvelope(parsed);
+  const password=await askBackupPassword(false);if(password===null)return null;
+  return JSON.stringify(await KassaFinance.decryptBackup(parsed,password));
+}
+$('exportEncryptedBtn').onclick=async()=>{
+  if(!globalThis.crypto?.subtle){alert('Защищённая копия недоступна: нужен безопасный HTTPS-контекст.');return;}
+  const password=await askBackupPassword(true);if(password===null)return;
+  const btn=$('exportEncryptedBtn');btn.disabled=true;btn.textContent='Шифрование…';
+  try{const data=await KassaFinance.encryptBackup(DB,password);download('kassa-pro-protected-'+proISO(new Date())+'.kassa',JSON.stringify(data),'application/json');}catch(e){alert('Не удалось создать защищённую копию: '+e.message);}finally{btn.disabled=false;btn.textContent='Защищённая копия с паролем';}
+};
+$('restoreCheckpointBtn').onclick=()=>{
+  try{const raw=localStorage.getItem(KEY+'_last_good');if(raw===null)throw Error('Предыдущее состояние недоступно');const next=load(raw);
+    if(!confirm('Вернуть предыдущую сохранённую версию? Операций в ней: '+next.txs.length+'. Последние изменения могут быть потеряны.'))return;
+    localStorage.setItem(KEY+'_before_restore',JSON.stringify(DB));localStorage.setItem(KEY,JSON.stringify(next));DB=next;applyTheme();applyAllSecs();render();
+  }catch(e){alert('Восстановление не выполнено: '+e.message);}
+};
 $('exportBtn').onclick = () =>
   download('kassa-pro-backup-'+new Date().toISOString().slice(0,10)+'.json',
     JSON.stringify(DB,null,2), 'application/json');
@@ -3127,9 +3167,9 @@ $('importBtn').onclick = () => $('importFile').click();
 $('importFile').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
   const r = new FileReader();
-  r.onload = () => {
+  r.onload = async () => {
     try {
-      const next=load(r.result);
+      const decoded=await decodeBackupFile(r.result);if(decoded===null)return;const next=load(decoded);
       const periods=[...new Set(next.txs.map(t=>t.date.slice(0,7)))].sort();
       const income=next.txs.filter(t=>t.type==='inc').reduce((n,t)=>n+t.sum,0),expense=next.txs.filter(t=>t.type==='exp').reduce((n,t)=>n+t.sum,0);
       alert('В файле месяцев с операциями: '+periods.length+(periods.length?' ('+periods[0]+' — '+periods.at(-1)+')':''));
@@ -3891,6 +3931,8 @@ function renderWidgetSettings(screen,containerId){
 }
 function renderSettings(){
   window.proRefreshSecurity();
+  let checkpoint=null;try{const raw=localStorage.getItem(KEY+'_last_good');if(raw!==null)checkpoint=load(raw);}catch(e){}
+  $('restoreCheckpointBtn').hidden=!checkpoint;$('backupCheckpointStatus').textContent=checkpoint?'Предыдущее корректное состояние доступно: '+checkpoint.txs.length+' операций. Это локальная копия, не замена внешнему бэкапу.':'Локальная копия предыдущего состояния пока недоступна.';
   $('proDemoText').textContent=DEMO_MODE?'Сейчас открыта отдельная база с вымышленными данными. Личные записи не изменяются.':'Открой отдельную базу с вымышленными операциями, счетами, кредитами и планами. Личные записи останутся на месте.';
   $('proDemoToggle').textContent=DEMO_MODE?'Вернуться к моим данным':'Открыть деморежим';
   $('proDemoToggle').onclick=()=>switchDemo(!DEMO_MODE);
