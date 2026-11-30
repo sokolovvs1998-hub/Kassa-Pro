@@ -14,6 +14,7 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import org.json.JSONObject;
+import org.json.JSONTokener;
 import org.junit.Before;
 import org.junit.After;
 import org.junit.Test;
@@ -101,7 +102,7 @@ public class WebViewMigrationTest {
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
             ready(scenario);
             assertEquals("true",evaluate(scenario,"KassaAndroid.sqliteEnabled()"));
-            assertEquals(JSONObject.quote(ORIGINAL),evaluate(scenario,"localStorage.getItem("+JSONObject.quote(KEY)+")"));
+            assertEquals(ORIGINAL,new JSONTokener(evaluate(scenario,"localStorage.getItem("+JSONObject.quote(KEY)+")")).nextValue());
             try(FinanceSnapshotStore store=new FinanceSnapshotStore(context)){
                 JSONObject snapshot=new JSONObject(store.read(KEY));
                 JSONObject db=new JSONObject(snapshot.getString(KEY));
@@ -112,7 +113,7 @@ public class WebViewMigrationTest {
                 assertNull(store.read(DEMO));
             }
             assertEquals("true",evaluate(scenario,"(function(){DB.settings.fixtureRestart=true;return save()})()"));
-            assertEquals(JSONObject.quote(ORIGINAL),evaluate(scenario,"localStorage.getItem("+JSONObject.quote(KEY)+")"));
+            assertEquals(ORIGINAL,new JSONTokener(evaluate(scenario,"localStorage.getItem("+JSONObject.quote(KEY)+")")).nextValue());
             scenario.recreate();
             ready(scenario);
             assertEquals("true",evaluate(scenario,"DB.settings.fixtureRestart===true"));

@@ -14,17 +14,19 @@ public class FinanceSnapshotStoreTest {
     private static final String REAL = "kassa_pro_v2", DEMO = "kassa_pro_v2_demo";
     private Context context;
     private FinanceSnapshotStore store;
+    private boolean fixtureAllowed;
     @Before public void open() {
         context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertTrue(context.getPackageName().endsWith(".beta"));
         assertTrue((context.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0);
         assertTrue("Emulator-only destructive fixture", android.os.Build.HARDWARE.contains("ranchu") || android.os.Build.HARDWARE.contains("goldfish"));
+        fixtureAllowed = true;
         context.deleteDatabase("kassa_finance.db");
         store = new FinanceSnapshotStore(context);
     }
     @After public void close() {
         if (store != null) store.close();
-        context.deleteDatabase("kassa_finance.db");
+        if (fixtureAllowed) context.deleteDatabase("kassa_finance.db");
     }
     @Test public void initialWriteAndReopen() {
         assertNull(store.read(REAL));

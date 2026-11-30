@@ -7,6 +7,7 @@ on:
       - 'index.html'
       - 'src/**'
       - 'tests/**'
+      - 'scripts/verify-beta-signature.cjs'
       - 'android/beta-signing-key.enc'
       - '.github/workflows/android-beta.yml'
   workflow_dispatch:
@@ -59,11 +60,10 @@ jobs:
           mkdir -p dist
           "$SIGNER" sign --ks "$RUNNER_TEMP/kassapro-beta.p12" --ks-key-alias kassapro-beta --ks-pass env:STORE_PASSWORD --key-pass env:STORE_PASSWORD --out dist/Kassa-Pro-3-Beta.apk android/app/build/outputs/apk/beta/app-beta-unsigned.apk
           "$SIGNER" verify --verbose --print-certs dist/Kassa-Pro-3-Beta.apk | tee dist/signature.txt
-          ACTUAL="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' dist/signature.txt | tr '[:upper:]' '[:lower:]')"
-          test "$ACTUAL" = "$(cat android/beta-signing-cert.sha256)"
+          node scripts/verify-beta-signature.cjs android/beta-signing-cert.sha256 dist/signature.txt
           "$AAPT" dump badging dist/Kassa-Pro-3-Beta.apk | tee dist/package.txt
           grep -F "package: name='ru.kassapro.personal.beta'" dist/package.txt
-          ! grep -F application-debuggable dist/package.txt
+          if grep -Fq application-debuggable dist/package.txt; then echo 'Refusing debuggable APK'; exit 1; fi
           (cd dist && sha256sum Kassa-Pro-3-Beta.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:

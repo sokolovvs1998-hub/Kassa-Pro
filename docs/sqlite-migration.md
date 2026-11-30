@@ -16,3 +16,5 @@ Distributable beta uses a separate non-debuggable `beta` build type and independ
 
 ## End-to-end migration test
 `WebViewMigrationTest` seeds the original WebView origin with a synthetic legacy record and recovery copy, launches the real MainActivity, verifies migration and unknown fields, saves, recreates the Activity, and checks restart persistence. The fixture refuses to run on non-emulator or non-debug builds. The previous five native storage tests passed; end-to-end migration requires its own CI result. Never run destructive fixture tests on a real device with data.
+
+The signed beta artifact is accepted only if `verify-beta-signature.cjs` finds exactly one signer with the pinned certificate digest. The checker supports both legacy and modern apksigner output and rejects public-key-only or conflicting digests. The build separately rejects debuggable APKs.
