@@ -3320,19 +3320,15 @@ $('resetGoBtn').onclick = () => {
     : 'Удалить ВСЕ данные без возможности восстановления?';
   if (!confirm(what)) return;
 
-  if (resetScope === 'txs'){
-    DB.txs = [];
-  } else {
-    try { localStorage.removeItem(KEY); } catch(e){}
-    DB = {txs:[], plans:[], budgets:{}, customCats:{exp:[],inc:[]}, accounts:[],
-          templates:[], rules:[],
-          settings:{cur:'₽', rates:{'$':90,'€':100}, mix:{hand:true,sav:true,inv:true},
-                    handStart:0, theme:'auto', collapsed:{}, palette:'emerald', hidden:{}}};
-    migrate(DB);
-    applyTheme();
-    applyAllSecs();
-  }
-  save();
+  try{
+    let next;
+    if(resetScope==='txs')next={...DB,txs:[]};
+    else{next=load(null);}
+    localStorage.setItem(KEY,JSON.stringify(next));
+    DB=next;
+    for(const suffix of ["_last_good","_before_restore","_before_transfer","_before_bank_import"])localStorage.removeItem(KEY+suffix);
+  }catch(e){alert('Не удалось завершить очистку: '+e.message);return;}
+  applyTheme();applyAllSecs();
   resetWrap.classList.remove('open');
   const now = new Date();
   viewYear = now.getFullYear(); viewMonth = now.getMonth(); viewMode = 'month';
