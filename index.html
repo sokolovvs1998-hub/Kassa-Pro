@@ -1131,6 +1131,7 @@ body[data-font="large"] .tx-sum,body[data-font="xl"] .tx-sum{font-size:15px}
   </div>
 </div>
 
+<script src="./src/finance/core.js"></script>
 <script>
 'use strict';
 // ============ ДАННЫЕ ============
@@ -1475,13 +1476,7 @@ function proProjection(horizon=30){
 function proDebts(){return Array.isArray(DB.settings.proDebts)?DB.settings.proDebts:[];}
 function proNetCapital(){return handTotal()+kindTotal('sav')+DB.accounts.filter(a=>a.kind==='inv').reduce((s,a)=>s+(a.value>0?a.value*rateOf(a.cur||DB.settings.cur):accBalanceBase(a)),0)-proDebts().reduce((s,d)=>s+Number(d.balance||0),0)-(Array.isArray(DB.settings.proCreditLines)?DB.settings.proCreditLines:[]).reduce((s,l)=>s+Number(l.used||0),0);}
 function proPlanFact(year,month){const tx=monthTx(year,month);const sum=(items,type)=>items.filter(t=>t.type===type).reduce((n,t)=>n+Number(t.sum||0),0);return {income:sum(tx,'inc'),expense:sum(tx,'exp'),plannedIncome:sum(DB.plans,'inc'),plannedExpense:sum(DB.plans,'exp')};}
-function proLoanCalculate(principal,annual,months,extra){
-  if(![principal,annual,months,extra].every(Number.isFinite)||principal<=0||annual<0||annual>100||!Number.isInteger(months)||months<1||months>600||extra<0)throw Error('Проверь сумму, ставку и срок');
-  const r=annual/1200, payment=r===0?principal/months:principal*r/(-Math.expm1(-months*Math.log1p(r)));
-  function run(add){let balance=principal,interest=0,count=0;while(balance>0.000001&&count<months){const i=balance*r;interest+=i;balance=Math.max(0,balance+i-Math.min(balance+i,payment+add));count++;}return {interest,count};}
-  const normal=run(0),faster=run(extra);
-  return {payment,interest:normal.interest,extraInterest:faster.interest,saved:Math.max(0,normal.interest-faster.interest),months:faster.count,shorter:months-faster.count};
-}
+function proLoanCalculate(principal,annual,months,extra){return KassaFinance.calculateLoan(principal,annual,months,extra);}
 function renderProPlanning(){
   const p=proProjection(), debts=proDebts();
   const now=new Date(),pf=proPlanFact(now.getFullYear(),now.getMonth());
@@ -1521,7 +1516,7 @@ function proMonthBalances(year,month,now=new Date()){
   return {liquid:(DB.settings.handStart||0)+txs.reduce((sum,t)=>sum+flow(t),0)+total('cash'),saved:total('sav'),invested:chosen<current?total('inv'):DB.accounts.filter(a=>a.kind==='inv').reduce((sum,a)=>sum+(a.value>0?a.value*rateOf(a.cur||DB.settings.cur):Math.round(((a.start||0)+accBalance(a,txs))*rateOf(a.cur||DB.settings.cur)*100)/100),0),past:chosen<current,future:chosen>current,cutoff};
 }
 function proTrendData(year,month){
-  return Array.from({length:6},(_,i)=>{const d=new Date(year,month-5+i,1),tx=monthTx(d.getFullYear(),d.getMonth());return {year:d.getFullYear(),month:d.getMonth(),income:tx.filter(t=>t.type==='inc').reduce((n,t)=>n+t.sum,0),expense:tx.filter(t=>t.type==='exp').reduce((n,t)=>n+t.sum,0)};});
+  return Array.from({length:6},(_,i)=>{const d=new Date(year,month-5+i,1),y=d.getFullYear(),m=d.getMonth(),summary=KassaFinance.monthSummary(DB.txs,y,m);return {year:y,month:m,income:summary.income,expense:summary.expense};});
 }
 function proTrendScale(rows){
   const max=Math.max(1,...rows.flatMap(r=>[r.income,r.expense]));
