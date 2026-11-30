@@ -1468,8 +1468,8 @@ function dayLabel(iso){
   if (diff===1) return 'Вчера';
   return d.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
 }
-let activeTxIndex=null;
 const monthTx=(y,m)=>activeTxIndex?activeTxIndex.month(y,m).slice():DB.txs.filter(t=>t.date.startsWith(String(y).padStart(4,'0')+'-'+String(m+1).padStart(2,'0')+'-'));
+let activeTxIndex=null;
 // фактическая дата планового платежа в конкретном месяце (с переносом с выходных)
 function effDate(p, y, m){
   const dim = new Date(y, m+1, 0).getDate();
