@@ -5,11 +5,11 @@ const path=require('node:path');
 const http=require('node:http');
 const {chromium,webkit}=require('playwright');
 const root=path.resolve(__dirname,'..');
-async function withPage(engine,width,fn){
+async function withPage(engine,width,fn,webRoot=root){
  const server=http.createServer(async(req,res)=>{
   try{
-   const url=new URL(req.url,'http://localhost'),file=path.resolve(root,'.'+(url.pathname==='/'?'/index.html':url.pathname));
-   if(!file.startsWith(root+path.sep))throw Error('path');
+   const url=new URL(req.url,'http://localhost'),file=path.resolve(webRoot,'.'+(url.pathname==='/'?'/index.html':url.pathname));
+   if(!file.startsWith(webRoot+path.sep))throw Error('path');
    const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.json':'application/json','.svg':'image/svg+xml'};
    res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');res.end(await fs.readFile(file));
   }catch(e){res.writeHead(404);res.end('Not found');}
@@ -110,4 +110,25 @@ for(const [name,engine,width] of [['Chromium',chromium,390],['WebKit',webkit,360
   await page.locator('#proDashboard').waitFor();
   assert.equal(await page.evaluate(()=>localStorage.getItem('kassa_pro_v2')),raw);
  }));
+}
+
+if(process.env.KASSA_REACT_SMOKE==='1'){
+ for(const [name,engine,width] of [['Chromium',chromium,390],['WebKit',webkit,360]]){
+  test(name+' React preview mounts components and navigates to exact category',async()=>withPage(engine,width,async(page,base)=>{
+   await page.goto(base+'?demo=1');
+   await page.locator('[data-kassa-react="trend"]').waitFor();
+   await page.locator('[data-kassa-react="expenses"]').waitFor();
+   const category=page.locator('[data-kassa-react="expenses"] .v3-category-drill').first();
+   const name=await category.locator('span').evaluate(el=>el.firstChild.textContent);
+   await category.click();
+   assert.equal(await page.locator('#proHistoryCategory option:checked').innerText(),name);
+   await page.locator('#tabMonth').click();
+   await page.locator('[data-kassa-react="trend"] .pro-chart-month').first().click();
+   assert.equal(await page.locator('[data-kassa-react="trend"] .pro-chart-month').first().getAttribute('aria-pressed'),'true');
+   await page.locator('#proTrendOpen').click();
+   await page.locator('[data-kassa-react="trend"]').waitFor();
+   assert.ok(await page.evaluate(()=>localStorage.getItem('kassa_pro_v31_react_lab_demo')));
+   assert.equal(await page.evaluate(()=>localStorage.getItem('kassa_pro_v2')),null);
+  },path.join(root,'dist','react-preview')));
+ }
 }

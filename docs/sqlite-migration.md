@@ -8,3 +8,5 @@ SQLite snapshot storage is enabled only in the isolated Android package ending i
 - Old localStorage remains a pre-migration snapshot, including after resetting the SQLite store. It is not a live backup, nor safe to downgrade into without export/import.
 
 Remaining release gates: native instrumentation and device migration tests, Android compile/signature confirmation, large-history profiling, restart and corruption recovery, export/import, and explicit release approval. Do not install experimental APK over production.
+
+Native instrumentation is now configured in `sqlite-native.yml` for isolated beta emulators: reopen persistence, stale CAS, demo isolation, large UTF-8 snapshot, invalid scope. It deliberately deletes the emulator database only. Run results must be checked; this is not a physical-device migration test.

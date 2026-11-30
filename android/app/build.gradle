@@ -6,6 +6,7 @@ android {
         applicationId 'ru.kassapro.personal'
         minSdk 26
         targetSdk 35
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         versionCode (100 + (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger())
         versionName ('2.4.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0'))
     }
@@ -21,4 +22,8 @@ android {
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
-dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}

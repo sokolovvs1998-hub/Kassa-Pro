@@ -2,7 +2,7 @@ name: Browser smoke tests
 on:
   push:
     branches: [develop/v3]
-    paths: ['index.html','src/**','tests/browser-smoke.browser.cjs','.github/workflows/browser-smoke.yml']
+    paths: ['index.html','src/**','ui/**','scripts/build-react-preview.cjs','scripts/build-ios-preview.cjs','tests/browser-smoke.browser.cjs','.github/workflows/browser-smoke.yml']
   pull_request:
     branches: [develop/v3]
 permissions:
@@ -18,4 +18,7 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.51.1
       - run: npx playwright install --with-deps chromium webkit
-      - run: node --test tests/browser-smoke.browser.cjs
+      - run: npm --prefix ui install --no-audit --no-fund
+      - run: npm --prefix ui run build
+      - run: node scripts/build-react-preview.cjs
+      - run: KASSA_REACT_SMOKE=1 node --test tests/browser-smoke.browser.cjs

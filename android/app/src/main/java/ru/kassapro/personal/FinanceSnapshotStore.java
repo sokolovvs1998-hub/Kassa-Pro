@@ -9,7 +9,7 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
-/** Staged native store. Not exposed to WebView until migration/device tests pass. */
+/** Atomic snapshot store for the isolated Android beta; production activation remains gated. */
 public final class FinanceSnapshotStore extends SQLiteOpenHelper {
     private static final int CHUNK = 65536;
     public FinanceSnapshotStore(Context context) {
