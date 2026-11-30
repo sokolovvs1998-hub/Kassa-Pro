@@ -338,5 +338,28 @@
     if(typeof previous!=='string'||previous===next)return null;
     try{validateBackup(JSON.parse(previous));return previous;}catch(e){return null;}
   }
-  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,storageKey,demoDatabase,widgetLayout,savingsGoal,recurringExpenses,reviewImport,categoryRule,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,loanDetails,recordLoanPayment,creditReminders,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint});
+  function createStorageAdapter(storage,key){
+    const read=()=>storage.getItem(key),checkpoint=()=>storage.getItem(key+'_last_good');
+    function save(db){
+      const next=JSON.stringify(db),previous=read();
+      if(previous===next)return {saved:true,changed:false,checkpointSaved:false};
+      storage.setItem(key,next);
+      let checkpointSaved=false;
+      try{const copy=recoveryCheckpoint(previous,next);if(copy!==null){storage.setItem(key+'_last_good',copy);checkpointSaved=true;}}catch(e){}
+      return {saved:true,changed:true,checkpointSaved};
+    }
+    function safetyCopy(suffix,raw){
+      if(!['_before_restore','_before_transfer','_before_bank_import'].includes(suffix))throw Error('Недопустимый ключ копии');
+      if(raw!==null)storage.setItem(key+suffix,raw);
+    }
+    function replace(db){const next=JSON.stringify(validateBackup(db));safetyCopy('_before_restore',read());storage.setItem(key,next);}
+    function reset(db){storage.setItem(key,JSON.stringify(validateBackup(db)));for(const suffix of ['_last_good','_before_restore','_before_transfer','_before_bank_import'])storage.removeItem(key+suffix);}
+    return Object.freeze({read,checkpoint,save,replace,reset,safetyCopy});
+  }
+  function transactionIndex(rows,today){
+    const months=new Map(),actual=[];
+    for(const t of rows){const key=t.date.slice(0,7);if(!months.has(key))months.set(key,[]);months.get(key).push(t);if(t.date<=today)actual.push(t);}
+    return {actual,month(year,month){return months.get(String(year).padStart(4,'0')+'-'+String(month+1).padStart(2,'0'))||[];}};
+  }
+  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,storageKey,demoDatabase,widgetLayout,savingsGoal,recurringExpenses,reviewImport,categoryRule,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,loanDetails,recordLoanPayment,creditReminders,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,createStorageAdapter,transactionIndex});
 });
