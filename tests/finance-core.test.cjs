@@ -54,6 +54,7 @@ function testCore(core){
  check("recurring expenses require consecutive monthly merchant records",()=>{const txs=["2026-08-10","2026-09-11","2026-10-10"].map(date=>({date,type:"exp",note:"Интернет",cat:"Связь",sum:1000}));const r=core.recurringExpenses(txs,"2026-11-01");return r.length===1&&r[0].monthly===1000&&r[0].annual===12000;});
  check("recurring expenses do not classify daily shopping or unnamed categories",()=>{const txs=["2026-08-10","2026-09-10","2026-10-10"].flatMap(date=>[{date,type:"exp",note:"Магазин",cat:"Еда",sum:100},{date:date.slice(0,8)+"12",type:"exp",note:"Магазин",cat:"Еда",sum:100},{date,type:"exp",cat:"Еда",sum:100}]);return core.recurringExpenses(txs,"2026-11-01").length===0;});
  check("recurring expenses ignore old or future records",()=>{const txs=["2026-01-01","2026-02-01","2026-03-01","2026-12-01"].map(date=>({date,type:"exp",note:"Сервис",sum:100}));return core.recurringExpenses(txs,"2026-11-30").length===0;});
+ check("new plan widgets can be switched off and on",()=>{const r=core.widgetLayout({proWidgetVisibility:{pro:{plans:{goals:"off",recurring:"on"}}}},false,"plans",{});return r.some(x=>x.key==="goals"&&!x.visible)&&r.some(x=>x.key==="recurring"&&x.visible);});
  return results;
 }
 const {test}=require('node:test');
