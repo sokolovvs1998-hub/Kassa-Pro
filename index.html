@@ -735,6 +735,12 @@ body.pro-privacy .v3-compare-bars{visibility:hidden}
 .v3-widget-controls button{width:48px;height:48px;flex-shrink:0;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:19px}
 .v3-widget-controls button:disabled{opacity:.35}
 .v3-widget-customize{width:100%;min-height:48px;margin:6px 0}
+
+#accGoalDueField[hidden]{display:none!important}
+.v3-goal{padding:12px 0;border-top:1px solid var(--line);margin-top:10px}
+.v3-goal .pro-row{align-items:flex-start;gap:12px}.v3-goal .pro-row strong{max-width:55%;text-align:right;overflow-wrap:anywhere}
+.v3-goal .pro-mini{margin:8px 0 12px}
+#proSavingsV3 .pro-switch,#proRecurringV3 .pro-switch{min-height:48px}
 </style>
 </head>
 <body>
@@ -988,7 +994,7 @@ body.pro-privacy .v3-compare-bars{visibility:hidden}
       <label id="accExtraLabel" for="accExtra">Цель, ₽ (необязательно)</label>
       <input class="amount-in num" id="accExtra" type="text" inputmode="decimal" placeholder="0">
     </div>
-    <p class="hint" style="text-align:left;margin:0 0 8px" id="accHint"></p>
+    <div class="field" id="accGoalDueField" hidden><label for="accGoalDue">Дата достижения цели (необязательно)</label><input id="accGoalDue" type="date"></div><p class="hint" style="text-align:left;margin:0 0 8px" id="accHint"></p>
     <button class="save-btn" id="accSaveBtn">Сохранить счёт</button>
     <button class="danger-btn" id="accDeleteBtn">Удалить счёт</button>
     <button class="cancel-btn" id="accCancelBtn">Отмена</button>
@@ -1669,6 +1675,8 @@ function renderProPlanning(){
   $('proDebtAdd').onclick=()=>{const name=$('proDebtName').value.trim(),balance=Number($('proDebtBalance').value);if(!name||!Number.isFinite(balance)||balance<=0){alert('Укажи название и остаток долга');return;}DB.settings.proDebts=[...debts,{name,balance}];save();render();};
   document.querySelectorAll('.pro-debt-edit').forEach(b=>b.onclick=()=>{const d=debts[Number(b.dataset.i)];const value=prompt('Новый остаток долга',d.balance);if(value===null)return;const v=Number(value.replace(',','.'));if(!Number.isFinite(v)||v<0)return;d.balance=v;save();render();});
   document.querySelectorAll('.pro-debt-delete').forEach(b=>b.onclick=()=>{if(confirm('Удалить долг из учёта?')){DB.settings.proDebts=debts.filter((d,i)=>i!==Number(b.dataset.i));save();render();}});
+  const goals=document.createElement('section');goals.id='proSavingsV3';goals.className='pro-block';$('proPlanning').appendChild(goals);renderSavingsGoals(goals);
+  const recurring=document.createElement('section');recurring.id='proRecurringV3';recurring.className='pro-block';$('proPlanning').appendChild(recurring);renderRecurringV3(recurring);
   applyWidgetLayout('plans','proPlanning');
   creditCenter.querySelectorAll('[data-jump]').forEach(b=>{b.hidden=!!$(b.dataset.jump).hidden;});
 }
@@ -1785,6 +1793,25 @@ function renderProDashboard(inc,exp){
 $('proMode').onchange=()=>{DB.settings.proSimple=$('proMode').checked;save();render();};
 
 // ---- Капитал ----
+function renderSavingsGoals(box){
+  const accounts=DB.accounts.filter(a=>a.kind==='sav'&&a.goal>0),today=proISO(new Date());
+  box.innerHTML='<h3>Цели накоплений</h3>'+(accounts.length?accounts.map(a=>{
+    const cur=a.cur||DB.settings.cur,g=KassaFinance.savingsGoal(a,accBalanceCur(a),DB.txs,today),money=n=>esc(fmtC(n,cur));
+    return '<div class="v3-goal"><div class="pro-row"><span>'+esc(a.name)+'</span><strong class="pro-sensitive">'+Math.round(g.progress)+'%</strong></div><div class="pro-mini"><i style="width:'+g.progress+'%"></i></div><div class="pro-row"><span>Накоплено / цель</span><strong class="pro-sensitive">'+money(g.balance)+' / '+money(g.target)+'</strong></div><div class="pro-row"><span>Осталось</span><strong class="pro-sensitive">'+money(g.remaining)+'</strong></div>'+(g.due?'<p class="pro-caption">Срок: '+esc(g.due.split('-').reverse().join('.'))+(g.overdue?' · срок прошёл':'')+'</p>':'<p class="pro-caption">Срок не задан</p>')+(g.done?'<p class="pro-caption">Цель достигнута!</p>':(g.requiredMonthly!==null?'<div class="pro-row"><span>Нужно откладывать в месяц</span><strong class="pro-sensitive">'+money(g.requiredMonthly)+'</strong></div>':'')+'<div class="pro-row"><span>Средний чистый взнос за 3 полных месяца</span><strong class="pro-sensitive">'+money(g.monthlyRate)+'</strong></div><p class="pro-caption">'+(g.months!==null?'При таком темпе: около '+g.months+' мес.':'Пока нет положительного темпа накопления.')+'</p>')+'<button class="pro-link" data-goal-id="'+esc(a.id)+'">Изменить цель →</button></div>';
+  }).join(''):'<p class="pro-caption">Задай сумму и срок в настройках копилки.</p>')+'<button class="pro-switch" data-new-goal>Новая копилка</button><p class="pro-caption">Расчёт ориентировочный, без процентов и изменения курса. Взносы не создаются автоматически.</p>';
+  box.querySelectorAll('[data-goal-id]').forEach(b=>b.onclick=()=>openAccSheet(accById(b.dataset.goalId)));
+  box.querySelector('[data-new-goal]').onclick=()=>{openAccSheet(null);setAccKind('sav');};
+}
+function renderRecurringV3(box){
+  const subs=KassaFinance.recurringExpenses(DB.txs,proISO(new Date())),total=subs.reduce((n,x)=>n+x.monthly,0);
+  const norm=x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' ').replace(/ \(по плану\)$/,'');
+  const inPlan=x=>DB.plans.some(p=>p.type==='exp'&&norm(p.name)===norm(x.name));
+  box.innerHTML='<h3>Регулярные расходы</h3><p class="pro-caption">Возможные ежемесячные списания, подтверждённые тремя месяцами истории. Это не обязательно подписки.</p>'+(subs.length?'<div class="pro-flow"><div><div class="pro-kicker">В месяц</div><strong class="pro-sensitive">'+esc(fmt(total))+'</strong></div><div><div class="pro-kicker">Оценка за год</div><strong class="pro-sensitive">'+esc(fmt(total*12))+'</strong></div></div>'+subs.map((x,i)=>'<div class="v3-goal"><div class="pro-row"><span>'+esc(x.name)+'</span><strong class="pro-sensitive">'+esc(fmt(x.monthly))+' / мес.</strong></div><p class="pro-caption">'+esc(x.category)+' · 3 месяца подряд · последнее '+esc(x.last)+'</p><div class="pro-row"><span>За год</span><strong class="pro-sensitive">'+esc(fmt(x.annual))+'</strong></div>'+(inPlan(x)?'<p class="pro-caption">Уже в плане</p>':'<button class="pro-switch" data-recurring="'+i+'">Добавить в планы</button>')+'</div>').join(''):'<p class="pro-caption">Пока недостаточно совпадений. Добавляй понятные одинаковые заметки к регулярным платежам.</p>');
+  box.querySelectorAll('[data-recurring]').forEach(b=>b.onclick=()=>{const x=subs[Number(b.dataset.recurring)];if(!x||inPlan(x))return;if(!confirm('Добавить ежемесячный платёж «'+x.name+'»?'))return;
+    const now=proISO(new Date()),lastDone=x.last.slice(0,7)===now.slice(0,7)?now.slice(0,7):'';
+    DB.plans.push({id:uid(),type:'exp',name:x.name,sum:x.monthly,day:x.day,shift:'none',lastDone});save();render();
+  });
+}
 function renderCapital(){
   $('proNewAccount').onclick=()=>openAccSheet(null);
   $('proWalletEdit').onclick=()=>$('handEditBtn').click();
@@ -1834,8 +1861,7 @@ function renderCapital(){
     </div>`;
   });
   $('capList').innerHTML = html;
-  const goals=DB.accounts.filter(a=>a.kind==='sav'&&a.goal>0);
-  $('proGoals').innerHTML='<h3>Цели накоплений</h3>'+(goals.length?goals.map(a=>{const left=Math.max(0,a.goal-accBalanceCur(a)),pct=Math.max(0,Math.min(100,accBalanceCur(a)/a.goal*100));return '<div class="pro-row"><span>'+esc(a.name)+'</span><strong>'+Math.round(pct)+'%</strong></div><div class="pro-mini"><i style="width:'+pct+'%"></i></div><p class="pro-caption">Осталось '+esc(fmtC(left,a.cur||DB.settings.cur))+' · на 6 месяцев: '+esc(fmtC(left/6,a.cur||DB.settings.cur))+' / мес.</p>';}).join(''):'<p class="pro-empty">Укажи цель в настройках копилки.</p>');
+  renderSavingsGoals($('proGoals'));
   $('capList').querySelectorAll('.acc[data-id]').forEach(el =>
     el.onclick = () => openAccSheet(accById(el.dataset.id)));
 }
@@ -2842,6 +2868,7 @@ function setAccKind(k){
   $('akSav').className  = k==='sav'  ? 'on-sav' : '';
   $('akInv').className  = k==='inv'  ? 'on-sav' : '';
   $('accBankField').style.display = k==='cash' ? 'block' : 'none';
+  $('accGoalDueField').hidden=k!=='sav';
   setAccLabels();
   $('accHint').textContent =
     k==='cash' ? 'Карта или счёт в банке: «Сбер зарплатная», «Т-Банк основная», «Альфа рублёвый». Сюда будут ложиться операции из выписки этого счёта.' :
@@ -2864,6 +2891,7 @@ function openAccSheet(a){
   setAccKind(a ? a.kind : 'cash');
   $('accStart').value = a && a.start ? String(a.start).replace('.',',') : '';
   $('accExtra').value = a ? (a.kind==='sav' ? (a.goal||'') : (a.value||'')) : '';
+  $('accGoalDue').value=a?.goalDue||'';
   $('accDeleteBtn').style.display = a ? 'block' : 'none';
   accWrap.classList.add('open');
 }
@@ -2882,12 +2910,12 @@ $('accSaveBtn').onclick = () => {
     a.cur = accCurPick;
     a.start = start;
     if (a.kind==='cash') a.bank = accBankPick || undefined;
-    if (a.kind==='sav') a.goal = extra>0 ? extra : 0;
+    if (a.kind==='sav'){a.goal=extra>0?extra:0;a.goalDue=a.goal>0?$('accGoalDue').value:'';}
     else if (a.kind==='inv') a.value = extra>0 ? extra : 0;
   } else {
     const a = {id:uid(), name, kind:accKind, goal:0, value:0, cur:accCurPick, start};
     if (accKind==='cash') a.bank = accBankPick || undefined;
-    if (accKind==='sav') a.goal = extra>0 ? extra : 0;
+    if (accKind==='sav'){a.goal=extra>0?extra:0;a.goalDue=a.goal>0?$('accGoalDue').value:'';}
     else if (accKind==='inv') a.value = extra>0 ? extra : 0;
     DB.accounts.push(a);
   }
@@ -3812,7 +3840,7 @@ window.proRefreshSecurity=function(){
 };
 const WIDGET_META={
   home:{assistant:['Финансовый помощник','proAssistant'],daily:['Дневной бюджет','proDaily'],month:['Итоги месяца','proMonthFlow'],trend:['Динамика за полгода','proTrend'],payments:['Ближайшие платежи','proUpcomingV3'],categories:['Категории расходов','proCategories'],budget:['Контроль бюджета','proBudget'],recent:['Последние операции','proRecent']},
-  plans:{credit:['Кредитный центр','proCreditCenter'],calendar:['Финансовый календарь','proCalendarV3'],fact:['План и факт','proPlanFact'],forecast:['Прогноз на 30 дней','proForecast30'],payments:['Ближайшие платежи','proPlanPayments'],daily:['Бюджет до поступления','proDailyPlan'],simulator:['Симулятор покупки','proSimulator'],debts:['Кредиты и займы','proDebtBlock'],loan:['Кредитный калькулятор','proLoanCalc'],lines:['Кредитные карты и линии','proCreditLines']}
+  plans:{goals:['Цели накоплений','proSavingsV3'],recurring:['Регулярные расходы','proRecurringV3'],credit:['Кредитный центр','proCreditCenter'],calendar:['Финансовый календарь','proCalendarV3'],fact:['План и факт','proPlanFact'],forecast:['Прогноз на 30 дней','proForecast30'],payments:['Ближайшие платежи','proPlanPayments'],daily:['Бюджет до поступления','proDailyPlan'],simulator:['Симулятор покупки','proSimulator'],debts:['Кредиты и займы','proDebtBlock'],loan:['Кредитный калькулятор','proLoanCalc'],lines:['Кредитные карты и линии','proCreditLines']}
 };
 function openWidgetSettings(){viewMode='set';render();$('proWidgetSettingsTitle').scrollIntoView({block:'start'});}
 function applyWidgetLayout(screen,containerId,context={}){
