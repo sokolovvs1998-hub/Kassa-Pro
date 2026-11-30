@@ -576,6 +576,36 @@ body[data-font="large"] .tx-cat,body[data-font="xl"] .tx-cat{font-size:16px}
 body[data-font="large"] .tx-sum,body[data-font="xl"] .tx-sum{font-size:15px}
 @media(max-width:350px){.tx{grid-template-columns:32px minmax(0,1fr)}.tx-ico{width:32px;height:32px}.tx-sum{grid-column:2;text-align:left}.pro-actions button{padding:9px;font-size:13px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+/* Analytics overview and expense composition */
+.pro-year-summary{display:grid;gap:9px;margin-bottom:14px}
+.pro-year-total{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.pro-year-total .pro-big{font-size:clamp(22px,7vw,32px);letter-spacing:-.6px;overflow-wrap:normal}
+.pro-year-total .pro-flow{margin-top:8px}
+.pro-year-months{display:grid;gap:0;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.pro-year-months button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;align-items:center;background:transparent;color:var(--ink);border:0;border-bottom:1px solid var(--line);padding:12px 14px;text-align:left;min-height:54px;font-size:14px}
+.pro-year-months button:last-child{border-bottom:0}
+.pro-year-months button strong{font-size:15px;font-variant-numeric:tabular-nums}
+.pro-year-months .pro-mini-pair{grid-column:1/-1;display:flex;height:5px;gap:3px;align-items:center}
+.pro-year-months .pro-mini-pair i{height:100%;border-radius:3px;display:block}
+.pro-year-months small{color:var(--ink2);font-size:11px;grid-column:1/-1}
+.pro-donut-wrap{display:flex;align-items:center;justify-content:center;gap:15px;flex-wrap:wrap;margin:8px 0 18px}
+.pro-donut{width:142px;height:142px;border-radius:50%;display:grid;place-items:center;flex:0 0 142px}
+.pro-donut>div{width:108px;height:108px;background:var(--card);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.pro-donut small{font-size:11px;color:var(--ink2)}
+.pro-donut strong{font-size:21px;letter-spacing:-.6px}
+.pro-donut-legend{flex:1 1 140px;min-width:0;display:grid;gap:7px}
+.pro-donut-legend>div{display:flex;gap:7px;align-items:center;font-size:12px}
+.pro-donut-legend i{width:9px;height:9px;border-radius:3px;flex-shrink:0}
+.pro-donut-legend span{flex:1;min-width:0;overflow-wrap:anywhere}
+.pro-privacy .pro-donut,.pro-privacy .pro-donut-legend{filter:blur(7px)}
+.pro-chart-month:focus-visible{outline-offset:1px}
+.ybars{gap:5px;height:155px;background:repeating-linear-gradient(to top,var(--line) 0 1px,transparent 1px 25%);border-radius:8px}
+.ycol i{border-radius:4px 4px 0 0;min-height:0}
+.ylabels span{font-size:10px}
+.yrow{flex-wrap:wrap;gap:4px 12px}
+.yrow b{flex:1 1 44%}
+@media(max-width:360px){.pro-donut-legend{flex-basis:100%}}
 </style>
 </head>
 <body>
@@ -657,6 +687,8 @@ body[data-font="large"] .tx-sum,body[data-font="xl"] .tx-sum{font-size:15px}
   </div>
 
   <div id="yearView" style="display:none">
+    <section id="proYearSummary" class="pro-year-summary"></section>
+    <h2>Месяцы · подробно</h2><div id="proYearMonths" class="pro-year-months"></div>
     <h2>Доходы и расходы по месяцам</h2>
     <div class="card">
       <div class="ybars" id="ybars"></div>
@@ -1496,6 +1528,16 @@ function proTrendScale(rows){
   const unit=10**Math.floor(Math.log10(max)),rounded=Math.ceil(max/unit*2)/2*unit;
   return rounded||1;
 }
+function proExpenseDonut(cats,total){
+  if(!(total>0)||!cats.length)return '';
+  const palette=['#168b78','#4785b6','#8971c5','#d79a49','#cf756d'];
+  const first=cats.slice(0,4),rest=cats.slice(4).reduce((n,r)=>n+r[1],0);
+  const rows=rest>0?[...first,['Остальное',rest]]:first;
+  let pos=0;
+  const gradient=rows.map((r,i)=>{const from=pos;pos+=r[1]/total*100;return palette[i]+' '+from.toFixed(3)+'% '+pos.toFixed(3)+'%';}).join(',');
+  const compact=new Intl.NumberFormat('ru-RU',{notation:'compact',maximumFractionDigits:1}).format(total);
+  return '<div class="pro-donut-wrap"><div class="pro-donut" style="background:conic-gradient('+gradient+')" role="img" aria-label="'+esc('Всего расходов '+fmt(total))+'"><div><small>Расходы · '+esc(DB.settings.cur)+'</small><strong>'+esc(compact)+'</strong></div></div><div class="pro-donut-legend">'+rows.map((r,i)=>'<div><i style="background:'+palette[i]+'"></i><span>'+esc(r[0])+'</span><b>'+Math.round(r[1]/total*100)+'%</b></div>').join('')+'</div></div>';
+}
 function renderProTrend(){
   const rows=proTrendData(viewYear,viewMonth),max=proTrendScale(rows);
   const names=['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
@@ -1533,13 +1575,14 @@ function renderProDashboard(inc,exp){
   const meta=document.createElement('div');meta.className='pro-period-meta';
   meta.innerHTML='<span>'+esc(MONTHS[viewMonth]+' '+viewYear)+' · '+scope.length+' оп.</span><button id="proMonthHistory">Все операции →</button>';
   $('proMonthFlow').querySelector('h3').after(meta);
-  $('proMonthHistory').onclick=()=>$('tabHistory').click();
+  $('proMonthHistory').onclick=()=>{proHistoryFilter='all';searchQ='';$('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();};
   const future=scope.filter(t=>t.date>proISO(now)).length;
   if(future){const p=document.createElement('p');p.className='pro-caption';p.textContent='В итогах месяца есть будущие записи: '+future+'. В текущем остатке они не учтены.';$('proMonthFlow').appendChild(p);}
   if(!isCurrent){const b=document.createElement('button');b.className='pro-link';b.textContent='Вернуться в текущий месяц';b.onclick=()=>{viewYear=now.getFullYear();viewMonth=now.getMonth();render();proScrollTop();};$('proDashboard').prepend(b);}
   if(isCurrent&&projection.next&&projection.free<0){const p=document.createElement('p');p.className='pro-caption';p.textContent='До ближайшего поступления не хватает '+fmt(-projection.free)+' по записанному плану.';$('proDaily').appendChild(p);}
   $('proDashboard').insertBefore($('proMonthFlow'),$('proDashboard').querySelector('.pro-actions'));
   $('proDashboard').insertBefore(renderProTrend(),$('proCategories'));
+  $('proCategories').querySelector('h3').insertAdjacentHTML('afterend',proExpenseDonut([...cats].sort((a,b)=>b[1]-a[1]),exp));
   $('proDashboard').querySelectorAll('.pro-big,.pro-hero-foot strong,.pro-flow strong,.pro-row strong').forEach(e=>e.classList.add('pro-sensitive'));
   $('proGoPlan').onclick=()=>$('tabCap').click();
   $('proAdd').onclick=()=>$('addBtn').click();
@@ -2095,6 +2138,10 @@ function renderYear(){
     else mp[m] += (t.type==='save'||t.type==='invest') ? t.sum : -t.sum;
   });
   const max = Math.max(...mi, ...me, 1);
+  const yearInc=mi.reduce((n,v)=>n+v,0),yearExp=me.reduce((n,v)=>n+v,0);
+  $('proYearSummary').innerHTML='<div class="pro-year-total"><div class="pro-kicker">Итог '+viewYear+' года · записанные операции</div><div class="pro-big pro-sensitive" style="color:'+(yearInc-yearExp>=0?'var(--inc)':'var(--exp)')+'">'+esc(signFmt(yearInc-yearExp))+'</div><div class="pro-flow"><div><span class="pro-kicker">Доходы</span><strong class="pro-sensitive" style="color:var(--inc)">'+esc(fmt(yearInc))+'</strong></div><div><span class="pro-kicker">Расходы</span><strong class="pro-sensitive" style="color:var(--exp)">'+esc(fmt(yearExp))+'</strong></div></div></div>';
+  $('proYearMonths').innerHTML=mi.map((v,m)=>'<button data-month="'+m+'"><span>'+esc(MONTHS[m].charAt(0).toUpperCase()+MONTHS[m].slice(1))+'</span><strong class="pro-sensitive" style="color:'+(v-me[m]>=0?'var(--inc)':'var(--exp)')+'">'+esc(signFmt(v-me[m]))+' ›</strong><small class="pro-sensitive">Доходы '+esc(fmt(v))+' · Расходы '+esc(fmt(me[m]))+'</small><span class="pro-mini-pair" aria-hidden="true"><i style="width:'+v/max*48+'%;background:var(--inc)"></i><i style="width:'+me[m]/max*48+'%;background:var(--exp)"></i></span></button>').join('');
+  $('proYearMonths').querySelectorAll('button').forEach(b=>b.onclick=()=>{viewMonth=Number(b.dataset.month);proPage='home';viewMode='month';render();proScrollTop();});
   const now = new Date();
   $('ybars').innerHTML = mi.map((v,k)=>{
     const cur = viewYear===now.getFullYear() && k===now.getMonth();
@@ -3597,7 +3644,7 @@ function renderSettings(){
   window.proRefreshSecurity();
   const audit=$('proDataAudit'),months=[...new Set(DB.txs.map(t=>t.date.slice(0,7)))].sort().reverse();
   audit.innerHTML='<div class="pro-row"><span>Всего операций</span><strong>'+DB.txs.length+'</strong></div><div class="pro-row"><span>Счетов / платежей</span><strong>'+DB.accounts.length+' / '+DB.plans.length+'</strong></div>'+months.map(m=>'<button class="pro-switch pro-audit-month" data-month="'+esc(m)+'">'+esc(MONTHS[Number(m.slice(5))-1]+' '+m.slice(0,4))+' · '+DB.txs.filter(t=>t.date.startsWith(m)).length+' оп. →</button>').join('')+'<p class="pro-caption">Нажми на месяц, чтобы проверить записи. Будущие операции сохранены отдельно по своим датам.</p>';
-  audit.querySelectorAll('button').forEach(b=>b.onclick=()=>{viewYear=Number(b.dataset.month.slice(0,4));viewMonth=Number(b.dataset.month.slice(5))-1;searchQ='';$('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();});
+  audit.querySelectorAll('button').forEach(b=>b.onclick=()=>{viewYear=Number(b.dataset.month.slice(0,4));viewMonth=Number(b.dataset.month.slice(5))-1;proHistoryFilter='all';searchQ='';$('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();});
 
   $('proFont').value=DB.settings.proFont||'normal';$('proPrivacy').checked=!!DB.settings.proPrivacy;
   $('proFont').onchange=()=>{DB.settings.proFont=$('proFont').value;save();render();};
