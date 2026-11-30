@@ -1,0 +1,25 @@
+name: React UI laboratory
+on:
+  push:
+    branches: [develop/v3]
+    paths: ['ui/**','scripts/build-react-preview.cjs','scripts/build-ios-preview.cjs','index.html','src/**','.github/workflows/react-lab.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/*.test.cjs
+      - run: npm --prefix ui install --no-audit --no-fund
+      - run: npm --prefix ui run build
+      - run: node scripts/build-react-preview.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kassa-Pro-React-Lab
+          path: dist/react-preview/
+          if-no-files-found: error
