@@ -99,5 +99,19 @@
     for(const t of matches){if(t.type==='inc')income+=t.sum;else if(t.type==='exp')expense+=t.sum;if(!map.has(t.date))map.set(t.date,[]);map.get(t.date).push(t);}
     return {count:matches.length,income,expense,groups:[...map].sort((a,b)=>b[0].localeCompare(a[0])).map(([date,rows])=>({date,rows,net:rows.reduce((s,t)=>s+(t.type==='inc'?t.sum:t.type==='exp'?-t.sum:0),0)}))};
   }
-  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView});
+  function financeInsights({txs=[],today,projection={},budgets={}}){
+    const out=[],p=projection;
+    if(Number.isFinite(p.free)&&p.free<0)out.push({id:'shortage',level:'warn',amount:-p.free,hasIncome:!!p.next});
+    const deficit=(p.points||[]).find(x=>x.balance<0);
+    if(deficit)out.push({id:'forecast',level:'warn',amount:-deficit.balance,day:deficit.day});
+    const cats=new Map();
+    for(const t of txs)if(t.date<=today&&t.date.slice(0,7)===today.slice(0,7)&&t.type==='exp')cats.set(t.cat||'Без категории',(cats.get(t.cat||'Без категории')||0)+t.sum);
+    const exceeded=[...cats].map(([category,spent])=>({category,amount:spent-Number(budgets[category]),limit:Number(budgets[category])})).filter(x=>x.limit>0&&x.amount>0).sort((a,b)=>b.amount-a.amount);
+    for(const x of exceeded.slice(0,2))out.push({id:'limit',level:'warn',...x});
+    if(!p.next)out.push({id:'no-income',level:'info'});
+    else if(p.free>=0&&Number.isFinite(p.daily))out.push({id:'daily',level:'good',amount:p.daily,date:p.next.date});
+    if(cats.size){const [category,amount]=[...cats].sort((a,b)=>b[1]-a[1])[0],total=[...cats.values()].reduce((a,b)=>a+b,0);if(total>0)out.push({id:'top-category',level:'info',category,amount,share:Math.round(amount/total*100)});}
+    return out;
+  }
+  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,financeInsights});
 });
