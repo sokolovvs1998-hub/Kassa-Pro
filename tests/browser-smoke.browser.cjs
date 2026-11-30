@@ -40,6 +40,17 @@ for(const [name,engine,width] of [['Chromium',chromium,390],['WebKit',webkit,360
   await page.locator('#proDemoBadge').waitFor();
   assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('kassa_pro_v2_demo')).txs.length>=30));
   assert.equal(await page.evaluate(()=>localStorage.getItem('kassa_pro_v2')),raw);
+  const categoryButton=page.locator('#proCategories .v3-category-drill').first();
+  await categoryButton.waitFor();
+  const category=await categoryButton.locator('span').evaluate(el=>el.firstChild.textContent);
+  await categoryButton.click();
+  assert.equal(await page.locator('#proHistoryFilters [data-filter="exp"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#proHistoryCategory option:checked').innerText(),category);
+  const cats=await page.locator('#history .tx-cat').allTextContents();
+  assert.ok(cats.length>0);
+  assert.ok(cats.every(c=>c===category));
+  await page.locator('#proHistoryCategory').selectOption('');
+  assert.equal(await page.locator('#proHistoryCategory').inputValue(),'');
   await page.locator('#tabCap').click();
   await page.locator('#proCalendarV3').waitFor();
   await page.locator('#proCalendarV3 [data-day="2"]').click();
