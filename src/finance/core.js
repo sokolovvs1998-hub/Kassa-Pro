@@ -31,5 +31,24 @@
     const normal=run(0),faster=run(extra);
     return {payment,interest:normal.interest,extraInterest:faster.interest,saved:Math.max(0,normal.interest-faster.interest),months:faster.count,shorter:months-faster.count};
   }
-  return Object.freeze({monthSummary,calculateLoan});
+  function walletFlow(t){
+    if(t.type==='move')return 0;
+    if(t.type==='inc')return t.dst?0:t.sum;
+    if(t.type==='exp')return t.src?0:-t.sum;
+    return (t.type==='take'||t.type==='divest')?t.sum:-t.sum;
+  }
+  function accountDelta(id,txs){
+    return txs.reduce((s,t)=>{
+      if(t.type==='move'){
+        if(t.acc===id)return s-t.sum;
+        if(t.to===id)return s+t.sum;
+        return s;
+      }
+      if(t.acc===id)return s+((t.type==='save'||t.type==='invest')?t.sum:-t.sum);
+      if(t.type==='inc'&&t.dst===id)return s+t.sum;
+      if(t.type==='exp'&&t.src===id)return s-t.sum;
+      return s;
+    },0);
+  }
+  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta});
 });
