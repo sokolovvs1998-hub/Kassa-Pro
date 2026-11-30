@@ -540,7 +540,7 @@ body.kassa-android .mode-tabs button{font-size:clamp(10px,2.65vw,12px)}
 
   <div id="setView" style="display:none">
     <h2>Режим приложения</h2><div class="card"><div class="pro-settings-row"><label for="proMode">Простой режим</label><input type="checkbox" role="switch" id="proMode"></div><button id="proViewHome" class="pro-switch">Посмотреть главную</button><p class="hint">Простой режим оставляет баланс, доходы, расходы, счета, историю и платежи. Расширенные инструменты скрыты, данные сохраняются.</p></div>
-    <h2>Внешний вид и конфиденциальность</h2><div class="card"><div class="pro-settings-row"><label for="proFont">Размер шрифта</label><select id="proFont"><option value="normal">Обычный</option><option value="large">Крупный</option><option value="xl">Очень крупный</option></select></div><div class="pro-settings-row"><label for="proPrivacy">Скрывать суммы главной</label><input type="checkbox" role="switch" id="proPrivacy"></div><div class="pro-settings-row"><label for="proShowCats">Категории на главной</label><input type="checkbox" role="switch" id="proShowCats"></div><div class="pro-settings-row"><label for="proShowRecent">Последние операции</label><input type="checkbox" role="switch" id="proShowRecent"></div><div class="pro-settings-row"><label for="proShowBudget">Контроль бюджета</label><input type="checkbox" role="switch" id="proShowBudget"></div><button class="pro-switch" id="proOpenCapital">Все счета и капитал</button></div>
+    <h2>Внешний вид и конфиденциальность</h2><div class="card" id="proSecurityCard" style="display:none"><div class="pro-settings-row"><label for="proBio">Защита входа (лицо, отпечаток или PIN)</label><input type="checkbox" role="switch" id="proBio"></div><p class="pro-caption" id="proBioHint">Проверка при новом запуске приложения средствами Android.</p></div><div class="card"><div class="pro-settings-row"><label for="proFont">Размер шрифта</label><select id="proFont"><option value="normal">Обычный</option><option value="large">Крупный</option><option value="xl">Очень крупный</option></select></div><div class="pro-settings-row"><label for="proPrivacy">Скрывать суммы главной</label><input type="checkbox" role="switch" id="proPrivacy"></div><div class="pro-settings-row"><label for="proShowCats">Категории на главной</label><input type="checkbox" role="switch" id="proShowCats"></div><div class="pro-settings-row"><label for="proShowRecent">Последние операции</label><input type="checkbox" role="switch" id="proShowRecent"></div><div class="pro-settings-row"><label for="proShowBudget">Контроль бюджета</label><input type="checkbox" role="switch" id="proShowBudget"></div><button class="pro-switch" id="proOpenCapital">Все счета и капитал</button></div>
     <h2>Оформление</h2>
     <div class="backup">
       <button id="palBtn">🎨 Цветовая схема</button>
@@ -3382,7 +3382,17 @@ const TOGGLABLE = [
   {k:'cal',    n:'📅 Календарь трат'},
   {k:'subs',   n:'🔁 Регулярные списания'}
 ];
+window.proRefreshSecurity=function(){
+  const native=window.KassaAndroid;
+  $('proSecurityCard').style.display=native&&typeof native.securityAvailable==='function'?'':'none';
+  if(!native||typeof native.securityAvailable!=='function')return;
+  $('proBio').checked=native.securityEnabled();
+  $('proBio').disabled=!native.securityAvailable();
+  $('proBioHint').textContent=native.securityAvailable()?'Подтверждение при новом запуске приложения. Способ выбирает Android.':'Настройте блокировку экрана или биометрию в Android.';
+  $('proBio').onchange=()=>{const requested=$('proBio').checked;$('proBio').checked=native.securityEnabled();native.setSecurity(requested);};
+};
 function renderSettings(){
+  window.proRefreshSecurity();
   $('proFont').value=DB.settings.proFont||'normal';$('proPrivacy').checked=!!DB.settings.proPrivacy;
   $('proFont').onchange=()=>{DB.settings.proFont=$('proFont').value;save();render();};
   $('proPrivacy').onchange=()=>{DB.settings.proPrivacy=$('proPrivacy').checked;save();render();};
