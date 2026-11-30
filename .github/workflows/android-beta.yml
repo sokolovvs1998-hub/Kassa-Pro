@@ -1,0 +1,61 @@
+name: Kassa PRO 3.0 Beta
+on:
+  push:
+    branches: [develop/v3]
+    paths:
+      - 'android/**'
+      - 'index.html'
+      - 'src/**'
+      - 'tests/**'
+      - '.github/workflows/android-beta.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kassa-beta-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  beta:
+    if: github.ref == 'refs/heads/develop/v3'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/*.test.cjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Bundle offline assets
+        run: |
+          mkdir -p android/app/src/main/assets/vendor android/app/src/main/assets/src/finance
+          cp index.html manifest.json icon.svg android/app/src/main/assets/
+          cp src/finance/core.js android/app/src/main/assets/src/finance/
+          npm pack pdfjs-dist@3.11.174 --pack-destination /tmp
+          tar -xzf /tmp/pdfjs-dist-3.11.174.tgz -C /tmp
+          cp /tmp/package/build/pdf.min.js /tmp/package/build/pdf.worker.min.js android/app/src/main/assets/vendor/
+      - name: Build isolated debug APK
+        working-directory: android
+        run: gradle --no-daemon assembleDebug
+      - name: Verify signature and package identity
+        run: |
+          set -euo pipefail
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          SIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          "$SIGNER" verify --verbose "$APK"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='ru.kassapro.personal.beta'"
+          mkdir -p dist
+          cp "$APK" dist/Kassa-Pro-3-Beta.apk
+          (cd dist && sha256sum Kassa-Pro-3-Beta.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kassa-Pro-3-Beta
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
