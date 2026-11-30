@@ -23,7 +23,7 @@ for(const r of testBackup(core))test(r.name,()=>assert.ok(r.ok,r.error));
 function testBackupIntegration(html,core){
  const results=[];
  function check(name,fn){try{if(!fn())throw Error("assertion failed");results.push({name,ok:true});}catch(e){results.push({name,ok:false,error:e.message});}}
- const start=html.indexOf("function load(){"),end=html.indexOf("function save(){",start);
+ const start=html.indexOf("function load("),end=html.indexOf("function save(){",start);
  const source=html.slice(start,end);
  const make=raw=>new Function("localStorage","KEY","uid","KIND_OF","KassaFinance",source+"return load();")({getItem:()=>raw},"test",()=>Math.random().toString(36),{save:"sav",take:"sav",invest:"inv",divest:"inv",move:"sav"},core);
  check("loading keeps unknown root fields",()=>make(JSON.stringify({txs:[],extension:{key:42}})).extension?.key===42);
