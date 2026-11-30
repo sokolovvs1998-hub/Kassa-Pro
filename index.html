@@ -665,6 +665,25 @@ body[data-font="xl"].pro-home #proDashboard .pro-actions button:not(#proAdd){fon
 #history .day-head{gap:8px}
 #history .day-head .num{overflow-wrap:anywhere;text-align:right}
 .pro-history-filters button{min-height:48px}
+
+/* Local financial assistant */
+#proAssistant .v3-assistant-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#proAssistant .v3-assistant-head h3{margin:0}
+#proAssistant .v3-assistant-head span{font-size:11px;color:var(--ink2);border:1px solid var(--line);border-radius:20px;padding:4px 8px}
+#proAssistant>.pro-caption{margin:8px 0 10px}
+.v3-insight{display:flex;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.v3-insight>div{flex:1;min-width:0}
+.v3-insight-dot{width:8px;height:8px;flex-shrink:0;border-radius:50%;background:var(--sav);margin-top:7px}
+.v3-insight.warn .v3-insight-dot{background:var(--exp)}
+.v3-insight.good .v3-insight-dot{background:var(--inc)}
+.v3-insight h4{font-size:14px;margin:0 0 4px;color:var(--ink)}
+.v3-insight p{font-size:13px;line-height:1.55;color:var(--ink2);margin:0;overflow-wrap:anywhere}
+.v3-insight p strong{color:var(--ink)}
+.v3-insight .pro-link{min-height:44px;margin:2px 0 0;text-align:left}
+body.pro-privacy #proAssistant .v3-insights{display:none}
+body.pro-privacy #proAssistant:after{content:'Подсказки скрыты в режиме конфиденциальности.';color:var(--ink2);font-size:13px}
+body[data-font="large"] .v3-insight p,body[data-font="large"] .v3-insight h4{font-size:16px}
+body[data-font="xl"] .v3-insight p,body[data-font="xl"] .v3-insight h4{font-size:19px}
 </style>
 </head>
 <body>
@@ -774,7 +793,7 @@ body[data-font="xl"].pro-home #proDashboard .pro-actions button:not(#proAdd){fon
 
   <div id="setView" style="display:none">
     <h2>Режим приложения</h2><div class="card"><div class="pro-settings-row"><label for="proMode">Простой режим</label><input type="checkbox" role="switch" id="proMode"></div><button id="proViewHome" class="pro-switch">Посмотреть главную</button><p class="hint">Простой режим оставляет баланс, доходы, расходы, счета, историю и платежи. Расширенные инструменты скрыты, данные сохраняются.</p></div>
-    <h2>Внешний вид и конфиденциальность</h2><div class="card" id="proSecurityCard" style="display:none"><div class="pro-settings-row"><label for="proBio">Защита входа (лицо, отпечаток или PIN)</label><input type="checkbox" role="switch" id="proBio"></div><p class="pro-caption" id="proBioHint">Проверка при новом запуске приложения средствами Android.</p></div><div class="card"><div class="pro-settings-row"><label for="proFont">Размер шрифта</label><select id="proFont"><option value="normal">Обычный</option><option value="large">Крупный</option><option value="xl">Очень крупный</option></select></div><div class="pro-settings-row"><label for="proPrivacy">Скрывать суммы главной</label><input type="checkbox" role="switch" id="proPrivacy"></div><div class="pro-settings-row"><label for="proShowCats">Категории на главной</label><input type="checkbox" role="switch" id="proShowCats"></div><div class="pro-settings-row"><label for="proShowRecent">Последние операции</label><input type="checkbox" role="switch" id="proShowRecent"></div><div class="pro-settings-row"><label for="proShowBudget">Контроль бюджета</label><input type="checkbox" role="switch" id="proShowBudget"></div><button class="pro-switch" id="proOpenCapital">Все счета и капитал</button></div>
+    <h2>Внешний вид и конфиденциальность</h2><div class="card" id="proSecurityCard" style="display:none"><div class="pro-settings-row"><label for="proBio">Защита входа (лицо, отпечаток или PIN)</label><input type="checkbox" role="switch" id="proBio"></div><p class="pro-caption" id="proBioHint">Проверка при новом запуске приложения средствами Android.</p></div><div class="card"><div class="pro-settings-row"><label for="proFont">Размер шрифта</label><select id="proFont"><option value="normal">Обычный</option><option value="large">Крупный</option><option value="xl">Очень крупный</option></select></div><div class="pro-settings-row"><label for="proPrivacy">Скрывать суммы главной</label><input type="checkbox" role="switch" id="proPrivacy"></div><div class="pro-settings-row"><label for="proShowAssistant">Финансовый помощник</label><input type="checkbox" role="switch" id="proShowAssistant"></div><div class="pro-settings-row"><label for="proShowCats">Категории на главной</label><input type="checkbox" role="switch" id="proShowCats"></div><div class="pro-settings-row"><label for="proShowRecent">Последние операции</label><input type="checkbox" role="switch" id="proShowRecent"></div><div class="pro-settings-row"><label for="proShowBudget">Контроль бюджета</label><input type="checkbox" role="switch" id="proShowBudget"></div><button class="pro-switch" id="proOpenCapital">Все счета и капитал</button></div>
     <h2>Порядок виджетов</h2><div class="card" id="proWidgetOrder"></div>
     <h2>Оформление</h2>
     <div class="backup">
@@ -1646,6 +1665,28 @@ function renderProDashboard(inc,exp){
   const payments=document.createElement('section');payments.id='proUpcomingV3';payments.className='pro-block';
   payments.innerHTML='<h3>Ближайшие платежи по плану</h3>'+(overview.payments.length?overview.payments.map(e=>'<div class="v3-payment"><div><strong>'+esc(e.name)+'</strong><small>'+esc(e.day===0?'Сегодня / просрочено':e.date.slice(8)+'.'+e.date.slice(5,7))+'</small></div><b class="pro-sensitive">'+esc(fmt(e.sum))+'</b></div>').join(''):'<p class="pro-caption">Нет запланированных расходов на ближайшие 30 дней.</p>')+'<button class="pro-link" id="proUpcomingOpen">Все планы →</button>';
   $('proDashboard').insertBefore(payments,$('proCategories'));
+  if(isCurrent){
+    const assistant=document.createElement('section');assistant.id='proAssistant';assistant.className='pro-block';
+    const insights=KassaFinance.financeInsights({txs:DB.txs,today:proISO(now),projection,budgets:DB.budgets});
+    const renderInsight=x=>{
+      const money=n=>'<strong class="pro-sensitive">'+esc(fmt(n))+'</strong>';
+      const date=d=>esc(d.slice(8)+'.'+d.slice(5,7));
+      const messages={
+        shortage:()=>['Не хватает до '+(x.hasIncome?'поступления':'конца прогнозного периода'), 'По записанным планам и резерву не хватает '+money(x.amount)+'. Проверь обязательства.','plan'],
+        forecast:()=>['Риск отрицательного остатка','По прогнозу через '+x.day+' дн. остаток впервые станет отрицательным: −'+money(x.amount)+'.','plan'],
+        limit:()=>['Лимит превышен','Категория «'+esc(x.category)+'»: сверх лимита '+money(x.amount)+'.','budget'],
+        'no-income':()=>['Добавь ожидаемый доход','Без даты поступления нельзя надёжно оценить дневной бюджет.','plan'],
+        daily:()=>['Ориентир на день',money(x.amount)+' / день до '+date(x.date)+'. Учтены записанные платежи и резерв.','plan'],
+        'top-category':()=>['Главная статья расходов','«'+esc(x.category)+'» — '+money(x.amount)+' ('+x.share+'% расходов месяца).','analytics']
+      };
+      const [title,body,target]=messages[x.id]();
+      return '<div class="v3-insight '+x.level+'"><span class="v3-insight-dot" aria-hidden="true"></span><div><h4>'+title+'</h4><p>'+body+'</p><button class="pro-link" data-insight="'+target+'">'+({plan:'Открыть план',budget:'Проверить лимиты',analytics:'Посмотреть аналитику'})[target]+' →</button></div></div>';
+    };
+    assistant.innerHTML='<div class="v3-assistant-head"><h3>Финансовый помощник</h3><span>Локально</span></div><p class="pro-caption">Подсказки по твоим записям. Не учитывают незаписанные расходы.</p><div class="v3-insights">'+insights.map(renderInsight).join('')+'</div>';
+    $('proDashboard').insertBefore(assistant,$('proDashboard').querySelector('.pro-actions').nextSibling);
+    assistant.querySelectorAll('[data-insight]').forEach(b=>b.onclick=()=>{const t=b.dataset.insight;if(t==='plan')$('tabCap').click();else if(t==='budget')$('budgetBtn').click();else $('tabYear').click();});
+    assistant.hidden=!!DB.settings.proWidgets?.assistant;
+  }
   $('proUpcomingOpen').onclick=()=>$('tabCap').click();
   payments.hidden=!isCurrent;
   if(DB.settings.proSimple)$('proDashboard').insertBefore($('proMonthFlow'),payments);
@@ -3691,7 +3732,7 @@ function renderSettings(){
   $('proFont').value=DB.settings.proFont||'normal';$('proPrivacy').checked=!!DB.settings.proPrivacy;
   $('proFont').onchange=()=>{DB.settings.proFont=$('proFont').value;save();render();};
   $('proPrivacy').onchange=()=>{DB.settings.proPrivacy=$('proPrivacy').checked;save();render();};
-  [['proShowCats','category'],['proShowRecent','recent'],['proShowBudget','budget']].forEach(([id,k])=>{const w=DB.settings.proWidgets||(DB.settings.proWidgets={});$(id).checked=!w[k];$(id).onchange=()=>{w[k]=!$(id).checked;save();render();};});
+  [['proShowAssistant','assistant'],['proShowCats','category'],['proShowRecent','recent'],['proShowBudget','budget']].forEach(([id,k])=>{const w=DB.settings.proWidgets||(DB.settings.proWidgets={});$(id).checked=!w[k];$(id).onchange=()=>{w[k]=!$(id).checked;save();render();};});
   const orderBox=$('proWidgetOrder'),mode=DB.settings.proSimple?'simple':'pro';
   const labels={daily:'Дневной бюджет',month:'Итоги месяца',trend:'Динамика за полгода',payments:'Ближайшие платежи',categories:'Категории расходов',budget:'Контроль бюджета',recent:'Последние операции'};
   const order=KassaFinance.normalizeWidgetOrder(DB.settings.proWidgetOrder?.[mode],!!DB.settings.proSimple);
