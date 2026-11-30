@@ -754,6 +754,13 @@ body.pro-privacy .v3-compare-bars{visibility:hidden}
 .v3-import-toolbar button{min-height:44px}
 .v3-import-learn{display:flex;align-items:center;gap:8px;margin:12px 0;font-size:13px}
 .v3-import-warning{color:var(--exp);font-size:13px;margin:8px 0}
+
+#proInvestmentV3 .pro-switch,#proDebtBlock .pro-switch{min-height:48px}
+#proInvestmentV3 details,#proDebtBlock details{margin:10px 0}
+#proInvestmentV3 summary,#proDebtBlock summary{padding:10px 0;color:var(--sav);font-weight:600;cursor:pointer}
+.v3-loan-payment label{display:flex;flex-direction:column;gap:6px}
+.v3-loan-log{border-top:1px solid var(--line);padding:8px 0}
+#v3DebtForm h4{margin:10px 0 0}
 </style>
 </head>
 <body>
@@ -830,7 +837,7 @@ body.pro-privacy .v3-compare-bars{visibility:hidden}
       <div class="balance num" id="mixTotal" style="color:var(--ink);margin-bottom:0">0 ₽</div>
     </div>
     <h2>Мои счета</h2>
-    <div class="backup"><button id="proNewAccount">＋ Новый счёт</button><button id="proWalletEdit">Изменить наличные</button></div><div id="capList"></div><div class="pro-block" id="proGoals"></div>
+    <div class="backup"><button id="proNewAccount">＋ Новый счёт</button><button id="proWalletEdit">Изменить наличные</button></div><div id="capList"></div><div class="pro-block" id="proGoals"></div><section class="pro-block" id="proInvestmentV3"></section>
     <p class="hint">Тапни по счёту, чтобы изменить его. Инвестиции считаются по текущей стоимости, если она указана.</p>
   </div>
 
@@ -1544,9 +1551,9 @@ function render(){
 
   const invAccs = DB.accounts.filter(a=>a.kind==='inv');
   const invested = kindTotal('inv');
-  const anyValue = invAccs.some(a=>a.value>0);
+  const anyValue = invAccs.some(a=>KassaFinance.hasInvestmentValue(a));
   if (anyValue && invested>0){
-    const cur = invAccs.reduce((s,a)=> s + (a.value>0 ? a.value : accBalance(a)), 0);
+    const cur = invAccs.reduce((s,a)=> s + (KassaFinance.hasInvestmentValue(a) ? a.value : accBalance(a)), 0);
     const pl = cur - invested;
     $('investText').textContent = fmt(cur);
     $('investPL').innerHTML = ' · вложено '+fmt(invested)+
@@ -1633,9 +1640,24 @@ function proProjection(horizon=30){
   return {events,next,days,obligations,reserve,available,free,daily:Math.max(0,free/days),points};
 }
 function proDebts(){return Array.isArray(DB.settings.proDebts)?DB.settings.proDebts:[];}
-function proNetCapital(){return handTotal()+kindTotal('sav')+DB.accounts.filter(a=>a.kind==='inv').reduce((s,a)=>s+(a.value>0?a.value*rateOf(a.cur||DB.settings.cur):accBalanceBase(a)),0)-proDebts().reduce((s,d)=>s+Number(d.balance||0),0)-(Array.isArray(DB.settings.proCreditLines)?DB.settings.proCreditLines:[]).reduce((s,l)=>s+Number(l.used||0),0);}
+function proNetCapital(){return handTotal()+kindTotal('sav')+DB.accounts.filter(a=>a.kind==='inv').reduce((s,a)=>s+(KassaFinance.hasInvestmentValue(a)?a.value*rateOf(a.cur||DB.settings.cur):accBalanceBase(a)),0)-proDebts().reduce((s,d)=>s+Number(d.balance||0),0)-(Array.isArray(DB.settings.proCreditLines)?DB.settings.proCreditLines:[]).reduce((s,l)=>s+Number(l.used||0),0);}
 function proPlanFact(year,month){const tx=monthTx(year,month);const sum=(items,type)=>items.filter(t=>t.type===type).reduce((n,t)=>n+Number(t.sum||0),0);return {income:sum(tx,'inc'),expense:sum(tx,'exp'),plannedIncome:sum(DB.plans,'inc'),plannedExpense:sum(DB.plans,'exp')};}
 function proLoanCalculate(principal,annual,months,extra){return KassaFinance.calculateLoan(principal,annual,months,extra);}
+function renderLoanManager(box,debts){
+  const today=proISO(new Date()),row=(k,v)=>'<div class="pro-row"><span>'+esc(k)+'</span><strong class="pro-sensitive">'+esc(v)+'</strong></div>';
+  let editing=-1;
+  box.innerHTML='<h3>Кредиты и займы</h3>'+row('Остаток основного долга',fmt(debts.reduce((n,d)=>n+(Number(d.balance)||0),0)))+debts.map((d,i)=>{
+    const detailed=Number.isFinite(d.annual)&&Number.isInteger(d.months)&&d.months>0,active=d.balance>0,history=Array.isArray(d.payments)?d.payments:[];
+    return '<div class="v3-goal"><div class="pro-row"><span>'+esc(d.name)+'</span><strong class="pro-sensitive">'+esc(fmt(d.balance))+'</strong></div>'+(detailed?row('Ставка / оставшийся срок',d.annual+'% / '+d.months+' мес.'):'<p class="pro-caption">Условия не указаны</p>')+(active&&detailed?'<button class="pro-switch" data-loan-calc="'+i+'">Рассчитать досрочное погашение</button>':'')+'<button class="pro-link" data-loan-edit="'+i+'">Изменить условия</button> · <button class="pro-link" data-loan-delete="'+i+'">Удалить</button>'+(active?'<details class="v3-loan-payment"><summary>Записать погашение</summary><div class="pro-form"><label>Дата платежа<input data-payment-date type="date" max="'+today+'" value="'+today+'"></label><label>Всего уплачено<input data-payment-total type="number" min="0.01" step="0.01" inputmode="decimal"></label><label>Из них основной долг (по банку)<input data-payment-principal type="number" min="0" step="0.01" inputmode="decimal"></label><button class="pro-switch" data-loan-payment="'+i+'">Сохранить погашение</button><p class="pro-caption">Меняет только остаток долга. Расход в историю вносится отдельно, если его ещё нет.</p></div></details>':'')+(history.length?'<details><summary>История погашений · '+history.length+'</summary>'+history.slice().reverse().map(p=>'<div class="v3-loan-log">'+row(p.date,fmt(p.total))+row('Основной долг',fmt(p.principal))+row('Проценты и прочее',fmt(p.other))+'</div>').join('')+'</details>':'')+'</div>';
+  }).join('')+'<div class="pro-form" id="v3DebtForm"><h4 id="v3DebtFormTitle">Новый кредит</h4><label for="proDebtName">Название</label><input id="proDebtName" maxlength="80"><label for="proDebtBalance">Остаток основного долга</label><input id="proDebtBalance" type="number" min="0" step="0.01" inputmode="decimal"><label for="v3DebtAnnual">Ставка, % (необязательно)</label><input id="v3DebtAnnual" type="number" min="0" max="100" step="0.01"><label for="v3DebtMonths">Оставшийся срок, месяцев (необязательно)</label><input id="v3DebtMonths" type="number" min="1" max="600"><button class="pro-switch" id="proDebtAdd">Добавить кредит</button><button class="pro-link" id="v3DebtCancel" hidden>Отмена редактирования</button></div><p class="pro-caption">Условия и основной долг берутся из банковских данных. Срок после фактического погашения уточняй у банка. Календарные платежи ведутся в регулярных планах отдельно.</p>';
+  const reset=()=>{editing=-1;$('v3DebtFormTitle').textContent='Новый кредит';$('proDebtName').value='';$('proDebtBalance').value='';$('v3DebtAnnual').value='';$('v3DebtMonths').value='';$('proDebtAdd').textContent='Добавить кредит';$('v3DebtCancel').hidden=true;};
+  $('v3DebtCancel').onclick=reset;
+  $('proDebtAdd').onclick=()=>{try{if(!$('proDebtBalance').value.trim())throw Error('Укажи остаток долга');const d=KassaFinance.loanDetails({...((editing>=0&&debts[editing])||{}),name:$('proDebtName').value,balance:Number($('proDebtBalance').value),annual:$('v3DebtAnnual').value,months:$('v3DebtMonths').value});if(editing<0&&d.balance<=0)throw Error('Для нового кредита укажи положительный остаток');DB.settings.proDebts=editing<0?[...debts,d]:debts.map((x,i)=>i===editing?d:x);save();render();}catch(e){alert(e.message);}};
+  box.querySelectorAll('[data-loan-edit]').forEach(b=>b.onclick=()=>{editing=Number(b.dataset.loanEdit);const d=debts[editing];$('v3DebtFormTitle').textContent='Изменить кредит';$('proDebtName').value=d.name;$('proDebtBalance').value=d.balance;$('v3DebtAnnual').value=d.annual??'';$('v3DebtMonths').value=d.months??'';$('proDebtAdd').textContent='Сохранить';$('v3DebtCancel').hidden=false;$('v3DebtForm').scrollIntoView({block:'start'});});
+  box.querySelectorAll('[data-loan-delete]').forEach(b=>b.onclick=()=>{if(confirm('Удалить кредит и его историю погашений из учёта?')){DB.settings.proDebts=debts.filter((_,i)=>i!==Number(b.dataset.loanDelete));save();render();}});
+  box.querySelectorAll('[data-loan-calc]').forEach(b=>b.onclick=()=>{const d=debts[Number(b.dataset.loanCalc)];$('proLoanCalc').hidden=false;$('loanPrincipal').value=d.balance;$('loanAnnual').value=d.annual;$('loanMonths').value=d.months;$('loanExtra').value=0;$('loanRun').click();$('proLoanCalc').scrollIntoView({block:'start',behavior:'smooth'});});
+  box.querySelectorAll('[data-loan-payment]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.loanPayment),form=b.closest('.pro-form');try{const total=form.querySelector('[data-payment-total]').value,principal=form.querySelector('[data-payment-principal]').value;if(!total.trim()||!principal.trim())throw Error('Введи обе суммы, включая ноль, если основной долг не погашался');const d=KassaFinance.recordLoanPayment(debts[i],{date:form.querySelector('[data-payment-date]').value,total:Number(total),principal:Number(principal)},today);if(!confirm('Сохранить погашение? Остаток долга: '+fmt(d.balance)+'. Денежная операция не создаётся.'))return;DB.settings.proDebts=debts.map((x,j)=>i===j?d:x);save();render();}catch(e){alert(e.message);}});
+}
 function renderProPlanning(){
   const p=proProjection(), debts=proDebts();
   const now=new Date(),pf=proPlanFact(now.getFullYear(),now.getMonth());
@@ -1646,7 +1668,7 @@ function renderProPlanning(){
   '<div class="pro-block" id="proPlanPayments"><h3>Ближайшие платежи</h3>'+(p.events.length?p.events.slice(0,15).map(e=>row(e.date.slice(8)+'.'+e.date.slice(5,7)+' · '+e.name,(e.type==='inc'?'+':'−')+fmt(e.sum))).join(''):'<p class="pro-empty">Добавь зарплату и обязательные платежи.</p>')+'<button class="pro-switch" id="proEditPlans">Управлять платежами</button></div>'+
   '<div class="pro-block" id="proDailyPlan"><h3>Бюджет до поступления</h3>'+row('Доступно',fmt(p.available))+row('Обязательные расходы',fmt(p.obligations))+row('Неснижаемый резерв',fmt(p.reserve))+row('Расчёт на день',p.next?fmt(p.daily):'Укажи доход')+'<div class="pro-form"><label for="proReserve">Резерв, который нельзя тратить</label><input id="proReserve" type="number" min="0" step="0.01" value="'+p.reserve+'"><button class="pro-switch" id="proSaveReserve">Сохранить резерв</button></div></div>'+
   '<div class="pro-block" id="proSimulator"><h3>Симулятор покупки</h3><div class="pro-form"><label for="proPurchase">Стоимость покупки</label><input id="proPurchase" type="number" min="0" step="0.01" placeholder="0"><div id="proPurchaseResult" aria-live="polite"></div></div><p class="pro-caption">Расчёт не создаёт операцию. Учитывает записанные обязательства и резерв.</p></div>'+
-  '<div class="pro-block" id="proDebtBlock"><h3>Долги и чистый капитал</h3>'+row('Остаток долгов',fmt(debts.reduce((s,d)=>s+Number(d.balance),0)))+row('Чистый капитал',fmt(proNetCapital()))+debts.map((d,i)=>row(d.name,fmt(d.balance))+'<button class="pro-link pro-debt-edit" data-i="'+i+'">Изменить</button> · <button class="pro-link pro-debt-delete" data-i="'+i+'">Удалить</button>').join('')+'<div class="pro-form"><label for="proDebtName">Название кредита</label><input id="proDebtName" type="text" maxlength="80" placeholder="Кредит / ипотека"><label for="proDebtBalance">Остаток долга</label><input id="proDebtBalance" type="number" min="0" step="0.01"><button class="pro-switch" id="proDebtAdd">Добавить долг</button></div><p class="pro-caption">Остатки долгов обновляются вручную. Ежемесячные взносы добавляются в планы отдельно.</p></div>';
+  '<div class="pro-block" id="proDebtBlock"></div>';
   const loan=document.createElement('div');loan.className='pro-block';loan.id='proLoanCalc';
   loan.innerHTML='<h3>Кредитный калькулятор</h3><div class="pro-form"><label for="loanPrincipal">Остаток основного долга</label><input id="loanPrincipal" type="number" min="1" inputmode="decimal"><label for="loanAnnual">Годовая ставка, %</label><input id="loanAnnual" type="number" min="0" max="100" step="0.01"><label for="loanMonths">Оставшийся срок, месяцев</label><input id="loanMonths" type="number" min="1" max="600"><label for="loanExtra">Дополнительно каждый месяц</label><input id="loanExtra" type="number" min="0" value="0"><button class="pro-switch" id="loanRun">Рассчитать</button><div id="loanResult" aria-live="polite">Введи условия кредита.</div></div><p class="pro-caption">Приблизительный расчёт аннуитетного кредита с сокращением срока. Без комиссий, страховки и ежедневного начисления. Не изменяет баланс.</p>';
   $('proPlanning').appendChild(loan);
@@ -1685,9 +1707,7 @@ function renderProPlanning(){
   $('proSaveReserve').onclick=()=>{const v=Number($('proReserve').value);if(!Number.isFinite(v)||v<0)return;DB.settings.proReserve=v;save();render();};
   const simulate=()=>{const v=Number($('proPurchase').value);if(!Number.isFinite(v)||v<0)return;const left=p.free-v;$('proPurchaseResult').innerHTML=row('После покупки и резерва',fmt(left))+row('На день после покупки',p.next?fmt(Math.max(0,left/p.days)):'—')+'<p class="pro-caption">'+(left<0?'Покупка превышает расчётный свободный остаток.':'Покупка помещается в записанный план. Неучтённые расходы могут изменить результат.')+'</p>';};
   $('proPurchase').oninput=simulate;simulate();
-  $('proDebtAdd').onclick=()=>{const name=$('proDebtName').value.trim(),balance=Number($('proDebtBalance').value);if(!name||!Number.isFinite(balance)||balance<=0){alert('Укажи название и остаток долга');return;}DB.settings.proDebts=[...debts,{name,balance}];save();render();};
-  document.querySelectorAll('.pro-debt-edit').forEach(b=>b.onclick=()=>{const d=debts[Number(b.dataset.i)];const value=prompt('Новый остаток долга',d.balance);if(value===null)return;const v=Number(value.replace(',','.'));if(!Number.isFinite(v)||v<0)return;d.balance=v;save();render();});
-  document.querySelectorAll('.pro-debt-delete').forEach(b=>b.onclick=()=>{if(confirm('Удалить долг из учёта?')){DB.settings.proDebts=debts.filter((d,i)=>i!==Number(b.dataset.i));save();render();}});
+  renderLoanManager($('proDebtBlock'),debts);
   const goals=document.createElement('section');goals.id='proSavingsV3';goals.className='pro-block';$('proPlanning').appendChild(goals);renderSavingsGoals(goals);
   const recurring=document.createElement('section');recurring.id='proRecurringV3';recurring.className='pro-block';$('proPlanning').appendChild(recurring);renderRecurringV3(recurring);
   applyWidgetLayout('plans','proPlanning');
@@ -1698,7 +1718,7 @@ function proMonthBalances(year,month,now=new Date()){
   const cutoff=chosen<current?proISO(new Date(year,month+1,0)):proISO(now);
   const txs=DB.txs.filter(t=>t.date<=cutoff);
   const total=kind=>DB.accounts.filter(a=>a.kind===kind).reduce((sum,a)=>sum+Math.round(((a.start||0)+accBalance(a,txs))*rateOf(a.cur||DB.settings.cur)*100)/100,0);
-  return {liquid:(DB.settings.handStart||0)+txs.reduce((sum,t)=>sum+flow(t),0)+total('cash'),saved:total('sav'),invested:chosen<current?total('inv'):DB.accounts.filter(a=>a.kind==='inv').reduce((sum,a)=>sum+(a.value>0?a.value*rateOf(a.cur||DB.settings.cur):Math.round(((a.start||0)+accBalance(a,txs))*rateOf(a.cur||DB.settings.cur)*100)/100),0),past:chosen<current,future:chosen>current,cutoff};
+  return {liquid:(DB.settings.handStart||0)+txs.reduce((sum,t)=>sum+flow(t),0)+total('cash'),saved:total('sav'),invested:chosen<current?total('inv'):DB.accounts.filter(a=>a.kind==='inv').reduce((sum,a)=>sum+(KassaFinance.hasInvestmentValue(a)?a.value*rateOf(a.cur||DB.settings.cur):Math.round(((a.start||0)+accBalance(a,txs))*rateOf(a.cur||DB.settings.cur)*100)/100),0),past:chosen<current,future:chosen>current,cutoff};
 }
 function proTrendData(year,month){
   return Array.from({length:6},(_,i)=>{const d=new Date(year,month-5+i,1),y=d.getFullYear(),m=d.getMonth(),summary=KassaFinance.monthSummary(DB.txs,y,m);return {year:y,month:m,income:summary.income,expense:summary.expense};});
@@ -1827,6 +1847,17 @@ function renderRecurringV3(box){
     DB.plans.push({id:uid(),type:'exp',name:x.name,sum:x.monthly,day:x.day,shift:'none',lastDone});save();render();
   });
 }
+function renderInvestmentV3(box){
+  const today=proISO(new Date()),accounts=DB.accounts.filter(a=>a.kind==='inv'),items=accounts.map(a=>({a,r:KassaFinance.investmentStats(a,DB.txs,today)})).filter(({a,r})=>r.marked||r.netFunding!==0||r.history.length);
+  const total=items.reduce((n,{a,r})=>n+r.current*rateOf(a.cur||DB.settings.cur),0);
+  const row=(k,v)=>'<div class="pro-row"><span>'+esc(k)+'</span><strong class="pro-sensitive">'+esc(v)+'</strong></div>';
+  box.innerHTML='<h3>Инвестиционный портфель</h3>'+(items.length?'<div class="pro-kicker">Учётная стоимость · по введённым оценкам</div><div class="v3-credit-total pro-sensitive">'+esc(fmt(total))+'</div>'+items.map(({a,r})=>{
+    const cur=a.cur||DB.settings.cur,money=n=>fmtC(n,cur),last=r.history.at(-1),first=r.history[0],share=total>0?Math.max(0,Math.min(100,r.current*rateOf(cur)/total*100)):0;
+    return '<div class="v3-goal"><div class="pro-row"><span>'+esc(a.name)+'</span><strong class="pro-sensitive">'+esc(money(r.current))+'</strong></div><div class="pro-mini"><i style="width:'+share+'%"></i></div>'+row('Чистые пополнения и старт',money(r.netFunding))+'<p class="pro-caption">'+(r.marked?(last&&last.value===r.current?'Последняя оценка: '+esc(last.date):'Оценка без подтверждённой даты'):'Текущая оценка не введена; показан учётный остаток.')+'</p>'+(r.periodResult!==null?row('Результат между оценками',money(r.periodResult))+'<p class="pro-caption">'+esc(first.date)+' — '+esc(last.date)+' · за вычетом чистого притока средств между датами.</p>':'<p class="pro-caption">Для сравнения нужны минимум две оценки.</p>')+(r.history.length?'<details><summary>История оценок · '+r.history.length+'</summary>'+r.history.slice().reverse().map(v=>row(v.date,money(v.value))).join('')+'</details>':'')+'<button class="pro-switch" data-mark-invest="'+esc(a.id)+'">Обновить стоимость</button></div>';
+  }).join(''):'<p class="pro-caption">Добавь инвестиционный счёт и укажи его текущую стоимость.</p>')+'<button class="pro-switch" id="v3NewInvestment">Новый инвестиционный счёт</button><p class="pro-caption">Ручные оценки, без рыночных котировок. Результат между датами не является процентной или годовой доходностью. Валютные итоги используют текущий заданный курс.</p>';
+  box.querySelectorAll('[data-mark-invest]').forEach(b=>b.onclick=()=>{const a=accById(b.dataset.markInvest);if(!a)return;const raw=prompt('Текущая стоимость на сегодня',KassaFinance.hasInvestmentValue(a)?a.value:'');if(raw===null||!raw.trim())return;try{Object.assign(a,KassaFinance.markInvestment(a,parseSum(raw),today,today));save();render();}catch(e){alert(e.message);}});
+  box.querySelector('#v3NewInvestment').onclick=()=>{openAccSheet(null);setAccKind('inv');};
+}
 function renderCapital(){
   $('proNewAccount').onclick=()=>openAccSheet(null);
   $('proWalletEdit').onclick=()=>$('handEditBtn').click();
@@ -1844,7 +1875,7 @@ function renderCapital(){
   });
 
   const hand = handTotal();
-  const invValBase = a => Math.round((a.value>0 ? a.value : accBalanceCur(a)) * rateOf(a.cur||DB.settings.cur) * 100) / 100;
+  const invValBase = a => Math.round((KassaFinance.hasInvestmentValue(a) ? a.value : accBalanceCur(a)) * rateOf(a.cur||DB.settings.cur) * 100) / 100;
   let total = 0;
   if (mix.hand) total += hand;
   if (mix.sav) DB.accounts.filter(a=>a.kind==='sav').forEach(a => total += accBalanceBase(a));
@@ -1862,7 +1893,7 @@ function renderCapital(){
     const foreign = cur !== DB.settings.cur;
     const bal = accBalanceCur(a);
     let sum = fmtC(bal,cur), sub = a.kind==='cash' ? ('счёт' + (a.bank?' · '+a.bank:'')) : a.kind==='sav' ? 'копилка' : 'инвестиции';
-    if (a.kind==='inv' && a.value>0){
+    if (a.kind==='inv' && KassaFinance.hasInvestmentValue(a)){
       const pl = a.value - bal;
       sum = fmtC(a.value,cur);
       sub = `вложено ${fmtC(bal,cur)} · <span class="${pl>=0?'pl-pos':'pl-neg'} num">${(pl>0?'+':'')+fmtC(pl,cur)}</span>`;
@@ -1877,6 +1908,7 @@ function renderCapital(){
   });
   $('capList').innerHTML = html;
   renderSavingsGoals($('proGoals'));
+  renderInvestmentV3($('proInvestmentV3'));
   $('capList').querySelectorAll('.acc[data-id]').forEach(el =>
     el.onclick = () => openAccSheet(accById(el.dataset.id)));
 }
@@ -2018,7 +2050,7 @@ function renderAccounts(){
       if (rubLine) bits.push(rubLine);
       if (bits.length) sub = `<div class="acc-sub">${bits.join(' · ')}</div>`;
     } else {
-      if (a.value>0){
+      if (KassaFinance.hasInvestmentValue(a)){
         const pl = a.value - bal;
         sum = fmtC(a.value, cur);
         sub = `<div class="acc-sub">вложено ${fmtC(bal,cur)} · <span class="${pl>=0?'pl-pos':'pl-neg'} num">${(pl>0?'+':'')+fmtC(pl,cur)}</span>${rubLine?' · '+('≈ '+fmt(Math.round(a.value*rateOf(cur)*100)/100)):''}</div>`;
@@ -2906,7 +2938,7 @@ function openAccSheet(a){
   renderAccBankChips();
   setAccKind(a ? a.kind : 'cash');
   $('accStart').value = a && a.start ? String(a.start).replace('.',',') : '';
-  $('accExtra').value = a ? (a.kind==='sav' ? (a.goal||'') : (a.value||'')) : '';
+  $('accExtra').value = a ? (a.kind==='sav' ? (a.goal||'') : (KassaFinance.hasInvestmentValue(a)?a.value:'')) : '';
   $('accGoalDue').value=a?.goalDue||'';
   $('accDeleteBtn').style.display = a ? 'block' : 'none';
   accWrap.classList.add('open');
@@ -2921,18 +2953,19 @@ $('accSaveBtn').onclick = () => {
   const extra = parseSum($('accExtra').value) || 0;
   const start = parseSum($('accStart').value) || 0;
   if (editingAccId){
-    const a = accById(editingAccId);
+    const a = accById(editingAccId),oldCur=a.cur||DB.settings.cur;
+    if(a.kind==='inv'&&$('accExtra').value.trim()&&(!Number.isFinite(parseSum($('accExtra').value))||parseSum($('accExtra').value)<0)){alert('Проверь стоимость инвестиций');return;}
     a.name = name;
     a.cur = accCurPick;
     a.start = start;
     if (a.kind==='cash') a.bank = accBankPick || undefined;
     if (a.kind==='sav'){a.goal=extra>0?extra:0;a.goalDue=a.goal>0?$('accGoalDue').value:'';}
-    else if (a.kind==='inv') a.value = extra>0 ? extra : 0;
+    else if(a.kind==='inv'){if(!$('accExtra').value.trim()){a.value=0;a.valueKnown=false;}else if(!KassaFinance.hasInvestmentValue(a)||a.value!==extra||oldCur!==a.cur){const today=proISO(new Date());Object.assign(a,KassaFinance.markInvestment(a,extra,today,today));}}
   } else {
     const a = {id:uid(), name, kind:accKind, goal:0, value:0, cur:accCurPick, start};
     if (accKind==='cash') a.bank = accBankPick || undefined;
     if (accKind==='sav'){a.goal=extra>0?extra:0;a.goalDue=a.goal>0?$('accGoalDue').value:'';}
-    else if (accKind==='inv') a.value = extra>0 ? extra : 0;
+    else if(accKind==='inv'&&$('accExtra').value.trim()){if(!Number.isFinite(parseSum($('accExtra').value))||parseSum($('accExtra').value)<0){alert('Проверь стоимость инвестиций');return;}const today=proISO(new Date());Object.assign(a,KassaFinance.markInvestment(a,extra,today,today));}
     DB.accounts.push(a);
   }
   save(); accWrap.classList.remove('open'); render();
@@ -3147,7 +3180,7 @@ function buildAiReport(){
     const bal = Math.round(accBalanceCur(a));
     let line = (a.kind==='sav'?'Копилка':'Инвестиции')+' «'+a.name+'»: '+bal+' '+c;
     if (a.kind==='sav' && a.goal>0) line += ' (цель '+Math.round(a.goal)+' '+c+')';
-    if (a.kind==='inv' && a.value>0) line += ' (сейчас стоит '+Math.round(a.value)+' '+c+')';
+    if (a.kind==='inv' && KassaFinance.hasInvestmentValue(a)) line += ' (сейчас стоит '+Math.round(a.value)+' '+c+')';
     L.push(line);
   });
   // планы
