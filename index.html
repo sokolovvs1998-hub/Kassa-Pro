@@ -401,6 +401,14 @@ body[data-font="xl"] h2,body[data-font="xl"] .pro-block h3{font-size:22px}
 .pro-simple #proGoals .pro-caption{display:none}
 .pro-simple #capView .acc[data-kind="inv"]{display:none}
 #proViewHome{width:100%;margin-top:12px}
+/* Native viewport already excludes system bars. */
+body.kassa-android{padding-bottom:0}
+body.kassa-android header{padding-top:12px}
+body.kassa-android main{padding-bottom:100px}
+body.kassa-android .mode-tabs{position:fixed;left:0;right:0;bottom:0;transform:none;width:100%;max-width:none;box-sizing:border-box;border-radius:0;border:0;border-top:1px solid var(--line);padding:6px 8px 8px;box-shadow:0 -4px 18px #0001}
+body.kassa-android .mode-tabs button{flex:1;min-width:0;min-height:54px;white-space:normal}
+body.kassa-android #snack,body.kassa-android #errBanner{bottom:80px!important}
+body.kassa-android .sheet-wrap{padding-bottom:0}
 </style>
 </head>
 <body>
@@ -415,12 +423,7 @@ body[data-font="xl"] h2,body[data-font="xl"] .pro-block h3{font-size:22px}
       <button id="themeBtn" aria-label="Тема оформления">🌓</button>
     </div>
   </div>
-  <div class="mode-tabs">
-    <button id="tabMonth" class="on">Главная</button>
-    <button id="tabHistory">История</button><button id="tabYear">Аналитика</button>
-    <button id="tabCap">Планы</button>
-    <button id="tabSet">Ещё</button>
-  </div>
+
   <div class="balance-label" id="handEditBtn" role="button" style="cursor:pointer">👛 На руках (переходит из месяца в месяц) · изменить</div>
   <div class="balance num" id="wallet">0 ₽</div>
   <div class="wallet-line" id="balanceLabel">Итог за месяц: <b class="num" id="balance">0 ₽</b></div>
@@ -559,6 +562,12 @@ body[data-font="xl"] h2,body[data-font="xl"] .pro-block h3{font-size:22px}
     <p class="hint">Удаление данных. Перед этим лучше сделать бэкап.</p>
   </div>
 </main>
+  <div class="mode-tabs">
+    <button id="tabMonth" class="on">Главная</button>
+    <button id="tabHistory">История</button><button id="tabYear">Аналитика</button>
+    <button id="tabCap">Планы</button>
+    <button id="tabSet">Ещё</button>
+  </div>
 
 <div id="errBanner" style="display:none;position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));background:var(--exp);color:#fff;padding:12px 14px;border-radius:14px;font-size:13px;line-height:1.4;z-index:70;align-items:flex-start;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.3)">
   <span style="flex:1"></span>
@@ -924,6 +933,7 @@ body[data-font="xl"] h2,body[data-font="xl"] .pro-block h3{font-size:22px}
 <script>
 'use strict';
 // ============ ДАННЫЕ ============
+if(window.KassaAndroid)document.body.classList.add('kassa-android');
 const KEY = 'kassa_pro_v2';
 const BASE_CATS = {
   exp: [
