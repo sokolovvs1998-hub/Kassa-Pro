@@ -120,6 +120,42 @@
     }
     return {groups:visible,shown,total:groups.reduce((n,g)=>n+g.rows.length,0)};
   }
+  function csvRecords(text,sep){
+    if(![';',',','\t'].includes(sep))throw Error('Неверный разделитель');
+    text=String(text).replace(/^\uFEFF/,'');
+    const rows=[];let row=[],cell='',quoted=false,closed=false;
+    const finishCell=()=>{row.push(cell.trim());cell='';closed=false;};
+    const finishRow=()=>{finishCell();if(row.some(v=>v!==''))rows.push(row);row=[];};
+    for(let i=0;i<text.length;i++){
+      const ch=text[i];
+      if(quoted){
+        if(ch==='"'){if(text[i+1]==='"'){cell+='"';i++;}else{quoted=false;closed=true;}}
+        else cell+=ch;
+      }else if(ch===sep)finishCell();
+      else if(ch==='\r'||ch==='\n'){if(ch==='\r'&&text[i+1]==='\n')i++;finishRow();}
+      else if(ch==='"'&&!cell.trim()&&!closed){cell='';quoted=true;}
+      else if(closed){if(ch!==' '&&ch!=='\t')throw Error('Неверная структура CSV');}
+      else cell+=ch;
+    }
+    if(quoted)throw Error('В CSV не закрыта кавычка');
+    if(cell||row.length||closed)finishRow();
+    return rows;
+  }
+  function detectBankCsv(text){
+    const date=/дата|date/i,amount=/сумма|amount/i;
+    let best=null;
+    for(const sep of [';',',','\t']){
+      try{
+        const rows=csvRecords(text,sep);
+        const header=rows.findIndex(r=>r.some((x,i)=>date.test(x)&&r.some((y,j)=>j!==i&&amount.test(y))));
+        if(header<0)continue;
+        const width=rows[header].length;
+        if(!best||width>best.width)best={rows,header,sep,width};
+      }catch(e){}
+    }
+    if(!best)throw Error('Не найдены отдельные колонки «Дата» и «Сумма» или повреждён CSV.');
+    return best;
+  }
   function encodeCsv(rows){
     const cell=value=>{
       let text=typeof value==='number'&&Number.isFinite(value)?String(value).replace('.',','):String(value??'');
@@ -602,5 +638,5 @@
     for(const t of rows){const key=t.date.slice(0,7);if(!months.has(key))months.set(key,[]);months.get(key).push(t);if(t.date<=today)actual.push(t);}
     return {actual,month(year,month){return months.get(String(year).padStart(4,'0')+'-'+String(month+1).padStart(2,'0'))||[];}};
   }
-  return Object.freeze({monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,periodReport,storageKey,demoDatabase,widgetLayout,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,bulkCategory,updateCategoryRule,transferCandidates,mergeTransfer,splitTransfer,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,capitalSnapshot,capitalHistory,recordCapitalSnapshot,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,dataAudit,createStorageAdapter,transactionIndex});
+  return Object.freeze({monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,csvRecords,detectBankCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,periodReport,storageKey,demoDatabase,widgetLayout,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,bulkCategory,updateCategoryRule,transferCandidates,mergeTransfer,splitTransfer,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,capitalSnapshot,capitalHistory,recordCapitalSnapshot,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,dataAudit,createStorageAdapter,transactionIndex});
 });

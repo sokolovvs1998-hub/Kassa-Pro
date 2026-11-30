@@ -3621,17 +3621,10 @@ function parseBankText(text){
 }
 
 function parseBankCsv(text){
-  const lines = text.split(/\r?\n/).filter(l => l.trim());
-  if (lines.length < 2) return {err: 'Файл пустой или слишком короткий.'};
-  // разделитель — какой чаще в первых строках
-  const probe = lines.find(l=>/дата|date/i.test(l))||lines[0];
-  let sep = ';';
-  const counts = {';': (probe.match(/;/g)||[]).length, ',': (probe.match(/,/g)||[]).length, '\t': (probe.match(/\t/g)||[]).length};
-  sep = Object.entries(counts).sort((a,b)=>b[1]-a[1])[0][0];
-  // строка заголовков — первая, где есть «дата»
-  let hIdx = lines.findIndex(l => /дата|date/i.test(l));
-  if (hIdx < 0) hIdx = 0;
-  const head = splitCsvLine(lines[hIdx], sep).map(h => h.toLowerCase());
+  let parsed;
+  try{parsed=KassaFinance.detectBankCsv(text);}catch(e){return {err:e.message};}
+  const {rows:lines,header:hIdx}=parsed;
+  const head=lines[hIdx].map(h=>h.toLowerCase());
   const find = (...res) => {
     for (const re of res){
       const i = head.findIndex(h => re.test(h));
@@ -3648,7 +3641,7 @@ function parseBankCsv(text){
   if (iDate < 0 || iSum < 0) return {err: 'Не нашёл колонки «Дата» и «Сумма». Проверь, что это CSV-выписка с заголовками.'};
   const res = [];
   for (let k = hIdx+1; k < lines.length; k++){
-    const cells = splitCsvLine(lines[k], sep);
+    const cells=lines[k];
     if (cells.length < 2) continue;
     if (iStatus >= 0 && cells[iStatus] && /fail|отказ|отмен|cancel/i.test(cells[iStatus])) continue;
     // дата: DD.MM.YYYY или YYYY-MM-DD, возможно со временем
@@ -3674,13 +3667,13 @@ function parseBankCsv(text){
 }
 const BANKS = ['Сбер','Т-Банк','ВТБ','Альфа','Другой'];
 let bankPick = 'Сбер';
-let bankAccPick = '';
+let bankAccPick = '';let bankWalletExplicit=false;
 function renderBankChips(){
   $('bankChips').innerHTML = BANKS.map(b =>
     `<button class="chip ${b===bankPick?'sel':''}" data-b="${b}">${b}</button>`).join('');
   $('bankChips').querySelectorAll('.chip').forEach(ch => ch.onclick = () => {
     bankReadGeneration++;bankPending=[];proImportTarget=null;$('bankImportBtn').style.display='none';$('bankResult').textContent='Выбери выписку для этого банка.';
-    bankPick = ch.dataset.b;
+    bankWalletExplicit=false;bankPick = ch.dataset.b;
     const own = DB.accounts.filter(a=>a.kind==='cash' && a.bank===bankPick);
     bankAccPick = own.length ? own[0].id : '';
     renderBankChips(); renderBankAccChips();
@@ -3691,7 +3684,7 @@ function renderBankAccChips(){
   const cash = DB.accounts.filter(a=>a.kind==='cash');
   if (bankAccPick && !cash.some(a=>a.id===bankAccPick)) bankAccPick = '';
   // по умолчанию — счёт выбранного банка
-  if (!bankAccPick){
+  if (!bankAccPick&&!bankWalletExplicit){
     const own = cash.find(a=>a.bank===bankPick);
     if (own) bankAccPick = own.id;
   }
@@ -3701,7 +3694,7 @@ function renderBankAccChips(){
     `<button class="chip add" id="bankAccNew">＋ новый счёт</button>`;
   $('bankAccChips').querySelectorAll('.chip[data-a]').forEach(ch => ch.onclick = () => {
     bankReadGeneration++;bankPending=[];proImportTarget=null;$('bankImportBtn').style.display='none';$('bankResult').textContent='Выбери выписку для этого счёта.';
-    bankAccPick = ch.dataset.a; renderBankAccChips();
+    bankAccPick = ch.dataset.a;bankWalletExplicit=!bankAccPick;renderBankAccChips();
   });
   $('bankAccNew').onclick = () => {
     const name = (prompt('Название счёта (например, «'+bankPick+' основная»):', bankPick + ' основная')||'').trim();
@@ -3709,7 +3702,7 @@ function renderBankAccChips(){
     const a = {id:uid(), name, kind:'cash', bank:bankPick, cur:DB.settings.cur, start:0, goal:0, value:0};
     DB.accounts.push(a);
     bankReadGeneration++;bankPending=[];proImportTarget=null;$('bankImportBtn').style.display='none';$('bankResult').textContent='Выбери выписку для нового счёта.';
-    bankAccPick = a.id;
+    bankAccPick = a.id;bankWalletExplicit=false;
     save(); renderBankAccChips();
   };
 }
@@ -3722,7 +3715,7 @@ function bankStats(){
 $('bankBtn').onclick = () => {
   bankReadGeneration++;proImportTarget=null;
   bankPending = [];
-  bankAccPick = '';
+  bankAccPick = '';bankWalletExplicit=false;
   renderBankChips();
   const st = bankStats();
   const keys = Object.keys(st);
