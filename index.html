@@ -1520,7 +1520,7 @@ const WD_RU = ['вс','пн','вт','ср','чт','пт','сб'];
 function plansLeft(now){
   return DB.plans.filter(p => {
     const e = effDate(p, now.getFullYear(), now.getMonth());
-    return p.lastDone!==proISO(now).slice(0,7) && e.getMonth()===now.getMonth() && e.getDate() >= now.getDate();
+    return !KassaFinance.planOccurrenceDone(p,proISO(now).slice(0,7),DB.txs,proISO(e)) && e.getMonth()===now.getMonth() && e.getDate() >= now.getDate();
   });
 }
 
@@ -1658,9 +1658,9 @@ function proProjection(horizon=30){
     const base=new Date(today.getFullYear(),today.getMonth()+m,1);
     const ym=proISO(base).slice(0,7);
     DB.plans.forEach(p=>{
-      if(p.lastDone===ym||!Number.isFinite(Number(p.sum))||Number(p.sum)<=0)return;
-      if(DB.txs.some(t=>t.date.slice(0,7)===ym&&t.type===p.type&&t.sum===p.sum&&t.note===p.name+' (по плану)'))return;
+      if(!Number.isFinite(Number(p.sum))||Number(p.sum)<=0)return;
       const d=effDate(p,base.getFullYear(),base.getMonth());
+      if(KassaFinance.planOccurrenceDone(p,ym,DB.txs,proISO(d)))return;
       if(d<today){if(m!==0||p.type==='inc')return;d.setTime(today.getTime());}
       const day=Math.round((d-today)/86400000);
       if(day<=horizon)events.push({day,date:proISO(d),name:p.name,type:p.type,sum:Number(p.sum)});
@@ -1900,15 +1900,27 @@ function renderSavingsGoals(box){
   box.querySelector('[data-new-goal]').onclick=()=>{openAccSheet(null);setAccKind('sav');};
 }
 function renderRecurringV3(box){
-  const subs=KassaFinance.recurringExpenses(DB.txs,proISO(new Date())),total=subs.reduce((n,x)=>n+x.monthly,0);
-  const norm=x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' ').replace(/ \(по плану\)$/,'');
-  const inPlan=x=>DB.plans.some(p=>p.type==='exp'&&norm(p.name)===norm(x.name));
-  box.innerHTML='<h3>Регулярные расходы</h3><p class="pro-caption">Возможные ежемесячные списания, подтверждённые тремя месяцами истории. Это не обязательно подписки.</p>'+(subs.length?'<div class="pro-flow"><div><div class="pro-kicker">В месяц</div><strong class="pro-sensitive">'+esc(fmt(total))+'</strong></div><div><div class="pro-kicker">Оценка за год</div><strong class="pro-sensitive">'+esc(fmt(total*12))+'</strong></div></div>'+subs.map((x,i)=>'<div class="v3-goal"><div class="pro-row"><span>'+esc(x.name)+'</span><strong class="pro-sensitive">'+esc(fmt(x.monthly))+' / мес.</strong></div><p class="pro-caption">'+esc(x.category)+' · 3 месяца подряд · последнее '+esc(x.last)+'</p><div class="pro-row"><span>За год</span><strong class="pro-sensitive">'+esc(fmt(x.annual))+'</strong></div>'+(inPlan(x)?'<p class="pro-caption">Уже в плане</p>':'<button class="pro-switch" data-recurring="'+i+'">Добавить в планы</button>')+'</div>').join(''):'<p class="pro-caption">Пока недостаточно совпадений. Добавляй понятные одинаковые заметки к регулярным платежам.</p>');
-  box.querySelectorAll('[data-recurring]').forEach(b=>b.onclick=()=>{const x=subs[Number(b.dataset.recurring)];if(!x||inPlan(x))return;if(!confirm('Добавить ежемесячный платёж «'+x.name+'»?'))return;
-    const now=proISO(new Date()),lastDone=x.last.slice(0,7)===now.slice(0,7)?now.slice(0,7):'';
-    DB.plans.push({id:uid(),type:'exp',name:x.name,sum:x.monthly,day:x.day,shift:'none',lastDone});save();render();
+  const today=proISO(new Date()),all=KassaFinance.recurringStatus(DB.txs,DB.plans,today,DB.settings.proRecurringIgnored);
+  const subs=all.filter(x=>!x.ignored),hidden=all.filter(x=>x.ignored);
+  const total=subs.reduce((n,x)=>n+x.monthly,0),unplanned=subs.filter(x=>!x.planId);
+  box.innerHTML='<h3>Регулярные расходы</h3><p class="pro-caption">Возможные ежемесячные списания за три месяца истории. Проверь их перед добавлением в прогноз.</p>'+(subs.length?'<div class="pro-flow"><div><div class="pro-kicker">В месяц</div><strong class="pro-sensitive">'+esc(fmt(total))+'</strong></div><div><div class="pro-kicker">Оценка за год</div><strong class="pro-sensitive">'+esc(fmt(total*12))+'</strong></div></div><p class="pro-caption">Ещё не в планах: '+unplanned.length+' · '+esc(fmt(unplanned.reduce((n,x)=>n+x.monthly,0)))+' / мес.</p>'+subs.map((x,i)=>'<div class="v3-goal"><div class="pro-row"><span>'+esc(x.name)+'</span><strong class="pro-sensitive">'+esc(fmt(x.monthly))+' / мес.</strong></div><p class="pro-caption">'+esc(x.category)+' · последнее списание '+esc(x.last)+(x.paidThisMonth?' · в этом месяце уже записано':'')+'</p><div class="pro-row"><span>За год</span><strong class="pro-sensitive">'+esc(fmt(x.annual))+'</strong></div>'+(x.planId?'<p class="pro-caption">Уже в плане</p>':'<button type="button" class="pro-switch" data-recurring="'+i+'">Добавить в планы</button>')+'<button type="button" class="pro-link" data-ignore-recurring="'+i+'">Не регулярный расход</button></div>').join(''):'<p class="pro-caption">Пока нет подтверждённых повторяющихся списаний.</p>')+(hidden.length?'<details><summary>Скрытые предложения · '+hidden.length+'</summary>'+hidden.map((x,i)=>'<div class="pro-row"><span>'+esc(x.name)+'</span><button type="button" class="pro-link" data-restore-recurring="'+i+'">Вернуть</button></div>').join('')+'</details>':'');
+  box.querySelectorAll('[data-recurring]').forEach(b=>b.onclick=()=>{
+    const x=subs[Number(b.dataset.recurring)];if(!x||DB.plans.some(p=>p.type==='exp'&&KassaFinance.recurringKey(p.name)===x.key))return;
+    if(!confirm('Добавить ежемесячный платёж «'+x.name+'» на '+fmt(x.monthly)+'?'))return;
+    DB.plans.push({id:uid(),type:'exp',name:x.name,sum:x.monthly,day:x.day,shift:'none',lastDone:x.paidThisMonth?today.slice(0,7):''});
+    save();render();
+  });
+  const ignored=()=>Array.isArray(DB.settings.proRecurringIgnored)?DB.settings.proRecurringIgnored:[];
+  box.querySelectorAll('[data-ignore-recurring]').forEach(b=>b.onclick=()=>{
+    const x=subs[Number(b.dataset.ignoreRecurring)];if(!x)return;
+    DB.settings.proRecurringIgnored=[...new Set([...ignored(),x.key])];save();render();
+  });
+  box.querySelectorAll('[data-restore-recurring]').forEach(b=>b.onclick=()=>{
+    const x=hidden[Number(b.dataset.restoreRecurring)];if(!x)return;
+    DB.settings.proRecurringIgnored=ignored().filter(k=>k!==x.key);save();render();
   });
 }
+
 function renderInvestmentV3(box){
   const today=proISO(new Date()),accounts=DB.accounts.filter(a=>a.kind==='inv'),items=accounts.map(a=>({a,r:KassaFinance.investmentStats(a,DB.txs,today)})).filter(({a,r})=>r.marked||r.netFunding!==0||r.history.length);
   const total=items.reduce((n,{a,r})=>n+r.current*rateOf(a.cur||DB.settings.cur),0);
@@ -1981,8 +1993,8 @@ function renderDue(){
   const now = new Date();
   const ym = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
   const due = DB.plans.filter(p => {
-    if (p.lastDone === ym) return false;
     const e = effDate(p, now.getFullYear(), now.getMonth());
+    if(KassaFinance.planOccurrenceDone(p,ym,DB.txs,proISO(e)))return false;
     return e <= now;
   });
   if (!due.length){ box.innerHTML=''; return; }
@@ -2005,7 +2017,7 @@ function renderDue(){
     DB.txs.push({ id: uid(), type: p.type, sum: p.sum,
       cat: p.type==='inc' ? 'Зарплата' : 'Другое',
       note: p.name + ' (по плану)',
-      date: proISO(e) });
+      planId:p.id,planMonth:ym,date: proISO(e) });
     p.lastDone = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
     save(); render();
   });
@@ -2337,64 +2349,8 @@ function renderCalendar(scope){
 }
 
 // ---- Регулярные списания (подписки) ----
-function findSubs(){
-  const groups = {};
-  DB.txs.filter(t => t.type==='exp').forEach(t => {
-    const k = merchantKey(t.note) || t.cat;
-    if (!k) return;
-    (groups[k] = groups[k] || []).push(t);
-  });
-  const subs = [];
-  Object.entries(groups).forEach(([k, list]) => {
-    // группируем по похожей сумме (±5%)
-    const buckets = [];
-    list.forEach(t => {
-      const b = buckets.find(b => Math.abs(b.sum - t.sum) <= Math.max(b.sum*0.05, 1));
-      if (b){ b.items.push(t); b.sum = (b.sum*(b.items.length-1) + t.sum)/b.items.length; }
-      else buckets.push({sum: t.sum, items: [t]});
-    });
-    buckets.forEach(b => {
-      const months = new Set(b.items.map(t => t.date.slice(0,7)));
-      if (months.size >= 2){
-        const dates = b.items.map(t=>t.date).sort();
-        subs.push({
-          name: k, sum: Math.round(b.sum*100)/100,
-          months: months.size, times: b.items.length,
-          last: dates[dates.length-1],
-          day: +dates[dates.length-1].slice(8,10),
-          cat: b.items[0].cat
-        });
-      }
-    });
-  });
-  return subs.sort((a,b)=>b.sum-a.sum);
-}
 function renderSubs(){
-  const box = $('subs');
-  const subs = findSubs();
-  if (!subs.length){
-    box.innerHTML = '<div class="plans-empty">Пока не вижу повторяющихся списаний. Они появятся, когда наберётся история за 2+ месяца.</div>';
-    return;
-  }
-  const total = subs.reduce((s,x)=>s+x.sum,0);
-  const inPlan = n => DB.plans.some(p => p.name.toLowerCase() === n.toLowerCase());
-  box.innerHTML =
-    `<div class="plans-empty" style="text-align:left;padding:0 0 10px">Нашёл <b>${subs.length}</b> регулярных списаний примерно на <b class="num">${fmt(total)}</b> в месяц. Это подписки, платежи и всё, что списывается стабильно.</div>` +
-    subs.slice(0,10).map((s,i) => `
-      <div class="sub-row">
-        <div class="sub-info">
-          <div class="sub-name">${esc(s.name)}</div>
-          <div class="sub-sub">${s.times} раз · ${s.months} мес · ${esc(s.cat)} · последний ${s.last.slice(8,10)}.${s.last.slice(5,7)}</div>
-        </div>
-        <div class="sub-sum num">${fmt(s.sum)}</div>
-        ${inPlan(s.name) ? '<span style="color:var(--inc);font-size:18px">✓</span>'
-          : `<button class="chip" data-sub="${i}" style="padding:6px 10px">＋ в план</button>`}
-      </div>`).join('');
-  box.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => {
-    const s = subs[+b.dataset.sub];
-    DB.plans.push({ id: uid(), type:'exp', name: s.name, sum: s.sum, day: s.day, shift:'none' });
-    save(); render();
-  });
+  renderRecurringV3($('subs'));
 }
 
 // ---- Категории: пирог + лимиты ----

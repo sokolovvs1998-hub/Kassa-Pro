@@ -246,12 +246,32 @@
     }
     return {target,balance,remaining,progress,done,monthlyRate,months,due,overdue,requiredMonthly};
   }
+  function recurringKey(value){
+    return String(value||'').trim().toLocaleLowerCase('ru-RU').replace(/\s+/g,' ').replace(/ \(по плану\)$/,'').trim();
+  }
+  function recurringStatus(txs,plans,today,ignored=[]){
+    const hidden=new Set(Array.isArray(ignored)?ignored:[]);
+    return recurringExpenses(txs,today).map(x=>{
+      const key=recurringKey(x.name);
+      const plan=plans.find(p=>p.type==='exp'&&recurringKey(p.name)===key);
+      return {...x,key,planId:plan?.id||null,ignored:hidden.has(key),paidThisMonth:x.last.slice(0,7)===today.slice(0,7)};
+    });
+  }
+  function planOccurrenceDone(plan,month,txs,scheduledDate){
+    if(plan.lastDone===month)return true;
+    return txs.some(t=>{
+      if(t.type!==plan.type)return false;
+      if(plan.id&&t.planId===plan.id&&t.planMonth===month)return true;
+      if(t.planId&&t.planMonth)return false;
+      return (t.date.slice(0,7)===month||t.date===scheduledDate)&&t.sum===plan.sum&&t.note===plan.name+' (по плану)';
+    });
+  }
   function recurringExpenses(txs,today){
     const index=d=>Number(d.slice(0,4))*12+Number(d.slice(5,7))-1,current=index(today),groups=new Map();
     for(const t of txs){
       if(t.type!=='exp'||t.date>today||index(t.date)<current-5||!(t.sum>0))continue;
       const name=String(t.note||'').trim().replace(/\s+/g,' ');if(!name)continue;
-      const key=name.toLocaleLowerCase('ru-RU');if(!groups.has(key))groups.set(key,{name,rows:[]});groups.get(key).rows.push(t);
+      const key=recurringKey(name);if(!key)continue;if(!groups.has(key))groups.set(key,{name:name.replace(/ \(по плану\)$/i,''),rows:[]});groups.get(key).rows.push(t);
     }
     const result=[];
     for(const {name,rows} of groups.values()){
@@ -432,5 +452,5 @@
     for(const t of rows){const key=t.date.slice(0,7);if(!months.has(key))months.set(key,[]);months.get(key).push(t);if(t.date<=today)actual.push(t);}
     return {actual,month(year,month){return months.get(String(year).padStart(4,'0')+'-'+String(month+1).padStart(2,'0'))||[];}};
   }
-  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,periodReport,storageKey,demoDatabase,widgetLayout,savingsGoal,recurringExpenses,reviewImport,categoryRule,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,loanDetails,recordLoanPayment,creditReminders,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,createStorageAdapter,transactionIndex});
+  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,periodReport,storageKey,demoDatabase,widgetLayout,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,loanDetails,recordLoanPayment,creditReminders,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,createStorageAdapter,transactionIndex});
 });
