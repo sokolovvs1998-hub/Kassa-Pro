@@ -7,6 +7,7 @@ on:
       - 'index.html'
       - 'src/**'
       - 'tests/**'
+      - 'android/beta-signing-key.enc'
       - '.github/workflows/android-beta.yml'
   workflow_dispatch:
 permissions:
@@ -39,19 +40,30 @@ jobs:
           npm pack pdfjs-dist@3.11.174 --pack-destination /tmp
           tar -xzf /tmp/pdfjs-dist-3.11.174.tgz -C /tmp
           cp /tmp/package/build/pdf.min.js /tmp/package/build/pdf.worker.min.js android/app/src/main/assets/vendor/
-      - name: Build isolated debug APK
+      - name: Build isolated non-debuggable beta
         working-directory: android
-        run: gradle --no-daemon assembleDebug
-      - name: Verify signature and package identity
+        run: gradle --no-daemon assembleBeta
+      - name: Sign beta with independent permanent key
+        env:
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          WRAP_PASSWORD: ${{ secrets.KEY_WRAP_PASSWORD }}
         run: |
           set -euo pipefail
-          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s android/beta-signing-key.enc || { echo "Beta signing key not provisioned. Do not distribute unsigned or debug builds."; exit 1; }
+          test -s android/beta-signing-cert.sha256
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/kassapro-beta.p12"' EXIT
+          printf '%s\n' "$WRAP_PASSWORD" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --output "$RUNNER_TEMP/kassapro-beta.p12" --decrypt android/beta-signing-key.enc
           SIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$SIGNER" verify --verbose "$APK"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='ru.kassapro.personal.beta'"
           mkdir -p dist
-          cp "$APK" dist/Kassa-Pro-3-Beta.apk
+          "$SIGNER" sign --ks "$RUNNER_TEMP/kassapro-beta.p12" --ks-key-alias kassapro-beta --ks-pass env:STORE_PASSWORD --key-pass env:STORE_PASSWORD --out dist/Kassa-Pro-3-Beta.apk android/app/build/outputs/apk/beta/app-beta-unsigned.apk
+          "$SIGNER" verify --verbose --print-certs dist/Kassa-Pro-3-Beta.apk | tee dist/signature.txt
+          ACTUAL="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' dist/signature.txt | tr '[:upper:]' '[:lower:]')"
+          test "$ACTUAL" = "$(cat android/beta-signing-cert.sha256)"
+          "$AAPT" dump badging dist/Kassa-Pro-3-Beta.apk | tee dist/package.txt
+          grep -F "package: name='ru.kassapro.personal.beta'" dist/package.txt
+          ! grep -F application-debuggable dist/package.txt
           (cd dist && sha256sum Kassa-Pro-3-Beta.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
