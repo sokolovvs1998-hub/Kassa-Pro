@@ -661,6 +661,7 @@ body[data-font="xl"].pro-home #proDashboard .pro-actions button:not(#proAdd){fon
 #ledgerDateError:empty{display:none}
 #ledgerMore{width:100%;margin:12px 0;min-height:44px}
 #proRecoveryCopies summary{cursor:pointer;padding:12px 0;color:var(--sav)}#proCategoryRules select{width:100%;min-height:44px;background:var(--card);color:var(--ink)}
+#storageWarning[hidden]{display:none!important}#storageWarning{position:fixed;left:12px;right:12px;bottom:calc(95px + env(safe-area-inset-bottom));z-index:90;background:var(--card);color:var(--ink);border:2px solid var(--exp);border-radius:16px;padding:12px;box-shadow:0 6px 24px #0003;display:grid;gap:8px}#storageWarning strong{color:var(--exp)}#storageWarning span{font-size:13px}#storageWarning button{min-height:44px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:6px}#storageWarning .v3-ledger-actions{margin:0;grid-template-columns:repeat(3,minmax(0,1fr))}
 #ledgerBulk[hidden]{display:none!important}#ledgerBulk summary{cursor:pointer;padding:8px 0;color:var(--sav);font-weight:600}
 .v3-category-drill{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;padding:10px 0;cursor:pointer;min-height:44px}
 .v3-category-drill>span{min-width:0;overflow-wrap:anywhere;flex:1}
@@ -954,6 +955,7 @@ body.pro-privacy .v3-compare-bars{visibility:hidden}
   <button onclick="document.getElementById('errBanner').style.display='none'" style="border:none;background:none;color:#fff;font-size:16px;cursor:pointer;padding:0 2px">✕</button>
 </div>
 
+<div id="storageWarning" role="alert" hidden><strong>Изменения не сохранены</strong><span id="storageWarningText"></span><div class="v3-ledger-actions"><button type="button" id="storageDraft">Выгрузить черновик</button><button type="button" id="storageRetry">Повторить запись</button><button type="button" id="storageReload">Перезагрузить базу</button></div></div>
 <button class="fab" id="addBtn" aria-label="Добавить операцию" title="Добавить операцию">＋</button>
 <div id="snack" style="display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));background:var(--ink);color:var(--card);padding:12px 18px;border-radius:14px;font-size:14px;z-index:60;box-shadow:0 8px 24px rgba(0,0,0,.3);display:none;align-items:center;gap:14px">
   <span>Запись удалена</span>
@@ -1355,7 +1357,7 @@ const PIE_COLORS = ['#C4452F','#D98E2B','#0E8A5F','#1F5FA8','#7B4FA3','#B03A6B',
 const uid = () => Date.now()+'_'+Math.random().toString(36).slice(2,7);
 const $ = id => document.getElementById(id);
 
-let DB;
+let DB,storageDirty=false;
 try{storageBackend=openStorage();storage=KassaFinance.createStorageAdapter(storageBackend,KEY);const raw=storage.read();DB=load(DEMO_MODE&&raw===null?JSON.stringify(KassaFinance.demoDatabase(proISO(new Date()))):raw);}catch(e){showStorageRecovery(e);throw e;}
 let viewYear, viewMonth, viewMode = 'month';
 let formType = 'exp', formCat = BASE_CATS.exp[0].n, formAcc = '';
@@ -1434,9 +1436,14 @@ function migrate(db){
   });
   delete db._oldGoal; delete db._oldInvestValue;
 }
+function storageWarning(error){
+  storageDirty=true;
+  const box=$('storageWarning');box.hidden=false;
+  $('storageWarningText').textContent=String(error.message||error);
+}
 function save(){
-  try { storage.save(DB); }
-  catch(e){ const b=document.getElementById('errBanner'); if(b){b.querySelector('span').textContent='Не удалось сохранить данные. Не закрывай приложение: сделай резервную копию.';b.style.display='flex';} }
+  try{storage.save(DB);storageDirty=false;$('storageWarning').hidden=true;return true;}
+  catch(e){storageWarning(e);return false;}
 }
 
 // ============ ФОРМАТ И СЧЁТЧИКИ ============
@@ -2564,7 +2571,7 @@ function renderYear(){
 
 // ---- История ----
 function commitGuarded(next,suffix='_before_restore'){
-  try{storage.guardedBatch(next,suffix);DB=next;return true;}catch(e){alert('Изменения не сохранены. Исходные данные не изменены: '+e.message);return false;}
+  try{storage.guardedBatch(next,suffix);DB=next;return true;}catch(e){if(e.code==='STALE_STORAGE')storageWarning(e);alert('Изменения не сохранены. Исходные данные не изменены: '+e.message);return false;}
 }
 function renderProTransfers(scope){
   const box=$('proTransferReview');if(!box)return;
@@ -3866,7 +3873,7 @@ $('bankImportBtn').onclick = () => {
     next.txs.push(rec);
   });
   if($('v3ImportLearn')?.checked){const proposed=new Map();selected.filter(r=>r.type==='exp'&&r.changedCategory).forEach(r=>{const k=merchantKey(r.note);if(!k)return;if(!proposed.has(k))proposed.set(k,new Set());proposed.get(k).add(r.cat);});for(const [k,cats] of proposed)if(cats.size===1){next.rules=next.rules.filter(r=>r.key!==k);next.rules.push({key:k,cat:[...cats][0]});}}
-  try{storage.importBatch(next);}catch(e){alert('Импорт не сохранён. Исходные операции не изменены: '+e.message);return;}
+  try{storage.importBatch(next);}catch(e){if(e.code==='STALE_STORAGE')storageWarning(e);alert('Импорт не сохранён. Исходные операции не изменены: '+e.message);return;}
   DB=next;closeBankImport();
   bankPending = [];
   viewMode = 'month';
@@ -4124,8 +4131,16 @@ if (!window.KassaAndroid && 'serviceWorker' in navigator){
 }
 
 // ============ СТАРТ ============
-function switchDemo(enable){const url=new URL(location.href);if(enable)url.searchParams.set('demo','1');else url.searchParams.delete('demo');location.href=url.href;}
+function switchDemo(enable){if(storageDirty&&!confirm('Есть несохранённые изменения. Выгрузи черновик перед переключением. Продолжить без сохранения?'))return;const url=new URL(location.href);if(enable)url.searchParams.set('demo','1');else url.searchParams.delete('demo');location.href=url.href;}
 $('proDemoBadge').hidden=!DEMO_MODE;$('proDemoBadge').onclick=()=>switchDemo(false);
+$('storageDraft').onclick=()=>download('kassa-unsaved-'+proISO(new Date())+'.json',JSON.stringify(DB,null,2),'application/json');
+$('storageRetry').onclick=()=>{if(save())render();};
+$('storageReload').onclick=()=>{if(confirm('Перезагрузить сохранённую базу? Несохранённые изменения в этом окне будут потеряны. Сначала выгрузи черновик.'))location.reload();};
+window.addEventListener('beforeunload',event=>{if(storageDirty){event.preventDefault();event.returnValue='';}});
+window.addEventListener('storage',event=>{
+  if(storageBackend!==localStorage||(event.key!==KEY&&event.key!==null))return;
+  try{if(!storage.isCurrent())storageWarning(Error('Данные изменились в другом окне. Не перезаписывай новую базу.'));}catch(e){storageWarning(e);}
+});
 save(); // сохраняем результат миграции
 const now0 = new Date();
 viewYear = now0.getFullYear(); viewMonth = now0.getMonth();

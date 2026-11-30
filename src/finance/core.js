@@ -579,59 +579,59 @@
   }
   function createStorageAdapter(storage,key){
     const read=()=>storage.getItem(key),checkpoint=()=>storage.getItem(key+'_last_good');
+    let expected=read();
+    function check(raw){
+      if(raw!==expected){const error=Error('База изменилась в другом окне. Сохрани черновик и перезагрузи приложение.');error.code='STALE_STORAGE';throw error;}
+    }
+    function isCurrent(){return read()===expected;}
     function save(db){
-      if(typeof storage.transact==='function')return storage.transact(draft=>{
-        const next=JSON.stringify(db),previous=draft.getItem(key);
+      const next=JSON.stringify(db);
+      const apply=draft=>{
+        const previous=draft.getItem(key);check(previous);
         if(previous===next)return {saved:true,changed:false,checkpointSaved:false};
         const copy=recoveryCheckpoint(previous,next);
         draft.setItem(key,next);
-        if(copy!==null)draft.setItem(key+'_last_good',copy);
-        return {saved:true,changed:true,checkpointSaved:copy!==null};
-      });
-      const next=JSON.stringify(db),previous=read();
-      if(previous===next)return {saved:true,changed:false,checkpointSaved:false};
-      storage.setItem(key,next);
-      let checkpointSaved=false;
-      try{const copy=recoveryCheckpoint(previous,next);if(copy!==null){storage.setItem(key+'_last_good',copy);checkpointSaved=true;}}catch(e){}
-      return {saved:true,changed:true,checkpointSaved};
+        let checkpointSaved=false;
+        if(copy!==null){
+          if(draft===storage){try{draft.setItem(key+'_last_good',copy);checkpointSaved=true;}catch(e){}}
+          else{draft.setItem(key+'_last_good',copy);checkpointSaved=true;}
+        }
+        return {saved:true,changed:true,checkpointSaved};
+      };
+      const result=typeof storage.transact==='function'?storage.transact(apply):apply(storage);
+      expected=next;return result;
     }
     function recoveryCopies(){
       return ['_last_good','_before_restore','_before_transfer','_before_bank_import'].map(suffix=>{try{const raw=storage.getItem(key+suffix);if(raw===null)return null;const db=validateBackup(JSON.parse(raw));return {suffix,raw,count:db.txs.length};}catch(e){return null;}}).filter(Boolean);
     }
     function safetyCopy(suffix,raw){
       if(!['_before_restore','_before_transfer','_before_bank_import'].includes(suffix))throw Error('Недопустимый ключ копии');
-      if(raw!==null)storage.setItem(key+suffix,raw);
+      check(read());if(raw!==null)storage.setItem(key+suffix,raw);
     }
-    function replace(db){
-      const next=JSON.stringify(validateBackup(db));
-      if(typeof storage.transact==='function')return storage.transact(draft=>{
-        const old=draft.getItem(key);
-        if(old!==null)draft.setItem(key+'_before_restore',old);
-        draft.setItem(key,next);
-      });
-      safetyCopy('_before_restore',read());storage.setItem(key,next);
-    }
+    function replace(db){return guardedBatch(db,'_before_restore');}
     function reset(db){
       const next=JSON.stringify(validateBackup(db));
-      const apply=draft=>{draft.setItem(key,next);for(const suffix of ['_last_good','_before_restore','_before_transfer','_before_bank_import'])draft.removeItem(key+suffix);};
-      if(typeof storage.transact==='function')return storage.transact(apply);
-      apply(storage);
+      const apply=draft=>{check(draft.getItem(key));draft.setItem(key,next);for(const suffix of ['_last_good','_before_restore','_before_transfer','_before_bank_import'])draft.removeItem(key+suffix);};
+      if(typeof storage.transact==='function')storage.transact(apply);
+      else apply(storage);
+      expected=next;
     }
     function guardedBatch(db,suffix='_before_bank_import'){
       if(!['_before_bank_import','_before_transfer','_before_restore'].includes(suffix))throw Error('Недопустимый ключ копии');
       const next=JSON.stringify(validateBackup(db));
-      if(typeof storage.transact==='function')return storage.transact(draft=>{
-        const old=draft.getItem(key);
+      const apply=draft=>{
+        const old=draft.getItem(key);check(old);
         if(old!==null)draft.setItem(key+suffix,old);
         const copy=recoveryCheckpoint(old,next);
-        if(copy!==null)draft.setItem(key+'_last_good',copy);
+        if(draft!==storage&&copy!==null)draft.setItem(key+'_last_good',copy);
         draft.setItem(key,next);
-      });
-      safetyCopy(suffix,read());
-      return save(JSON.parse(next));
+        if(draft===storage&&copy!==null){try{draft.setItem(key+'_last_good',copy);}catch(e){}}
+      };
+      if(typeof storage.transact==='function')storage.transact(apply);else apply(storage);
+      expected=next;
     }
     const importBatch=db=>guardedBatch(db,'_before_bank_import');
-    return Object.freeze({read,checkpoint,save,replace,reset,safetyCopy,importBatch,guardedBatch,recoveryCopies});
+    return Object.freeze({read,checkpoint,save,replace,reset,safetyCopy,importBatch,guardedBatch,recoveryCopies,isCurrent});
   }
   function transactionIndex(rows,today){
     const months=new Map(),actual=[];
