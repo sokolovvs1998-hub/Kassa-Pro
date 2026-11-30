@@ -84,5 +84,20 @@
     const valid=Array.isArray(saved)?saved.filter(k=>defaults.includes(k)):[];
     return [...new Set([...valid,...defaults])];
   }
-  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder});
+  function historyView(txs,{type='all',account='',query='',label=t=>t.cat||'',via=()=>''}={}){
+    const norm=s=>String(s??'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е');
+    const q=norm(query).trim(),num=q.replace(/\s/g,'').replace(',','.');
+    const matches=txs.filter(t=>{
+      if(type!=='all'&&(type==='transfer'?!['save','take','invest','divest','move'].includes(t.type):t.type!==type))return false;
+      if(account==='@wallet'){
+        if(t.type==='move'||(t.type==='inc'&&t.dst)||(t.type==='exp'&&t.src))return false;
+      }else if(account&&![t.acc,t.to,t.src,t.dst].includes(account))return false;
+      if(!q)return true;
+      return [label(t),via(t),t.note,t.cat,t.date].some(v=>norm(v).includes(q))||String(t.sum).includes(num);
+    });
+    let income=0,expense=0;const map=new Map();
+    for(const t of matches){if(t.type==='inc')income+=t.sum;else if(t.type==='exp')expense+=t.sum;if(!map.has(t.date))map.set(t.date,[]);map.get(t.date).push(t);}
+    return {count:matches.length,income,expense,groups:[...map].sort((a,b)=>b[0].localeCompare(a[0])).map(([date,rows])=>({date,rows,net:rows.reduce((s,t)=>s+(t.type==='inc'?t.sum:t.type==='exp'?-t.sum:0),0)}))};
+  }
+  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView});
 });
