@@ -17,6 +17,10 @@ function testCore(core){
  check("historical view never subtracts current debts",()=>{const v=core.dashboardOverview({liquid:700,saved:500,invested:200,past:true,future:false},false,[{balance:100}],[],[]);return v.primary===700&&!v.showCapital;});
  check("simple view retains liquid balance",()=>{const v=core.dashboardOverview({liquid:700,saved:500,invested:200,past:false,future:false},true,[],[],[]);return v.primary===700&&!v.showCapital;});
  check("upcoming payments omit income and recorded entries",()=>{const v=core.dashboardOverview({liquid:1000,saved:0,invested:0},false,[],[],[{day:3,type:"exp",sum:20},{day:1,type:"inc",sum:50},{day:0,type:"exp",sum:10},{day:2,type:"exp",sum:30,recorded:true}]);return v.payments.length===2&&v.payments[0].day===0&&v.payments[1].day===3;});
+ check("widget defaults differ by mode",()=>core.normalizeWidgetOrder(null,true)[0]==="month"&&core.normalizeWidgetOrder(null,false)[0]==="daily");
+ check("widget order removes duplicates and unknown IDs",()=>{const r=core.normalizeWidgetOrder(["recent","fake","recent"],false);return r[0]==="recent"&&r.length===7&&new Set(r).size===7&&!r.includes("fake");});
+ check("widget order appends missing widgets",()=>core.normalizeWidgetOrder(["payments"],true).join(",")==="payments,month,recent,categories,daily,trend,budget");
+ check("widget order does not mutate preferences",()=>{const a=["recent","month"];core.normalizeWidgetOrder(a,false);return a.join(",")==="recent,month";});
  return results;
 }
 const {test}=require('node:test');
