@@ -660,6 +660,7 @@ body[data-font="xl"].pro-home #proDashboard .pro-actions button:not(#proAdd){fon
 #ledgerDates[hidden]{display:none!important}
 #ledgerDateError:empty{display:none}
 #ledgerMore{width:100%;margin:12px 0;min-height:44px}
+#ledgerBulk[hidden]{display:none!important}#ledgerBulk summary{cursor:pointer;padding:8px 0;color:var(--sav);font-weight:600}
 .v3-category-drill{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;padding:10px 0;cursor:pointer;min-height:44px}
 .v3-category-drill>span{min-width:0;overflow-wrap:anywhere;flex:1}
 .v3-category-drill small{display:block;color:var(--ink2);font-size:12px;margin-top:3px}
@@ -845,7 +846,7 @@ body.pro-privacy .v3-compare-bars{visibility:hidden}
       <input type="text" id="searchIn" placeholder="Поиск в выбранном месяце…">
       <button class="search-clear" id="searchClear" aria-label="Очистить">✕</button>
     </div>
-    <div id="proHistoryFilters" class="pro-history-filters"></div><div class="v3-history-account"><label for="proHistoryAccount">Счёт</label><select id="proHistoryAccount"></select></div><div class="v3-history-account"><label for="proHistoryCategory">Категория</label><select id="proHistoryCategory"></select></div><div class="v3-history-account"><label for="ledgerMode">Период</label><select id="ledgerMode"><option value="month">Выбранный месяц</option><option value="year">Выбранный год</option><option value="all">Всё время</option><option value="custom">Свои даты</option></select></div><div id="ledgerDates" class="v3-compare-inputs" hidden><label>С<input id="ledgerFrom" type="date"></label><label>По<input id="ledgerTo" type="date"></label><button type="button" class="pro-switch" id="ledgerApply">Применить</button></div><p class="pro-caption" id="ledgerDateError" role="status"></p><div id="proHistoryMeta" class="pro-history-meta"></div><div class="v3-ledger-actions"><button type="button" class="pro-switch" id="ledgerExport">↓ CSV по фильтрам</button><button type="button" class="pro-switch" id="ledgerClear">Сбросить фильтры</button></div><div id="proHistorySummary" class="v3-history-summary"></div><div class="pro-block" id="proTransferReview"></div><button class="pro-switch" id="proHistoryAdd" style="width:100%;margin:8px 0">＋ Записать операцию</button><div id="history"></div>
+    <div id="proHistoryFilters" class="pro-history-filters"></div><div class="v3-history-account"><label for="proHistoryAccount">Счёт</label><select id="proHistoryAccount"></select></div><div class="v3-history-account"><label for="proHistoryCategory">Категория</label><select id="proHistoryCategory"></select></div><div class="v3-history-account"><label for="ledgerMode">Период</label><select id="ledgerMode"><option value="month">Выбранный месяц</option><option value="year">Выбранный год</option><option value="all">Всё время</option><option value="custom">Свои даты</option></select></div><div id="ledgerDates" class="v3-compare-inputs" hidden><label>С<input id="ledgerFrom" type="date"></label><label>По<input id="ledgerTo" type="date"></label><button type="button" class="pro-switch" id="ledgerApply">Применить</button></div><p class="pro-caption" id="ledgerDateError" role="status"></p><div id="proHistoryMeta" class="pro-history-meta"></div><div class="v3-ledger-actions"><button type="button" class="pro-switch" id="ledgerExport">↓ CSV по фильтрам</button><button type="button" class="pro-switch" id="ledgerClear">Сбросить фильтры</button></div><div id="proHistorySummary" class="v3-history-summary"></div><details id="ledgerBulk" class="pro-block" hidden></details><div class="pro-block" id="proTransferReview"></div><button class="pro-switch" id="proHistoryAdd" style="width:100%;margin:8px 0">＋ Записать операцию</button><div id="history"></div>
   </div>
 
   <div id="proPlanView" style="display:none"><section id="proPlanning" class="pro-plans"></section></div>
@@ -926,7 +927,7 @@ body.pro-privacy .v3-compare-bars{visibility:hidden}
       <button id="faqBtn">❓ FAQ — инструкция</button>
     </div>
 
-    <h2>Проверка истории</h2><div class="card" id="proDataAudit"></div><h2>Диагностика</h2>
+    <h2>Правила категорий</h2><div class="card" id="proCategoryRules"></div><h2>Проверка истории</h2><div class="card" id="proDataAudit"></div><h2>Диагностика</h2>
     <div class="card" id="diag"></div>
     <div class="backup" style="margin-top:8px">
       <button id="diagCopyBtn">📋 Скопировать отчёт о сбоях</button>
@@ -2561,14 +2562,41 @@ function renderYear(){
 }
 
 // ---- История ----
-function renderProTransfers(){
-  const box=$('proTransferReview');if(!box)return;
-  const matches=proTransferCandidates(monthTx(viewYear,viewMonth)).filter(p=>{const a=accById(p.out.src),b=accById(p.in.dst);return a&&b&&(a.cur||DB.settings.cur)===DB.settings.cur&&(b.cur||DB.settings.cur)===DB.settings.cur;});
-  box.style.display=matches.length?'block':'none';
-  box.innerHTML='<h3>Возможные переводы между своими счетами</h3><p class="pro-caption">Совпадают дата и сумма. Подтверди только если обе операции — твой перевод.</p>'+matches.slice(0,15).map((p,i)=>'<div class="pro-row"><span>'+esc(p.out.date+' · '+accById(p.out.src).name+' → '+accById(p.in.dst).name)+'</span><strong>'+esc(fmt(p.out.sum))+'</strong></div><button class="pro-switch pro-pair" data-i="'+i+'">Объединить в перевод</button>').join('');
-  box.querySelectorAll('.pro-pair').forEach(b=>b.onclick=()=>{const p=matches[Number(b.dataset.i)];if(!confirm('Объединить две записи в один внутренний перевод? Остатки счетов сохранятся.'))return;try{storage.safetyCopy('_before_transfer',JSON.stringify(DB));}catch(e){alert('Не удалось создать страховочную копию.');return;}DB.txs=DB.txs.filter(t=>t.id!==p.out.id&&t.id!==p.in.id);DB.txs.push({id:uid(),type:'move',cat:'Перевод',sum:p.out.sum,date:p.out.date,acc:p.out.src,to:p.in.dst,note:'Объединённый банковский перевод',proOriginals:[p.out,p.in]});save();render();});
+function commitGuarded(next,suffix='_before_restore'){
+  try{storage.guardedBatch(next,suffix);DB=next;return true;}catch(e){alert('Изменения не сохранены. Исходные данные не изменены: '+e.message);return false;}
 }
-function proTransferCandidates(txs){const inc=txs.filter(t=>t.type==='inc'&&t.dst&&t.bank&&/перевод|transfer|сбп|между счет/i.test(t.note||''));return txs.filter(t=>t.type==='exp'&&t.src&&t.bank&&/перевод|transfer|сбп|между счет/i.test(t.note||'')).map(e=>({e,matches:inc.filter(i=>i.dst!==e.src&&i.date===e.date&&Math.round(i.sum*100)===Math.round(e.sum*100))})).filter(x=>x.matches.length===1).filter((x,_,all)=>all.filter(y=>y.matches[0].id===x.matches[0].id).length===1).map(x=>({out:x.e,in:x.matches[0]}));}
+function renderProTransfers(scope){
+  const box=$('proTransferReview');if(!box)return;
+  const ids=new Set(scope.map(t=>t.id));
+  const matches=KassaFinance.transferCandidates(DB.txs).filter(p=>{const a=accById(p.out.src),b=accById(p.in.dst);return ids.has(p.out.id)&&ids.has(p.in.id)&&a&&b&&(a.cur||DB.settings.cur)===DB.settings.cur&&(b.cur||DB.settings.cur)===DB.settings.cur;});
+  box.style.display=matches.length?'block':'none';
+  box.innerHTML='<h3>Возможные переводы между своими счетами</h3><p class="pro-caption">Совпадают дата и сумма. Подтверди только собственный перевод. Неоднозначные пары не предлагаются.</p>'+matches.slice(0,15).map((p,i)=>'<div class="pro-row"><span>'+esc(p.out.date+' · '+accById(p.out.src).name+' → '+accById(p.in.dst).name)+'</span><strong class="pro-sensitive">'+esc(fmt(p.out.sum))+'</strong></div><button class="pro-switch pro-pair" data-i="'+i+'">Объединить в перевод</button>').join('');
+  box.querySelectorAll('.pro-pair').forEach(b=>b.onclick=()=>{
+    const p=matches[Number(b.dataset.i)];if(!confirm('Объединить две записи в один внутренний перевод? Остатки счетов сохранятся.'))return;
+    try{const txs=KassaFinance.mergeTransfer(DB.txs,p.out.id,p.in.id,uid(),DB.accounts,DB.settings.cur);if(commitGuarded({...DB,txs},'_before_transfer'))render();}catch(e){alert(e.message);}
+  });
+}
+function openMergedTransfer(t){
+  if(!confirm('Это объединённый банковский перевод. Восстановить две исходные записи? Для редактирования сначала разъедини перевод.'))return;
+  try{const txs=KassaFinance.splitTransfer(DB.txs,t.id,DB.accounts);if(commitGuarded({...DB,txs},'_before_transfer'))render();}catch(e){alert(e.message);}
+}
+function renderBulkCategory(list){
+  const box=$('ledgerBulk'),eligible=list.filter(t=>['exp','inc'].includes(t.type)),types=[...new Set(eligible.map(t=>t.type))];
+  box.hidden=!eligible.length;
+  if(!eligible.length){box.innerHTML='';return;}
+  box.innerHTML='<summary>Массовое изменение категорий</summary><p class="pro-caption">Изменяет все операции выбранного типа в текущей выборке, включая ещё не показанные. Суммы, даты и счета не меняются.</p><div class="v3-history-account"><label for="bulkType">Тип</label><select id="bulkType">'+types.map(t=>'<option value="'+t+'">'+(t==='inc'?'Доходы':'Расходы')+'</option>').join('')+'</select></div><div class="v3-history-account"><label for="bulkCat">Категория</label><select id="bulkCat"></select></div><button type="button" class="pro-switch" id="bulkApply"></button>';
+  const type=$('bulkType'),cat=$('bulkCat'),apply=$('bulkApply');
+  const update=()=>{cat.replaceChildren(...getCats(type.value).map(x=>new Option(x.n,x.n)));apply.textContent='Изменить '+eligible.filter(t=>t.type===type.value).length+' операций';};
+  type.onchange=update;update();
+  apply.onclick=()=>{
+    const chosen=eligible.filter(t=>t.type===type.value),category=cat.value;if(!category||!chosen.length)return;
+    try{const r=KassaFinance.bulkCategory(DB.txs,chosen.map(t=>t.id),type.value,category);if(!r.changed){alert('Все выбранные операции уже в этой категории.');return;}if(!confirm('Изменить категорию '+r.changed+' операций на «'+category+'»?'))return;
+      if(commitGuarded({...DB,txs:r.rows})){box.open=false;render();}
+    }catch(e){alert(e.message);}
+  };
+}
+
+function proTransferCandidates(txs){return KassaFinance.transferCandidates(txs);}
 function renderHistory(scope){
   const first=proISO(new Date(viewYear,viewMonth,1)),last=proISO(new Date(viewYear,viewMonth+1,0));
   const mode=$('ledgerMode'),from=$('ledgerFrom'),to=$('ledgerTo'),error=$('ledgerDateError');
@@ -2602,7 +2630,7 @@ function renderHistory(scope){
   $('ledgerExport').onclick=()=>exportTransactions(list,'kassa-operations-'+proISO(new Date())+'.csv');
   $('proHistoryMeta').textContent=result.count+' из '+scope.length+' операций · '+period;
   $('proHistorySummary').innerHTML='<div><small>Доходы</small><strong class="pro-sensitive" style="color:var(--inc)">'+esc(fmt(result.income))+'</strong></div><div><small>Расходы</small><strong class="pro-sensitive" style="color:var(--exp)">'+esc(fmt(result.expense))+'</strong></div>';
-  renderProTransfers();
+  renderProTransfers(scope);renderBulkCategory(list);
   if (!list.length){
     hist.innerHTML = searchQ
       ? `<div class="empty"><b>🔍</b>Ничего не нашлось по запросу «${esc(searchQ)}».</div>`
@@ -2803,6 +2831,7 @@ $('segInc').onclick = () => { formCat=BASE_CATS.inc[0].n; formAcc=''; setType('i
 $('segSav').onclick = () => { formCat=SAV_ACTIONS[0].n; formAcc=null; setType('sav'); };
 
 function openTxSheet(t){
+  if(t?.type==='move'&&Array.isArray(t.proOriginals)){openMergedTransfer(t);return;}
   editingId = t ? t.id : null;
   $('txTitle').textContent = t ? 'Изменить запись' : 'Новая операция';
   $('txDeleteBtn').style.display = t ? 'block' : 'none';
@@ -3501,9 +3530,7 @@ function learnRule(note, cat){
   const k = merchantKey(note);
   if (!k || k.length < 3) return;
   DB.rules = DB.rules || [];
-  const i = DB.rules.findIndex(r => r.key === k);
-  if (i >= 0) DB.rules[i].cat = cat;
-  else DB.rules.push({key: k, cat});
+  DB.rules=KassaFinance.updateCategoryRule(DB.rules,k,cat);
 }
 function mapBankCat(bankCat, desc){
   const learned = ruleFor((bankCat||'') + ' · ' + (desc||''));
@@ -3680,6 +3707,7 @@ function renderBankAccChips(){
     if (!name) return;
     const a = {id:uid(), name, kind:'cash', bank:bankPick, cur:DB.settings.cur, start:0, goal:0, value:0};
     DB.accounts.push(a);
+    bankReadGeneration++;bankPending=[];proImportTarget=null;$('bankImportBtn').style.display='none';$('bankResult').textContent='Выбери выписку для нового счёта.';
     bankAccPick = a.id;
     save(); renderBankAccChips();
   };
@@ -4030,7 +4058,20 @@ function renderWidgetSettings(screen,containerId){
     save();renderWidgetSettings(screen,containerId);
   };
 }
+function renderCategoryRules(){
+  const box=$('proCategoryRules'),rules=Array.isArray(DB.rules)?DB.rules:[],keys=[...new Set(rules.map(r=>r.key).filter(k=>typeof k==='string'&&k.trim()))].sort((a,b)=>a.localeCompare(b,'ru'));
+  box.innerHTML='<p class="pro-caption">Правила применяются к новым банковским расходам. Изменение правила не меняет историю.</p>'+(keys.length?keys.map((k,i)=>'<div class="v3-goal"><div class="pro-row"><span>'+esc(k)+'</span><button type="button" class="pro-link" data-rule-delete="'+i+'">Удалить</button></div><select aria-label="Категория правила" data-rule-cat="'+i+'"><option value="">Выбери категорию</option></select></div>').join(''):'<p class="pro-caption">Сохранённых правил пока нет.</p>');
+  box.querySelectorAll('[data-rule-cat]').forEach(el=>{
+    const key=keys[Number(el.dataset.ruleCat)],cat=KassaFinance.categoryRule(key,rules);
+    el.append(...[...new Set([...getCats('exp').map(x=>x.n),...(cat?[cat]:[])])].map(x=>new Option(x,x)));
+    el.value=cat||'';el.onchange=()=>{if(!el.value)return;if(commitGuarded({...DB,rules:KassaFinance.updateCategoryRule(rules,key,el.value)}))render();else el.value=cat||'';};
+  });
+  box.querySelectorAll('[data-rule-delete]').forEach(el=>el.onclick=()=>{
+    const key=keys[Number(el.dataset.ruleDelete)];if(confirm('Удалить правило «'+key+'»? Существующие операции сохранятся.')&&commitGuarded({...DB,rules:KassaFinance.updateCategoryRule(rules,key,null)}))render();
+  });
+}
 function renderSettings(){
+  renderCategoryRules();
   window.proRefreshSecurity();
   let checkpoint=null;try{const raw=storage.checkpoint();if(raw!==null)checkpoint=load(raw);}catch(e){}
   $('restoreCheckpointBtn').hidden=!checkpoint;$('backupCheckpointStatus').textContent=checkpoint?'Предыдущее корректное состояние доступно: '+checkpoint.txs.length+' операций. Это локальная копия, не замена внешнему бэкапу.':'Локальная копия предыдущего состояния пока недоступна.';

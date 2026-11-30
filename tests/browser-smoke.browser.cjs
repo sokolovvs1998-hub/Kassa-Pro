@@ -66,6 +66,11 @@ for(const [name,engine,width] of [['Chromium',chromium,390],['WebKit',webkit,360
   assert.ok((await csvDownload).suggestedFilename().endsWith('.csv'));
   await page.locator('#ledgerClear').click();
   assert.equal(await page.locator('#ledgerMode').inputValue(),'month');
+  await page.locator('#proHistoryFilters [data-filter="exp"]').click();
+  await page.locator('#ledgerBulk summary').click();
+  const bulk=page.locator('#bulkCat');await bulk.selectOption({index:1});
+  await page.locator('#bulkApply').click();
+  assert.ok((await page.locator('#proHistoryMeta').innerText()).includes('операций'));
   await page.locator('#tabCap').click();
   await page.locator('#proCalendarV3').waitFor();
   await page.locator('#proCalendarV3 [data-day="2"]').click();
