@@ -1,4 +1,4 @@
-function runFinanceTests(html){
+function runFinanceTests(html,core){
   const results=[];
   function test(name,fn){try{fn();results.push({name,ok:true});}catch(e){results.push({name,ok:false,error:String(e.message||e)});}}
   function equal(a,b){if(a!==b)throw Error('expected '+b+', got '+a);}
@@ -12,7 +12,7 @@ function runFinanceTests(html){
     {date:'2026-11-03',type:'exp',sum:100,src:'sav'},
     {date:'2026-12-01',type:'exp',sum:400}
   ]};
-  const calc=new Function('DB','Date','BASE_CATS',chunk('const flow =','// отложено за набор')+chunk('const putOf =','function txIcon')+chunk('const monthTx =','// ============ УСТОЙЧИВОСТЬ')+chunk('function proActualTxs(','function proDebts(')+chunk('function proLoanCalculate(','function renderProPlanning(')+chunk('function proMonthBalances(','function proTrendData(')+'return {handTotal,kindTotal,monthTx,proMonthBalances,proProjection,proLoanCalculate,putOf};')(fixture,Clock,{});
+  const calc=new Function('DB','Date','BASE_CATS','KassaFinance',chunk('const flow =','// отложено за набор')+chunk('const putOf =','function txIcon')+chunk('const monthTx =','// ============ УСТОЙЧИВОСТЬ')+chunk('function proActualTxs(','function proDebts(')+chunk('function proLoanCalculate(','function renderProPlanning(')+chunk('function proMonthBalances(','function proTrendData(')+'return {handTotal,kindTotal,monthTx,proMonthBalances,proProjection,proLoanCalculate,putOf};')(fixture,Clock,{},core);
   test('November excludes December expense',()=>equal(calc.handTotal(),3500));
   test('October closing liquid balance',()=>equal(calc.proMonthBalances(2026,9).liquid,4000));
   test('November closing liquid balance',()=>equal(calc.proMonthBalances(2026,10).liquid,3500));
@@ -24,10 +24,11 @@ function runFinanceTests(html){
   test('Annuity payment',()=>near(calc.proLoanCalculate(100000,12,12,0).payment,8884.8789));
   test('Early repayment reduces interest and term',()=>{const p=calc.proLoanCalculate(100000,12,12,5000);equal(p.months,8);near(p.saved,2299.377);});
   test('Annual savings excludes internal moves',()=>{const body=chunk('function renderYear(){','  const max = Math.max(...mi, ...me, 1);');const aggregate=new Function('DB','viewYear','putOf','Date',body+'\nreturn mp;\n} return renderYear();');equal(aggregate({txs:[{date:'2026-11-02',type:'move',sum:300}]},2026,calc.putOf,Clock)[10],0);});
+  test('six month trend uses independent finance module',()=>{const trend=new Function('DB','KassaFinance','Date',chunk('function proTrendData(','function proTrendScale(')+'return proTrendData;')(fixture,core,Clock);const rows=trend(2026,10);equal(rows.length,6);equal(rows[5].income,0);equal(rows[5].expense,300);equal(rows[4].income,1000);});
   return results;
 }
 const fs=require('node:fs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
-for(const result of runFinanceTests(html))test(result.name,()=>assert.ok(result.ok,result.error));
+for(const result of runFinanceTests(html,require('../src/finance/core.js')))test(result.name,()=>assert.ok(result.ok,result.error));
