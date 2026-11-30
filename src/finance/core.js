@@ -72,5 +72,12 @@
     }
     return JSON.parse(JSON.stringify(data));
   }
-  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup});
+  function dashboardOverview(balances,simple,debts,creditLines,events){
+    const showCapital=!simple&&!balances.past&&!balances.future;
+    const debt=debts.reduce((n,d)=>n+(Number(d.balance)||0),0)+creditLines.reduce((n,d)=>n+(Number(d.used)||0),0);
+    const primary=showCapital?balances.liquid+balances.saved+balances.invested-debt:balances.liquid;
+    const payments=events.filter(e=>e.type==='exp'&&!e.recorded&&e.day>=0).sort((a,b)=>a.day-b.day).slice(0,4);
+    return {showCapital,debt,primary,payments};
+  }
+  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview});
 });
