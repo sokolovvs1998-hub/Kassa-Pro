@@ -292,5 +292,17 @@
     const round=n=>Math.round(n*100)/100;
     return {...d,balance:round(d.balance-principal),payments:[...(Array.isArray(d.payments)?d.payments:[]),{date,total:round(total),principal:round(principal),other:round(total-principal)}]};
   }
-  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,storageKey,demoDatabase,widgetLayout,savingsGoal,recurringExpenses,reviewImport,categoryRule,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,loanDetails,recordLoanPayment});
+  function creditReminders(lines,today){
+    const out=[];
+    for(const l of lines){
+      if(!(Number(l.used)>0))continue;
+      for(const [kind,date,raw] of [['minimum',l.due,l.minimum],['grace',l.graceDue,l.graceAmount]]){
+        if(!validISODate(date))continue;
+        const days=Math.round((Date.parse(date)-Date.parse(today))/86400000),amount=Number(raw);
+        if(days<=7&&Number.isFinite(amount)&&amount>0)out.push({kind,name:l.name,date,days,amount});
+      }
+    }
+    return out.sort((a,b)=>a.days-b.days);
+  }
+  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,storageKey,demoDatabase,widgetLayout,savingsGoal,recurringExpenses,reviewImport,categoryRule,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,loanDetails,recordLoanPayment,creditReminders});
 });
