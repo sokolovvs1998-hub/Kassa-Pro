@@ -100,6 +100,35 @@
     for(const t of matches){if(t.type==='inc')income+=t.sum;else if(t.type==='exp')expense+=t.sum;if(!map.has(t.date))map.set(t.date,[]);map.get(t.date).push(t);}
     return {count:matches.length,income,expense,groups:[...map].sort((a,b)=>b[0].localeCompare(a[0])).map(([date,rows])=>({date,rows,net:rows.reduce((s,t)=>s+(t.type==='inc'?t.sum:t.type==='exp'?-t.sum:0),0)}))};
   }
+  function ledgerScope(txs,{mode='month',year,month,from,to}={}){
+    const valid=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
+    if(mode==='all')return txs.slice();
+    if(mode==='custom'){
+      if(!valid(from)||!valid(to)||from>to)throw Error('Проверь даты периода');
+      return txs.filter(t=>t.date>=from&&t.date<=to);
+    }
+    const prefix=String(year).padStart(4,'0')+(mode==='year'?'-':'-'+String(month+1).padStart(2,'0')+'-');
+    return txs.filter(t=>t.date.startsWith(prefix));
+  }
+  function ledgerPage(groups,limit=100){
+    let left=Math.max(0,Math.floor(limit)),shown=0;
+    const visible=[];
+    for(const g of groups){
+      if(!left)break;
+      const rows=g.rows.slice(0,left);left-=rows.length;shown+=rows.length;
+      visible.push({...g,rows,partial:rows.length<g.rows.length});
+    }
+    return {groups:visible,shown,total:groups.reduce((n,g)=>n+g.rows.length,0)};
+  }
+  function encodeCsv(rows){
+    const cell=value=>{
+      let text=typeof value==='number'&&Number.isFinite(value)?String(value).replace('.',','):String(value??'');
+      if(typeof value!=='number'&&/^[\s\u0000-\u001f\u007f]*[=+@\-]/u.test(text))text="'"+text;
+      else if(typeof value!=='number'&&/^[\t\r\n]/.test(text))text="'"+text;
+      return '"'+text.replace(/"/g,'""')+'"';
+    };
+    return '\uFEFF'+rows.map(row=>row.map(cell).join(';')).join('\r\n');
+  }
   function expenseBreakdown(txs){
     const map=new Map();let total=0;
     for(const t of txs){if(t.type!=='exp')continue;const category=t.cat||'Без категории';const amount=Number(t.sum);if(!Number.isFinite(amount)||amount<=0)continue;const row=map.get(category)||{category,amount:0,count:0};row.amount+=amount;row.count++;map.set(category,row);total+=amount;}
@@ -389,5 +418,5 @@
     for(const t of rows){const key=t.date.slice(0,7);if(!months.has(key))months.set(key,[]);months.get(key).push(t);if(t.date<=today)actual.push(t);}
     return {actual,month(year,month){return months.get(String(year).padStart(4,'0')+'-'+String(month+1).padStart(2,'0'))||[];}};
   }
-  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,storageKey,demoDatabase,widgetLayout,savingsGoal,recurringExpenses,reviewImport,categoryRule,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,loanDetails,recordLoanPayment,creditReminders,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,createStorageAdapter,transactionIndex});
+  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,storageKey,demoDatabase,widgetLayout,savingsGoal,recurringExpenses,reviewImport,categoryRule,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,loanDetails,recordLoanPayment,creditReminders,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,createStorageAdapter,transactionIndex});
 });

@@ -655,6 +655,11 @@ body[data-font="xl"].pro-home #proDashboard .pro-actions button:not(#proAdd){fon
 /* V3 ledger: account filter and summary of the selected operations */
 .v3-history-account{display:flex;align-items:center;gap:12px;margin:6px 0 10px}
 .v3-history-account label{font-size:14px;color:var(--ink2);min-width:76px}
+.v3-ledger-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.v3-ledger-actions button{white-space:normal;min-height:44px}
+#ledgerDates[hidden]{display:none!important}
+#ledgerDateError:empty{display:none}
+#ledgerMore{width:100%;margin:12px 0;min-height:44px}
 .v3-category-drill{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;padding:10px 0;cursor:pointer;min-height:44px}
 .v3-category-drill>span{min-width:0;overflow-wrap:anywhere;flex:1}
 .v3-category-drill small{display:block;color:var(--ink2);font-size:12px;margin-top:3px}
@@ -837,7 +842,7 @@ body.pro-privacy .v3-compare-bars{visibility:hidden}
       <input type="text" id="searchIn" placeholder="Поиск в выбранном месяце…">
       <button class="search-clear" id="searchClear" aria-label="Очистить">✕</button>
     </div>
-    <div id="proHistoryFilters" class="pro-history-filters"></div><div class="v3-history-account"><label for="proHistoryAccount">Счёт</label><select id="proHistoryAccount"></select></div><div class="v3-history-account"><label for="proHistoryCategory">Категория</label><select id="proHistoryCategory"></select></div><div id="proHistoryMeta" class="pro-history-meta"></div><div id="proHistorySummary" class="v3-history-summary"></div><div class="pro-block" id="proTransferReview"></div><button class="pro-switch" id="proHistoryAdd" style="width:100%;margin:8px 0">＋ Записать операцию</button><div id="history"></div>
+    <div id="proHistoryFilters" class="pro-history-filters"></div><div class="v3-history-account"><label for="proHistoryAccount">Счёт</label><select id="proHistoryAccount"></select></div><div class="v3-history-account"><label for="proHistoryCategory">Категория</label><select id="proHistoryCategory"></select></div><div class="v3-history-account"><label for="ledgerMode">Период</label><select id="ledgerMode"><option value="month">Выбранный месяц</option><option value="year">Выбранный год</option><option value="all">Всё время</option><option value="custom">Свои даты</option></select></div><div id="ledgerDates" class="v3-compare-inputs" hidden><label>С<input id="ledgerFrom" type="date"></label><label>По<input id="ledgerTo" type="date"></label><button type="button" class="pro-switch" id="ledgerApply">Применить</button></div><p class="pro-caption" id="ledgerDateError" role="status"></p><div id="proHistoryMeta" class="pro-history-meta"></div><div class="v3-ledger-actions"><button type="button" class="pro-switch" id="ledgerExport">↓ CSV по фильтрам</button><button type="button" class="pro-switch" id="ledgerClear">Сбросить фильтры</button></div><div id="proHistorySummary" class="v3-history-summary"></div><div class="pro-block" id="proTransferReview"></div><button class="pro-switch" id="proHistoryAdd" style="width:100%;margin:8px 0">＋ Записать операцию</button><div id="history"></div>
   </div>
 
   <div id="proPlanView" style="display:none"><section id="proPlanning" class="pro-plans"></section></div>
@@ -1351,6 +1356,7 @@ let viewYear, viewMonth, viewMode = 'month';
 let formType = 'exp', formCat = BASE_CATS.exp[0].n, formAcc = '';
 let planType = 'exp', editingId = null, editingAccId = null, accKind = 'sav';
 let searchQ = '';let proHistoryFilter='all';let proHistoryAccount='';let proHistoryCategory=null;
+let ledgerMode='month',ledgerFrom='',ledgerTo='',ledgerLimit=100,ledgerSignature='';
 let proPage='home';
 let proEditingPlan=null;
 
@@ -1789,7 +1795,7 @@ function renderProTrend(){
   return box;
 }
 function openExpenseCategory(category){
-  proHistoryFilter='exp';proHistoryAccount='';proHistoryCategory=category;searchQ='';
+  ledgerMode='month';proHistoryFilter='exp';proHistoryAccount='';proHistoryCategory=category;searchQ='';
   $('searchIn').value='';$('searchClear').style.display='none';
   $('tabHistory').click();
 }
@@ -1831,7 +1837,7 @@ function renderProDashboard(inc,exp){
   const meta=document.createElement('div');meta.className='pro-period-meta';
   meta.innerHTML='<span>'+esc(MONTHS[viewMonth]+' '+viewYear)+' · '+scope.length+' оп.</span><button id="proMonthHistory">Все операции →</button>';
   $('proMonthFlow').querySelector('h3').after(meta);
-  $('proMonthHistory').onclick=()=>{proHistoryFilter='all';proHistoryAccount='';proHistoryCategory=null;searchQ='';$('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();};
+  $('proMonthHistory').onclick=()=>{ledgerMode='month';proHistoryFilter='all';proHistoryAccount='';proHistoryCategory=null;searchQ='';$('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();};
   const future=scope.filter(t=>t.date>proISO(now)).length;
   if(future){const p=document.createElement('p');p.className='pro-caption';p.textContent='В итогах месяца есть будущие записи: '+future+'. В текущем остатке они не учтены.';$('proMonthFlow').appendChild(p);}
   if(!isCurrent){const b=document.createElement('button');b.className='pro-link';b.textContent='Вернуться в текущий месяц';b.onclick=()=>{viewYear=now.getFullYear();viewMonth=now.getMonth();render();proScrollTop();};$('proDashboard').prepend(b);}
@@ -2531,6 +2537,14 @@ function renderProTransfers(){
 }
 function proTransferCandidates(txs){const inc=txs.filter(t=>t.type==='inc'&&t.dst&&t.bank&&/перевод|transfer|сбп|между счет/i.test(t.note||''));return txs.filter(t=>t.type==='exp'&&t.src&&t.bank&&/перевод|transfer|сбп|между счет/i.test(t.note||'')).map(e=>({e,matches:inc.filter(i=>i.dst!==e.src&&i.date===e.date&&Math.round(i.sum*100)===Math.round(e.sum*100))})).filter(x=>x.matches.length===1).filter((x,_,all)=>all.filter(y=>y.matches[0].id===x.matches[0].id).length===1).map(x=>({out:x.e,in:x.matches[0]}));}
 function renderHistory(scope){
+  const first=proISO(new Date(viewYear,viewMonth,1)),last=proISO(new Date(viewYear,viewMonth+1,0));
+  const mode=$('ledgerMode'),from=$('ledgerFrom'),to=$('ledgerTo'),error=$('ledgerDateError');
+  mode.value=ledgerMode;$('ledgerDates').hidden=ledgerMode!=='custom';
+  from.value=ledgerFrom||first;to.value=ledgerTo||last;error.textContent='';
+  mode.onchange=()=>{ledgerMode=mode.value;if(ledgerMode==='custom'){ledgerFrom=from.value;ledgerTo=to.value;}render();};
+  $('ledgerApply').onclick=()=>{try{KassaFinance.ledgerScope([],{mode:'custom',from:from.value,to:to.value});ledgerFrom=from.value;ledgerTo=to.value;render();}catch(e){error.textContent=e.message;}};
+  if(ledgerMode!=='month')scope=KassaFinance.ledgerScope(DB.txs,{mode:ledgerMode,year:viewYear,month:viewMonth,from:ledgerFrom,to:ledgerTo});
+  $('ledgerClear').onclick=()=>{ledgerMode='month';ledgerFrom='';ledgerTo='';proHistoryFilter='all';proHistoryAccount='';proHistoryCategory=null;searchQ='';$('searchIn').value='';$('searchClear').style.display='none';render();};
   $('proHistoryAdd').onclick=()=>$('addBtn').click();
   const hist = $('history');
   const filters=[['all','Все'],['inc','Доходы'],['exp','Расходы'],['transfer','Перемещения']];
@@ -2547,8 +2561,13 @@ function renderHistory(scope){
   categories.value=proHistoryCategory===null?'':String(names.indexOf(proHistoryCategory));
   categories.onchange=()=>{proHistoryCategory=categories.value===''?null:names[Number(categories.value)];render();};
   const result=KassaFinance.historyView(scope,{type:proHistoryFilter,account:proHistoryAccount,category:proHistoryCategory,query:searchQ,label:txLabel,via:txVia});
+  const signature=JSON.stringify([ledgerMode,viewYear,viewMonth,ledgerFrom,ledgerTo,proHistoryFilter,proHistoryAccount,proHistoryCategory,searchQ]);
+  if(signature!==ledgerSignature){ledgerSignature=signature;ledgerLimit=100;}
+  const period=ledgerMode==='month'?MONTHS[viewMonth]+' '+viewYear:ledgerMode==='year'?String(viewYear):ledgerMode==='all'?'всё время':ledgerFrom+' — '+ledgerTo;
   const list=result.groups.flatMap(g=>g.rows);
-  $('proHistoryMeta').textContent=result.count+' из '+scope.length+' операций · '+MONTHS[viewMonth]+' '+viewYear;
+  $('ledgerExport').disabled=!result.count;
+  $('ledgerExport').onclick=()=>exportTransactions(list,'kassa-operations-'+proISO(new Date())+'.csv');
+  $('proHistoryMeta').textContent=result.count+' из '+scope.length+' операций · '+period;
   $('proHistorySummary').innerHTML='<div><small>Доходы</small><strong class="pro-sensitive" style="color:var(--inc)">'+esc(fmt(result.income))+'</strong></div><div><small>Расходы</small><strong class="pro-sensitive" style="color:var(--exp)">'+esc(fmt(result.expense))+'</strong></div>';
   renderProTransfers();
   if (!list.length){
@@ -2557,12 +2576,12 @@ function renderHistory(scope){
       : `<div class="empty">${proHistoryFilter==='all'&&proHistoryCategory===null&&!proHistoryAccount?'В этом месяце пока нет операций.':'Нет операций по выбранным фильтрам.'}</div>`;
     return;
   }
-  const days=result.groups;
+  const page=KassaFinance.ledgerPage(result.groups,ledgerLimit),days=page.groups;
   hist.innerHTML = (searchQ ? `<div class="day-head" style="padding-bottom:8px"><span>Найдено записей: ${list.length}</span></div>` : '') +
     days.map(group => {
     const day=group.date, dayTx=group.rows, daySum=group.net;
     return `<div class="day-group">
-      <div class="day-head"><span>${dayLabel(day)}</span><span class="num">${signFmt(daySum)}</span></div>
+      <div class="day-head"><span>${dayLabel(day)}</span><span class="num">${group.partial?'За день: ':''}${signFmt(daySum)}</span></div>
       ${dayTx.map(t => {
         const sub = [txVia(t), t.note].filter(Boolean).join(' · ');
         return `
@@ -2577,6 +2596,9 @@ function renderHistory(scope){
         </div>`;}).join('')}
     </div>`;
   }).join('');
+  if(page.shown<page.total){
+    const more=document.createElement('button');more.type='button';more.id='ledgerMore';more.className='pro-switch';more.textContent='Показать ещё · '+page.shown+' из '+page.total;more.onclick=()=>{ledgerLimit+=100;render();$('ledgerMore')?.focus();};hist.appendChild(more);
+  }
   hist.querySelectorAll('.tx-del').forEach(b => b.onclick = e => {
     e.stopPropagation();
     deleteTx(b.dataset.id);
@@ -3192,24 +3214,17 @@ $('exportBtn').onclick = () =>
   download('kassa-pro-backup-'+new Date().toISOString().slice(0,10)+'.json',
     JSON.stringify(DB,null,2), 'application/json');
 
-$('csvBtn').onclick = () => {
-  const TYPE_RU = {inc:'Доход', exp:'Расход', save:'В накопления', take:'Из накоплений', invest:'В инвестиции', divest:'Из инвестиций', move:'Перевод'};
-  const rows = [['Дата','Тип','Категория','Счёт','Сумма','Валюта операции','Банк','Заметка']];
-  [...DB.txs].sort((a,b)=>a.date<b.date?-1:1).forEach(t => {
-    const aid = t.acc || t.src || t.dst;
-    const a = aid ? accById(aid) : null;
-    let accName = a ? a.name : 'На руках';
-    if (t.type==='move'){ const b=accById(t.to); accName = (a?a.name:'?')+' → '+(b?b.name:'?'); }
-    rows.push([t.date, TYPE_RU[t.type]||t.type, KIND_OF[t.type]?'—':t.cat,
-      accName,
-      String(t.sum).replace('.',','),
-      t.fx ? (String(t.fx.sum).replace('.',',')+' '+t.fx.cur+' по '+String(t.fx.rate).replace('.',',')) : '—',
-      t.bank || '—',
-      (t.note||'').replace(/[;\n]/g,' ')]);
+function exportTransactions(txs,filename){
+  const types={inc:'Доход',exp:'Расход',save:'В накопления',take:'Из накоплений',invest:'В инвестиции',divest:'Из инвестиций',move:'Перевод'};
+  const rows=[['Дата','Тип','Категория','Счёт','Сумма','Валюта операции','Банк','Заметка']];
+  [...txs].sort((a,b)=>a.date.localeCompare(b.date)||String(a.id).localeCompare(String(b.id))).forEach(t=>{
+    const a=accById(t.acc||t.src||t.dst);
+    const account=t.type==='move'?(a?a.name:'?')+' → '+(accById(t.to)?.name||'?'):(a?a.name:'На руках');
+    rows.push([t.date,types[t.type]||t.type,KIND_OF[t.type]?'—':t.cat,account,t.sum,t.fx?(String(t.fx.sum).replace('.',',')+' '+t.fx.cur+' по '+String(t.fx.rate).replace('.',',')):'—',t.bank||'—',t.note||'']);
   });
-  const csv = '\uFEFF' + rows.map(r=>r.map(v=>{let t=String(v??'');if(/^[=+@\-]/.test(t)&&!/^[-+]?\d+([.,]\d+)?$/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';}).join(';')).join('\r\n');
-  download('kassa-'+new Date().toISOString().slice(0,10)+'.csv', csv, 'text/csv;charset=utf-8');
-};
+  download(filename,KassaFinance.encodeCsv(rows),'text/csv;charset=utf-8');
+}
+$('csvBtn').onclick=()=>exportTransactions(DB.txs,'kassa-'+proISO(new Date())+'.csv');
 
 $('importBtn').onclick = () => $('importFile').click();
 $('importFile').onchange = e => {
@@ -3981,7 +3996,7 @@ function renderSettings(){
   for(const t of DB.txs){const month=t.date.slice(0,7);monthCounts.set(month,(monthCounts.get(month)||0)+1);}
   const months=[...monthCounts.keys()].sort().reverse();
   audit.innerHTML='<div class="pro-row"><span>Всего операций</span><strong>'+DB.txs.length+'</strong></div><div class="pro-row"><span>Счетов / платежей</span><strong>'+DB.accounts.length+' / '+DB.plans.length+'</strong></div>'+months.map(m=>'<button class="pro-switch pro-audit-month" data-month="'+esc(m)+'">'+esc(MONTHS[Number(m.slice(5))-1]+' '+m.slice(0,4))+' · '+monthCounts.get(m)+' оп. →</button>').join('')+'<p class="pro-caption">Нажми на месяц, чтобы проверить записи. Будущие операции сохранены отдельно по своим датам.</p>';
-  audit.querySelectorAll('button').forEach(b=>b.onclick=()=>{viewYear=Number(b.dataset.month.slice(0,4));viewMonth=Number(b.dataset.month.slice(5))-1;proHistoryFilter='all';proHistoryAccount='';proHistoryCategory=null;searchQ='';$('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();});
+  audit.querySelectorAll('button').forEach(b=>b.onclick=()=>{viewYear=Number(b.dataset.month.slice(0,4));viewMonth=Number(b.dataset.month.slice(5))-1;ledgerMode='month';proHistoryFilter='all';proHistoryAccount='';proHistoryCategory=null;searchQ='';$('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();});
 
   $('proFont').value=DB.settings.proFont||'normal';$('proPrivacy').checked=!!DB.settings.proPrivacy;
   $('proFont').onchange=()=>{DB.settings.proFont=$('proFont').value;save();render();};
