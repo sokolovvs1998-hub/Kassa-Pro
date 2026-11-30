@@ -304,5 +304,39 @@
     }
     return out.sort((a,b)=>a.days-b.days);
   }
-  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,storageKey,demoDatabase,widgetLayout,savingsGoal,recurringExpenses,reviewImport,categoryRule,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,loanDetails,recordLoanPayment,creditReminders});
+  function isEncryptedBackup(v){return !!v&&v.format==='kassa-pro-encrypted';}
+  function backupEnvelope(v){
+    const len=s=>typeof s==='string'&&s.length%4===0&&/^[A-Za-z0-9+/]+={0,2}$/.test(s)?s.length/4*3-(s.endsWith('==')?2:s.endsWith('=')?1:0):-1;
+    if(!isEncryptedBackup(v)||v.version!==1||v.kdf!=='PBKDF2-SHA256'||v.iterations!==600000||v.cipher!=='AES-256-GCM'||len(v.salt)!==16||len(v.iv)!==12||typeof v.data!=='string'||v.data.length>48*1024*1024||len(v.data)<16)throw Error('Неверный формат зашифрованной копии');
+    return v;
+  }
+  async function backupKey(password,salt,api){
+    const material=await api.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
+    return api.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  }
+  function encodeBackupBytes(bytes){let s='';for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(s);}
+  function decodeBackupBytes(s){return Uint8Array.from(atob(s),x=>x.charCodeAt(0));}
+  async function encryptBackup(db,password,api=globalThis.crypto){
+    if(!api?.subtle)throw Error('Шифрование недоступно в этом браузере');
+    if(typeof password!=='string'||password.length<12)throw Error('Пароль должен содержать не менее 12 символов');
+    const plain=new TextEncoder().encode(JSON.stringify(validateBackup(db)));
+    if(plain.length>32*1024*1024)throw Error('Слишком большая резервная копия');
+    const salt=api.getRandomValues(new Uint8Array(16)),iv=api.getRandomValues(new Uint8Array(12)),key=await backupKey(password,salt,api);
+    const data=new Uint8Array(await api.subtle.encrypt({name:'AES-GCM',iv,tagLength:128},key,plain));
+    return {format:'kassa-pro-encrypted',version:1,kdf:'PBKDF2-SHA256',iterations:600000,cipher:'AES-256-GCM',salt:encodeBackupBytes(salt),iv:encodeBackupBytes(iv),data:encodeBackupBytes(data)};
+  }
+  async function decryptBackup(v,password,api=globalThis.crypto){
+    backupEnvelope(v);
+    if(!api?.subtle)throw Error('Шифрование недоступно в этом браузере');
+    try{
+      const salt=decodeBackupBytes(v.salt),iv=decodeBackupBytes(v.iv),data=decodeBackupBytes(v.data),key=await backupKey(password,salt,api);
+      const plain=await api.subtle.decrypt({name:'AES-GCM',iv,tagLength:128},key,data);
+      return validateBackup(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(plain)));
+    }catch(e){throw Error('Неверный пароль или повреждённая копия');}
+  }
+  function recoveryCheckpoint(previous,next){
+    if(typeof previous!=='string'||previous===next)return null;
+    try{validateBackup(JSON.parse(previous));return previous;}catch(e){return null;}
+  }
+  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,storageKey,demoDatabase,widgetLayout,savingsGoal,recurringExpenses,reviewImport,categoryRule,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,loanDetails,recordLoanPayment,creditReminders,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint});
 });
