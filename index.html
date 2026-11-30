@@ -2026,7 +2026,7 @@ function renderYear(){
 // ---- История ----
 function renderProTransfers(){
   const box=$('proTransferReview');if(!box)return;
-  const matches=proTransferCandidates(DB.txs).filter(p=>{const a=accById(p.out.src),b=accById(p.in.dst);return a&&b&&(a.cur||DB.settings.cur)===DB.settings.cur&&(b.cur||DB.settings.cur)===DB.settings.cur;});
+  const matches=proTransferCandidates(monthTx(viewYear,viewMonth)).filter(p=>{const a=accById(p.out.src),b=accById(p.in.dst);return a&&b&&(a.cur||DB.settings.cur)===DB.settings.cur&&(b.cur||DB.settings.cur)===DB.settings.cur;});
   box.style.display=matches.length?'block':'none';
   box.innerHTML='<h3>Возможные переводы между своими счетами</h3><p class="pro-caption">Совпадают дата и сумма. Подтверди только если обе операции — твой перевод.</p>'+matches.slice(0,15).map((p,i)=>'<div class="pro-row"><span>'+esc(p.out.date+' · '+accById(p.out.src).name+' → '+accById(p.in.dst).name)+'</span><strong>'+esc(fmt(p.out.sum))+'</strong></div><button class="pro-switch pro-pair" data-i="'+i+'">Объединить в перевод</button>').join('');
   box.querySelectorAll('.pro-pair').forEach(b=>b.onclick=()=>{const p=matches[Number(b.dataset.i)];if(!confirm('Объединить две записи в один внутренний перевод? Остатки счетов сохранятся.'))return;try{localStorage.setItem(KEY+'_before_transfer',JSON.stringify(DB));}catch(e){alert('Не удалось создать страховочную копию.');return;}DB.txs=DB.txs.filter(t=>t.id!==p.out.id&&t.id!==p.in.id);DB.txs.push({id:uid(),type:'move',cat:'Перевод',sum:p.out.sum,date:p.out.date,acc:p.out.src,to:p.in.dst,note:'Объединённый банковский перевод',proOriginals:[p.out,p.in]});save();render();});
@@ -2719,6 +2719,7 @@ $('importFile').onchange = e => {
         localStorage.setItem(KEY+'_before_restore',JSON.stringify(DB));
         localStorage.setItem(KEY,serialized);
         DB=next; applyTheme(); applyAllSecs(); render();
+        alert('Восстановлено '+DB.txs.length+' операций, '+DB.accounts.length+' счетов и '+DB.plans.length+' регулярных платежей. Проверь раздел «Ещё → Проверка истории».');
       }
     } catch(e) { alert('Не удалось восстановить копию: '+(e.message||'неверный формат')+'. Проверь файл резервной копии.'); }
   };
