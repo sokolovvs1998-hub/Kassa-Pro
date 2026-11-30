@@ -1162,7 +1162,8 @@ const PIE_COLORS = ['#C4452F','#D98E2B','#0E8A5F','#1F5FA8','#7B4FA3','#B03A6B',
 const uid = () => Date.now()+'_'+Math.random().toString(36).slice(2,7);
 const $ = id => document.getElementById(id);
 
-let DB = load();
+let DB;
+try{DB=load();}catch(e){showStorageRecovery(e);throw e;}
 let viewYear, viewMonth, viewMode = 'month';
 let formType = 'exp', formCat = BASE_CATS.exp[0].n, formAcc = '';
 let planType = 'exp', editingId = null, editingAccId = null, accKind = 'sav';
@@ -1172,29 +1173,50 @@ let proEditingPlan=null;
 
 const CURRENCIES = ['₽','$','€'];
 
-function load(){
-  let db = {txs:[], plans:[], budgets:{}, customCats:{exp:[],inc:[]}, accounts:[],
-            templates:[], rules:[], settings:{cur:'₽', rates:{'$':90,'€':100}, mix:{hand:true,sav:true,inv:true}, handStart:0, theme:'auto', collapsed:{}, palette:'emerald', hidden:{}}};
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY));
-    if (Array.isArray(raw)) db.txs = raw;
-    else if (raw && Array.isArray(raw.txs)){
-      db.txs = raw.txs;
-      db.plans = raw.plans||[];
-      db.budgets = raw.budgets||{};
-      db.customCats = raw.customCats||{exp:[],inc:[]};
-      db.accounts = raw.accounts||[];
-      db.templates = raw.templates||[];
-      db.rules = raw.rules||[];
-      db.settings = Object.assign({cur:'₽', rates:{'$':90,'€':100}, mix:{hand:true,sav:true,inv:true}, handStart:0, theme:'auto', collapsed:{}, palette:'emerald', hidden:{}}, raw.settings||{});
-      db.settings.mix = Object.assign({hand:true,sav:true,inv:true}, db.settings.mix||{});
-      db.settings.rates = Object.assign({'$':90,'€':100}, db.settings.rates||{});
-      db._oldGoal = raw.goal||0;
-      db._oldInvestValue = raw.investValue||0;
-    }
-  } catch(e){}
+function load(stored=localStorage.getItem(KEY)){
+  const defaults={cur:'₽',rates:{'$':90,'€':100},mix:{hand:true,sav:true,inv:true},handStart:0,theme:'auto',collapsed:{},palette:'emerald',hidden:{}};
+  let db={txs:[],plans:[],budgets:{},customCats:{exp:[],inc:[]},accounts:[],templates:[],rules:[],settings:defaults};
+  if(stored!==null){
+    const raw=JSON.parse(stored);
+    if(Array.isArray(raw))db.txs=raw;
+    else if(raw&&Array.isArray(raw.txs)){
+      db={...db,...raw};
+      for(const k of ['accounts','plans','templates','rules'])if(!Array.isArray(db[k]))throw Error('Неверный раздел: '+k);
+      for(const k of ['settings','budgets','customCats'])if(!db[k]||typeof db[k]!=='object'||Array.isArray(db[k]))throw Error('Неверный раздел: '+k);
+      db.settings={...defaults,...db.settings};
+      db.settings.mix={...defaults.mix,...db.settings.mix};
+      db.settings.rates={...defaults.rates,...db.settings.rates};
+      db.settings.hidden={...db.settings.hidden};
+      db.settings.collapsed={...db.settings.collapsed};
+      db._oldGoal=raw.goal||0;db._oldInvestValue=raw.investValue||0;
+    }else throw Error('Неверный формат локальной базы');
+  }
   migrate(db);
-  return db;
+  return KassaFinance.validateBackup(db);
+}
+function showStorageRecovery(error){
+  const screen=document.createElement('main');
+  screen.style.cssText='max-width:480px;margin:32px auto;padding:24px;line-height:1.55';
+  screen.innerHTML='<h1 style="font-size:23px;margin-bottom:16px">Данные требуют восстановления</h1><p style="margin-bottom:20px">Приложение не смогло прочитать сохранённую историю. Исходная база не изменена. Не удаляйте приложение и не очищайте его данные.</p><button class="save-btn" id="recoveryExport">Сохранить исходные данные</button><button class="save-btn" id="recoveryImport">Восстановить из исправной копии</button><input id="recoveryFile" type="file" accept=".json,application/json" hidden><p id="recoveryStatus" style="margin-top:16px"></p>';
+  document.body.replaceChildren(screen);
+  const status=screen.querySelector('#recoveryStatus');
+  status.textContent=String(error.message||error);
+  const input=screen.querySelector('#recoveryFile');
+  screen.querySelector('#recoveryExport').onclick=()=>{try{const raw=localStorage.getItem(KEY);if(raw===null)throw Error('Исходные данные недоступны');download('kassa-pro-recovery-raw.json',raw,'application/json');}catch(e){status.textContent=e.message;}};
+  screen.querySelector('#recoveryImport').onclick=()=>input.click();
+  input.onchange=()=>{
+    const file=input.files[0];if(!file)return;
+    const reader=new FileReader();
+    reader.onerror=()=>{status.textContent='Не удалось прочитать файл';};
+    reader.onload=()=>{try{
+      const next=load(reader.result);
+      if(!confirm('Восстановить '+next.txs.length+' операций из выбранной копии?'))return;
+      const raw=localStorage.getItem(KEY);
+      if(raw!==null)localStorage.setItem(KEY+'_before_restore',raw);
+      localStorage.setItem(KEY,JSON.stringify(next));location.reload();
+    }catch(e){status.textContent='Восстановление не выполнено: '+e.message;}};
+    reader.readAsText(file);input.value='';
+  };
 }
 function migrate(db){
   let sav = db.accounts.find(a=>a.kind==='sav');
@@ -2837,39 +2859,11 @@ $('importFile').onchange = e => {
   const r = new FileReader();
   r.onload = () => {
     try {
-      const data = JSON.parse(r.result);
-      let next = {txs:[], plans:[], budgets:{}, customCats:{exp:[],inc:[]}, accounts:[],
-                  templates:[], rules:[], settings:{cur:'₽', rates:{'$':90,'€':100}, mix:{hand:true,sav:true,inv:true}, handStart:0, theme:'auto', collapsed:{}, palette:'emerald', hidden:{}}};
-      if (Array.isArray(data)) next.txs = data;
-      else if (data && Array.isArray(data.txs)){
-        next.txs = data.txs;
-        next.plans = data.plans||[];
-        next.budgets = data.budgets||{};
-        next.customCats = data.customCats||{exp:[],inc:[]};
-        next.accounts = data.accounts||[];
-        next.templates = data.templates||[];
-        next.rules = data.rules||[];
-        next.settings = Object.assign({cur:'₽', rates:{'$':90,'€':100}, mix:{hand:true,sav:true,inv:true}, handStart:0, theme:'auto', collapsed:{}, palette:'emerald', hidden:{}}, data.settings||{});
-        next._oldGoal = data.goal||0;
-        next._oldInvestValue = data.investValue||0;
-      } else throw 0;
-      if(!Array.isArray(next.accounts)||!Array.isArray(next.plans)||!Array.isArray(next.templates)||!Array.isArray(next.rules))throw Error('Неверный формат разделов');
-      next.settings.hidden=Object.assign({},next.settings.hidden||{});
-      next.settings.collapsed=Object.assign({},next.settings.collapsed||{});
-      next.settings.rates=Object.assign({},next.settings.rates||{});
-      next.settings.mix=Object.assign({hand:true,sav:true,inv:true},next.settings.mix||{});
-      migrate(next);
-      const ids=new Set(),accounts=new Set(next.accounts.map(a=>a.id));
-      for(const t of next.txs){
-        if(!t||ids.has(t.id)||!Number.isFinite(t.sum)||!Number.isFinite(Date.parse(t.date+'T00:00:00Z'))||new Date(t.date+'T00:00:00Z').toISOString().slice(0,10)!==t.date)throw Error('Повторная или неверная операция');
-        ids.add(t.id);
-        for(const k of ['acc','to','src','dst'])if(t[k]&&!accounts.has(t[k]))throw Error('Не найден счёт операции');
-      }
+      const next=load(r.result);
       const periods=[...new Set(next.txs.map(t=>t.date.slice(0,7)))].sort();
       const income=next.txs.filter(t=>t.type==='inc').reduce((n,t)=>n+t.sum,0),expense=next.txs.filter(t=>t.type==='exp').reduce((n,t)=>n+t.sum,0);
       alert('В файле месяцев с операциями: '+periods.length+(periods.length?' ('+periods[0]+' — '+periods.at(-1)+')':''));
       if (confirm('Восстановить резервную копию?\n\nОпераций: '+next.txs.length+'\nСчетов: '+next.accounts.length+'\nПлатежей: '+next.plans.length+'\nДоходы: '+income.toLocaleString('ru-RU')+' '+next.settings.cur+'\nРасходы: '+expense.toLocaleString('ru-RU')+' '+next.settings.cur+'\n\nТекущие данные PRO будут заменены. Старая Касса не изменится.')){
-        if(!next.txs.every(t=>t&&typeof t.id==='string'&&['inc','exp','save','take','invest','divest','move'].includes(t.type)&&Number.isFinite(t.sum)&&t.sum>=0&&/^\d{4}-\d{2}-\d{2}$/.test(t.date))) throw Error('invalid operations');
         const serialized=JSON.stringify(next);
         localStorage.setItem(KEY+'_before_restore',JSON.stringify(DB));
         localStorage.setItem(KEY,serialized);
