@@ -42,6 +42,12 @@ function testCore(core){
  check("demo fixture is valid, populated and contains no future actual transactions",()=>{const x=core.validateBackup(core.demoDatabase("2026-11-30"));return x.txs.length>=30&&x.accounts.length>=3&&x.plans.length>=3&&x.txs.every(t=>t.date<="2026-11-30")&&x.settings.proDebts.length>0;});
  check("demo fixture works on first day of year",()=>{const x=core.validateBackup(core.demoDatabase("2027-01-01"));return x.txs.some(t=>t.date==="2027-01-01")&&x.txs.some(t=>t.date.startsWith("2026-12"))&&x.txs.every(t=>t.date<="2027-01-01");});
  check("demo storage namespace cannot overwrite the normal key",()=>core.storageKey("kassa_pro_v2",true)==="kassa_pro_v2_demo"&&core.storageKey("kassa_pro_v2",false)==="kassa_pro_v2"&&core.storageKey("kassa_pro_v3_preview",true)==="kassa_pro_v3_preview_demo");
+ check("empty credit modules default hidden",()=>{const r=core.widgetLayout({},false,"plans",{});return ["credit","debts","lines","loan"].every(k=>!r.find(x=>x.key===k).visible);});
+ check("unused credit card with zero debt still visible",()=>{const r=core.widgetLayout({proCreditLines:[{limit:1000,used:0}]},false,"plans",{});return r.find(x=>x.key==="lines").visible&&r.find(x=>x.key==="credit").visible&&!r.find(x=>x.key==="debts").visible;});
+ check("explicit visibility overrides auto and mode defaults",()=>{const r=core.widgetLayout({proWidgetVisibility:{simple:{plans:{lines:"on",calendar:"off"}}}},true,"plans",{});return r.find(x=>x.key==="lines").visible&&!r.find(x=>x.key==="calendar").visible;});
+ check("old home widget preferences retained",()=>{const r=core.widgetLayout({proWidgets:{category:true,recent:true},proWidgetOrder:{pro:["recent","month"]}},false,"home",{});return r[0].key==="recent"&&!r[0].visible&&!r.find(x=>x.key==="categories").visible&&r.some(x=>x.key==="assistant");});
+ check("manual hidden debt remains hidden even with active balance",()=>{const r=core.widgetLayout({proDebts:[{balance:500}],proWidgetVisibility:{pro:{plans:{debts:"off"}}}},false,"plans",{});return !r.find(x=>x.key==="debts").visible&&r.find(x=>x.key==="credit").visible;});
+ check("plan widget order is independent of home and other mode",()=>{const settings={proPlanWidgetOrder:{pro:["loan","calendar","loan","unknown"]}};const r=core.widgetLayout(settings,false,"plans",{});return r[0].key==="loan"&&r[1].key==="calendar"&&new Set(r.map(x=>x.key)).size===r.length&&core.widgetLayout(settings,true,"plans",{})[0].key!=="loan";});
  return results;
 }
 const {test}=require('node:test');
