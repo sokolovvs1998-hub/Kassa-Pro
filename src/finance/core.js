@@ -359,12 +359,36 @@
     const last=valuations.filter(x=>x.cur===cur&&validISODate(x.date)&&x.date<=today&&Number.isFinite(x.value)&&x.value>=0).at(-1);
     return {...a,valuations,value:last.value,valueKnown:true};
   }
+  function capitalSnapshot({date,currency,liquid,saved,invested,debt,today}){
+    if(!validISODate(date)||!validISODate(today)||date>today||typeof currency!=='string'||!currency.trim()||![liquid,saved,invested,debt].every(Number.isFinite)||debt<0)throw Error('Проверь данные капитала');
+    const round=n=>Math.round(n*100)/100;
+    const values={liquid:round(liquid),saved:round(saved),invested:round(invested),debt:round(debt)};
+    const assets=round(values.liquid+values.saved+values.invested);
+    return {date,currency,...values,assets,net:round(assets-values.debt)};
+  }
+  function capitalHistory(history,currency,today){
+    const map=new Map();
+    for(const s of Array.isArray(history)?history:[]){
+      if(!s||s.currency!==currency)continue;
+      try{const x=capitalSnapshot({...s,today});map.set(x.date,x);}catch(e){}
+    }
+    const rows=[...map.values()].sort((a,b)=>a.date.localeCompare(b.date));
+    const first=rows[0],last=rows.at(-1),previous=rows.at(-2);
+    const diff=(a,b)=>a&&b?Math.round((a.net-b.net)*100)/100:null;
+    return {rows,change:diff(last,first===last?null:first),lastChange:diff(last,previous)};
+  }
+  function recordCapitalSnapshot(history,snapshot,today){
+    const next=capitalSnapshot({...snapshot,today});
+    const old=Array.isArray(history)?history:[];
+    return [...old.filter(s=>!s||s.date!==next.date||s.currency!==next.currency),next];
+  }
   function investmentStats(a,txs,today){
     const netFunding=(Number(a.start)||0)+accountDelta(a.id,txs.filter(t=>t.date<=today)),marked=hasInvestmentValue(a),current=marked?a.value:netFunding;
     const history=(Array.isArray(a.valuations)?a.valuations:[]).filter(x=>x.cur===(a.cur||'₽')&&validISODate(x.date)&&x.date<=today&&Number.isFinite(x.value)&&x.value>=0).sort((a,b)=>a.date.localeCompare(b.date));
     let periodResult=null;
     if(history.length>=2){const first=history[0],last=history.at(-1);periodResult=last.value-first.value-accountDelta(a.id,txs.filter(t=>t.date>first.date&&t.date<=last.date));}
-    return {current,netFunding,marked,history,periodResult};
+    const last=history.at(-1),fundingSinceMark=marked&&last&&last.value===current?accountDelta(a.id,txs.filter(t=>t.date>last.date&&t.date<=today)):null;
+    return {current,netFunding,marked,history,periodResult,fundingSinceMark};
   }
   function loanDetails(d){
     const name=String(d.name||'').trim(),balance=Number(d.balance);
@@ -482,5 +506,5 @@
     for(const t of rows){const key=t.date.slice(0,7);if(!months.has(key))months.set(key,[]);months.get(key).push(t);if(t.date<=today)actual.push(t);}
     return {actual,month(year,month){return months.get(String(year).padStart(4,'0')+'-'+String(month+1).padStart(2,'0'))||[];}};
   }
-  return Object.freeze({monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,periodReport,storageKey,demoDatabase,widgetLayout,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,createStorageAdapter,transactionIndex});
+  return Object.freeze({monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,periodReport,storageKey,demoDatabase,widgetLayout,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,capitalSnapshot,capitalHistory,recordCapitalSnapshot,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,createStorageAdapter,transactionIndex});
 });
