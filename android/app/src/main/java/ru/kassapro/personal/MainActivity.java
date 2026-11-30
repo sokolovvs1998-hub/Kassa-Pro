@@ -15,11 +15,42 @@ import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
     private WebView web;
+    private boolean authenticating=false;
+    private final java.util.concurrent.Executor authExecutor=command->runOnUiThread(command);
+    private android.content.SharedPreferences security(){return getSharedPreferences("kassa_security",MODE_PRIVATE);}
+    private int authenticators(){return android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK | android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL;}
+    private boolean authAvailable(){
+        if(android.os.Build.VERSION.SDK_INT<30)return false;
+        android.hardware.biometrics.BiometricManager manager=getSystemService(android.hardware.biometrics.BiometricManager.class);
+        return manager!=null && manager.canAuthenticate(authenticators())==android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS;
+    }
+    private void authenticate(boolean startup, boolean enable){
+        if(authenticating)return;
+        if(!authAvailable()){
+            Toast.makeText(this,"Настройте блокировку экрана или биометрию в Android",Toast.LENGTH_LONG).show();
+            if(startup)finish();return;
+        }
+        authenticating=true;
+        if(startup)web.setVisibility(android.view.View.INVISIBLE);
+        android.hardware.biometrics.BiometricPrompt prompt=new android.hardware.biometrics.BiometricPrompt.Builder(this)
+            .setTitle(startup?"Открыть Кассу PRO":enable?"Включить защиту":"Отключить защиту")
+            .setSubtitle("Подтвердите личность средствами Android")
+            .setAllowedAuthenticators(authenticators()).build();
+        prompt.authenticate(new android.os.CancellationSignal(),authExecutor,new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback(){
+            @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult result){
+                authenticating=false;
+                if(startup){web.setVisibility(android.view.View.VISIBLE);web.loadUrl(HOME);}
+                else{security().edit().putBoolean("enabled",enable).apply();web.evaluateJavascript("window.proRefreshSecurity && window.proRefreshSecurity()",null);}
+            }
+            @Override public void onAuthenticationError(int code,CharSequence msg){authenticating=false;if(startup)finish();else web.evaluateJavascript("window.proRefreshSecurity && window.proRefreshSecurity()",null);}
+        });
+    }
     private ValueCallback<Uri[]> chooser;
     private String pendingText;
     private static final String HOME="https://appassets.androidplatform.net/assets/index.html";
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         web=new WebView(this);
         FrameLayout root=new FrameLayout(this);
         root.addView(web,new FrameLayout.LayoutParams(-1,-1));
@@ -58,11 +89,14 @@ public class MainActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new Object(){
+            @JavascriptInterface public boolean securityEnabled(){return security().getBoolean("enabled",false);}
+            @JavascriptInterface public boolean securityAvailable(){return authAvailable();}
+            @JavascriptInterface public void setSecurity(boolean enabled){runOnUiThread(()->authenticate(false,enabled));}
             @JavascriptInterface public void exportText(String name,String text,String mime){
                 runOnUiThread(()->{if(pendingText!=null)return;pendingText=text;Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(mime.startsWith("text/csv")?"text/csv":"application/json");i.putExtra(Intent.EXTRA_TITLE,name);try{startActivityForResult(i,11);}catch(Exception e){pendingText=null;Toast.makeText(MainActivity.this,"Не удалось открыть сохранение",Toast.LENGTH_LONG).show();}});
             }
         },"KassaAndroid");
-        web.loadUrl(HOME);
+        if(security().getBoolean("enabled",false))authenticate(true,true);else web.loadUrl(HOME);
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
