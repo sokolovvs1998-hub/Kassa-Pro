@@ -143,5 +143,39 @@
     const minimum=lines.reduce((n,l)=>n+amount(l.minimum),0);
     return {loanDebt,creditDebt,totalDebt:loanDebt+creditDebt,availableCredit,minimum};
   }
-  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,financeInsights,loanSchedule,forecastCalendar,creditOverview});
+  function comparePeriods(txs,current,previous,today){
+    const percent=(a,b)=>b===0?null:(a-b)/b*100;
+    const valid=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
+    const period=r=>{
+      if(!valid(r.from)||!valid(r.to)||r.from>r.to||!valid(today))throw Error('Проверь даты периода');
+      const to=r.to>today?today:r.to;
+      let income=0,expense=0,count=0;const categories=new Map();
+      for(const t of txs){if(t.date<r.from||t.date>to)continue;if(t.type==='inc'){income+=t.sum;count++;}else if(t.type==='exp'){expense+=t.sum;count++;const cat=t.cat||'Без категории';categories.set(cat,(categories.get(cat)||0)+t.sum);}}
+      return {income,expense,net:income-expense,count,categories,days:Math.max(0,Math.round((Date.parse(to)-Date.parse(r.from))/86400000)+1)};
+    };
+    const a=period(current),b=period(previous);
+    const categories=[...new Set([...a.categories.keys(),...b.categories.keys()])].map(category=>{const current=a.categories.get(category)||0,previous=b.categories.get(category)||0;return {category,current,previous,delta:current-previous,change:percent(current,previous)};}).sort((x,y)=>Math.abs(y.delta)-Math.abs(x.delta));
+    const {categories:ac,...av}=a,{categories:bc,...bv}=b;
+    return {current:av,previous:bv,incomeChange:percent(a.income,b.income),expenseChange:percent(a.expense,b.expense),categories};
+  }
+  function storageKey(base,demo){return base+(demo?'_demo':'');}
+  function demoDatabase(today){
+    const now=new Date(today+'T00:00:00Z'),txs=[];
+    const date=(offset,day)=>new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+offset,day)).toISOString().slice(0,10);
+    const add=(offset,day,type,sum,cat,note,other={})=>{const d=date(offset,day);if(d<=today)txs.push({id:'demo-t'+txs.length,date:d,type,sum,cat,note,...other});};
+    for(let m=-3;m<=0;m++){
+      add(m,1,'inc',105000+m*2000,'Зарплата','Демо: основное поступление',{dst:'demo-cash'});
+      add(m,16,'inc',25000,'Зарплата','Демо: аванс',{dst:'demo-cash'});
+      add(m,5,'exp',26000,'Жильё','Аренда',{src:'demo-cash'});
+      add(m,10,'exp',12000,'Другое','Кредит',{src:'demo-cash'});
+      add(m,12,'exp',900,'Связь','Интернет',{src:'demo-cash'});
+      for(let d=2;d<=28;d+=3){add(m,d,'exp',1400+(d*173)%2300+(m+3)*120,'Еда','Продукты',{src:'demo-cash'});add(m,d,'exp',350+(d*31)%900,'Транспорт','Поездки',{src:'demo-cash'});}
+      add(m,18,'exp',4500,'Кафе','Ужин',{src:'demo-cash'});
+      add(m,20,'move',15000,'Перевод','В отпуск',{acc:'demo-cash',to:'demo-sav'});
+      add(m,24,'move',7000,'Перевод','Инвестиции',{acc:'demo-cash',to:'demo-inv'});
+    }
+    const plan=(id,name,type,sum,day)=>({id,name,type,sum,day,shift:'none',lastDone:day<=now.getUTCDate()?today.slice(0,7):''});
+    return {txs,accounts:[{id:'demo-cash',kind:'cash',name:'Основной счёт',cur:'₽',start:25000},{id:'demo-sav',kind:'sav',name:'Отпуск',cur:'₽',start:35000,goal:200000},{id:'demo-inv',kind:'inv',name:'Инвестиции',cur:'₽',start:55000}],plans:[plan('demo-p1','Зарплата','inc',105000,1),plan('demo-p2','Аванс','inc',25000,16),plan('demo-p3','Аренда','exp',26000,5),plan('demo-p4','Кредит','exp',12000,10),plan('demo-p5','Интернет','exp',900,12)],budgets:{Еда:25000,Кафе:3500,Транспорт:10000},settings:{cur:'₽',palette:'premium',proSimple:false,proReserve:20000,proDebts:[{name:'Демо: потребительский кредит',balance:180000}],proCreditLines:[{name:'Демо: кредитная карта',limit:100000,used:18000,minimum:1200,due:date(1,10)}]}};
+  }
+  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,storageKey,demoDatabase});
 });
