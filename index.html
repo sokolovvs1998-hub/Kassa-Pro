@@ -1406,7 +1406,8 @@ function save(){
 }
 
 // ============ ФОРМАТ И СЧЁТЧИКИ ============
-const fmtC = (n,cur) => new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(n) + ' ' + cur;
+const moneyFormatter = new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
+const fmtC = (n,cur) => moneyFormatter.format(n) + ' ' + cur;
 const fmt = n => fmtC(n, DB.settings.cur);
 const signFmt = n => (n>0?'+':'') + fmt(n);
 const MONTHS = ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
@@ -1552,7 +1553,7 @@ function renderView(){
   $('monthName').textContent = isPlan ? 'Финансовый план' : isSet ? 'Настройки' : (isCap ? 'Мой капитал' : (isYear ? viewYear : MONTHS[viewMonth]+' '+viewYear));
   $('prevM').style.visibility = (isCap||isSet||isPlan) ? 'hidden' : 'visible';
   $('nextM').style.visibility = (isCap||isSet||isPlan) ? 'hidden' : 'visible';
-  if (isSet){ safe('настройки', renderSettings); safe('диагностика', renderDiag); }
+  if (isSet){ safe('настройки', renderSettings); safe('диагностика', renderDiag); return; }
 
   $('wallet').textContent = fmt(handTotal());
   const cashN = DB.accounts.filter(a=>a.kind==='cash').length;
@@ -1590,6 +1591,8 @@ function renderView(){
     $('forecast').style.display='none';
     safe('год', renderYear);
     safe('сравнение периодов', renderPeriodComparison);
+  } else if(proPage==='ledger'){
+    safe('история', () => renderHistory(scope));
   } else {
     safe('финансовый обзор', () => renderProDashboard(inc, exp));
     safe('прогноз', () => renderForecast(inc - exp));
@@ -3929,8 +3932,10 @@ function renderSettings(){
   $('proDemoText').textContent=DEMO_MODE?'Сейчас открыта отдельная база с вымышленными данными. Личные записи не изменяются.':'Открой отдельную базу с вымышленными операциями, счетами, кредитами и планами. Личные записи останутся на месте.';
   $('proDemoToggle').textContent=DEMO_MODE?'Вернуться к моим данным':'Открыть деморежим';
   $('proDemoToggle').onclick=()=>switchDemo(!DEMO_MODE);
-  const audit=$('proDataAudit'),months=[...new Set(DB.txs.map(t=>t.date.slice(0,7)))].sort().reverse();
-  audit.innerHTML='<div class="pro-row"><span>Всего операций</span><strong>'+DB.txs.length+'</strong></div><div class="pro-row"><span>Счетов / платежей</span><strong>'+DB.accounts.length+' / '+DB.plans.length+'</strong></div>'+months.map(m=>'<button class="pro-switch pro-audit-month" data-month="'+esc(m)+'">'+esc(MONTHS[Number(m.slice(5))-1]+' '+m.slice(0,4))+' · '+DB.txs.filter(t=>t.date.startsWith(m)).length+' оп. →</button>').join('')+'<p class="pro-caption">Нажми на месяц, чтобы проверить записи. Будущие операции сохранены отдельно по своим датам.</p>';
+  const audit=$('proDataAudit'),monthCounts=new Map();
+  for(const t of DB.txs){const month=t.date.slice(0,7);monthCounts.set(month,(monthCounts.get(month)||0)+1);}
+  const months=[...monthCounts.keys()].sort().reverse();
+  audit.innerHTML='<div class="pro-row"><span>Всего операций</span><strong>'+DB.txs.length+'</strong></div><div class="pro-row"><span>Счетов / платежей</span><strong>'+DB.accounts.length+' / '+DB.plans.length+'</strong></div>'+months.map(m=>'<button class="pro-switch pro-audit-month" data-month="'+esc(m)+'">'+esc(MONTHS[Number(m.slice(5))-1]+' '+m.slice(0,4))+' · '+monthCounts.get(m)+' оп. →</button>').join('')+'<p class="pro-caption">Нажми на месяц, чтобы проверить записи. Будущие операции сохранены отдельно по своим датам.</p>';
   audit.querySelectorAll('button').forEach(b=>b.onclick=()=>{viewYear=Number(b.dataset.month.slice(0,4));viewMonth=Number(b.dataset.month.slice(5))-1;proHistoryFilter='all';proHistoryAccount='';searchQ='';$('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();});
 
   $('proFont').value=DB.settings.proFont||'normal';$('proPrivacy').checked=!!DB.settings.proPrivacy;
