@@ -187,7 +187,7 @@
     const legacy={categories:'category',recent:'recent',budget:'budget',assistant:'assistant'};
     return order.map(key=>{
       let auto=home?(!simple||!['daily','trend','categories','budget'].includes(key)):(!simple||['calendar','payments'].includes(key));
-      if(home&&legacy[key]&&settings.proWidgets?.[legacy[key]])auto=false;
+      if(home&&legacy[key]&&settings.proWidgets?.[legacy[key]]&&!Object.prototype.hasOwnProperty.call(prefs,key))auto=false;
       if(!home&&['credit','debts','lines','loan'].includes(key)){
         auto=!simple&&(key==='credit'?debts.length+lines.length>0:key==='lines'?lines.length>0:debts.some(d=>Number(d.balance)>0));
       }
