@@ -741,6 +741,19 @@ body.pro-privacy .v3-compare-bars{visibility:hidden}
 .v3-goal .pro-row{align-items:flex-start;gap:12px}.v3-goal .pro-row strong{max-width:55%;text-align:right;overflow-wrap:anywhere}
 .v3-goal .pro-mini{margin:8px 0 12px}
 #proSavingsV3 .pro-switch,#proRecurringV3 .pro-switch{min-height:48px}
+
+.v3-import-list{max-height:48vh;overflow:auto;overscroll-behavior:contain}
+.v3-import-row{border-bottom:1px solid var(--line);padding:10px 0}
+.v3-import-title{display:flex;align-items:flex-start;gap:8px;font-size:13px}
+.v3-import-title span{flex:1;min-width:0;overflow-wrap:anywhere}
+.v3-import-title b{max-width:38%;overflow-wrap:anywhere;text-align:right}
+.v3-import-title small{display:block;color:var(--exp);font-weight:600}
+.v3-import-title input,.v3-import-learn input{flex-shrink:0;width:22px;height:22px;accent-color:var(--sav)}
+.v3-import-row select{width:100%;min-height:44px;margin-top:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px}
+.v3-import-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.v3-import-toolbar button{min-height:44px}
+.v3-import-learn{display:flex;align-items:center;gap:8px;margin:12px 0;font-size:13px}
+.v3-import-warning{color:var(--exp);font-size:13px;margin:8px 0}
 </style>
 </head>
 <body>
@@ -1754,6 +1767,7 @@ function renderProDashboard(inc,exp){
   if(isCurrent){
     const assistant=document.createElement('section');assistant.id='proAssistant';assistant.className='pro-block';
     const insights=KassaFinance.financeInsights({txs:DB.txs,today:proISO(now),projection,budgets:DB.budgets});
+    if(!DB.settings.proSimple)KassaFinance.spendingChanges(DB.txs,proISO(now)).forEach(x=>insights.push({...x,id:'spending-change',level:'info'}));
     const renderInsight=x=>{
       const money=n=>'<strong class="pro-sensitive">'+esc(fmt(n))+'</strong>';
       const date=d=>esc(d.slice(8)+'.'+d.slice(5,7));
@@ -1763,6 +1777,7 @@ function renderProDashboard(inc,exp){
         limit:()=>['Лимит превышен','Категория «'+esc(x.category)+'»: сверх лимита '+money(x.amount)+'.','budget'],
         'no-income':()=>['Добавь ожидаемый доход','Без даты поступления нельзя надёжно оценить дневной бюджет.','plan'],
         daily:()=>['Ориентир на день',money(x.amount)+' / день до '+date(x.date)+'. Учтены записанные платежи и резерв.','plan'],
+        'spending-change':()=>['Рост расходов','«'+esc(x.category)+'»: на '+money(x.delta)+' больше ('+Math.round(x.change)+'%) за одинаковое число дней месяца.','analytics'],
         'top-category':()=>['Главная статья расходов','«'+esc(x.category)+'» — '+money(x.amount)+' ('+x.share+'% расходов месяца).','analytics']
       };
       const [title,body,target]=messages[x.id]();
@@ -2727,10 +2742,11 @@ $('saveBtn').onclick = () => {
     // пользователь поправил категорию у банковской операции — запоминаем правило
     if (prev && prev.bank && rec.type==='exp' && prev.cat !== rec.cat && rec.note){
       learnRule(rec.note, rec.cat);
-      // и сразу применяем к таким же операциям
+      // История меняется только с явного согласия.
       const k = merchantKey(rec.note);
       let n = 0;
-      DB.txs.forEach(t => {
+      const similar=k?DB.txs.filter(t=>t.id!==editingId&&t.type==='exp'&&t.bank&&merchantKey(t.note)===k&&t.cat!==rec.cat):[];
+      if(similar.length&&confirm('Применить категорию к '+similar.length+' похожим операциям в истории?')) similar.forEach(t => {
         if (t.id!==editingId && t.type==='exp' && t.bank && merchantKey(t.note)===k && t.cat!==rec.cat){
           t.cat = rec.cat; n++;
         }
@@ -3290,7 +3306,8 @@ const BANK_CAT_MAP = [
   [/ресторан|кафе|фастфуд|общепит|кофейн/i, 'Кафе'],
   [/транспорт|такси|каршер|метро|проезд|автомобил|азс|топлив|парковк/i, 'Транспорт'],
   [/здоровь|красот|аптек|медиц|клиник/i, 'Здоровье'],
-  [/коммунал|связь|интернет|жкх|аренд|квартплат/i, 'Связь'],
+  [/коммунал|жкх|аренд|квартплат/i, 'Жильё'],
+  [/связь|интернет/i, 'Связь'],
   [/отдых|развлеч|кино|спорт|путешеств|хобби/i, 'Развлечения'],
   [/одежд|обув|техник|электрон|маркетплейс|товар|покупк/i, 'Покупки'],
   [/налич|банкомат|снятие/i, 'Наличные'],
@@ -3313,8 +3330,7 @@ function merchantKey(note){
 function ruleFor(note){
   const k = merchantKey(note);
   if (!k) return null;
-  const r = (DB.rules||[]).find(r => k.includes(r.key) || r.key.includes(k));
-  return r ? r.cat : null;
+  return KassaFinance.categoryRule(k,DB.rules||[]);
 }
 function learnRule(note, cat){
   const k = merchantKey(note);
@@ -3406,7 +3422,7 @@ function parseBankText(text){
     let type = val < 0 ? 'exp' : 'inc';
     if (val > 0 && /списан|покупк|оплат|перевод отправ|снятие/i.test(line) && !/зачислен|поступлен|пополнен/i.test(line)) type = 'exp';
     rows.push({ date: iso, type, sum: Math.abs(val),
-      cat: type==='exp' ? autoCat(desc) : 'Другое', note: desc });
+      cat: type==='exp' ? (ruleFor(desc)||autoCat(desc)) : 'Другое', note: desc });
   });
   return {rows};
 }
@@ -3570,6 +3586,20 @@ async function pdfToText(file){
   return out;
 }
 
+function renderImportReview(found,duplicates,invalid){
+  const box=$('bankResult'),possible=bankPending.filter(r=>r.possibleDuplicate).length;
+  const stats='<p class="pro-caption">Найдено: '+found+' · Повторы: '+duplicates+(invalid?' · Некорректные строки: '+invalid:'')+'</p>';
+  box.innerHTML=stats+(possible?'<p class="v3-import-warning">Возможные дубли: '+possible+'. Они сняты с выбора до твоего подтверждения.</p>':'')+'<div id="v3ImportTotals" aria-live="polite"></div>'+(bankPending.length?'<div class="v3-import-toolbar"><button type="button" class="pro-switch" id="v3ImportSelectAll">Выбрать все новые</button><button type="button" class="pro-switch" id="v3ImportClear">Снять выбор</button></div><div class="v3-import-list">'+bankPending.map((r,i)=>{
+    const cats=[...new Set([r.cat,...getCats(r.type).map(c=>c.n)])].filter(Boolean);
+    return '<div class="v3-import-row"><label class="v3-import-title"><input type="checkbox" data-import-i="'+i+'" '+(r.selected?'checked':'')+'><span>'+esc(r.date)+' · '+esc(r.note||'Без описания')+(r.possibleDuplicate?' <small>Возможный дубль</small>':'')+'</span><b class="pro-sensitive" style="color:'+(r.type==='exp'?'var(--exp)':'var(--inc)')+'">'+esc((r.type==='exp'?'−':'+')+fmt(r.sum))+'</b></label><select aria-label="Категория операции" data-import-cat="'+i+'">'+cats.map(cat=>'<option value="'+esc(cat)+'" '+(cat===r.cat?'selected':'')+'>'+esc(cat)+'</option>').join('')+'</select></div>';
+  }).join('')+'</div><label class="v3-import-learn"><input type="checkbox" id="v3ImportLearn"> Запомнить изменённые категории для будущих выписок</label>':'<p class="pro-caption">Нет новых операций для импорта.</p>');
+  const totals=()=>{const rows=bankPending.filter(r=>r.selected),inc=rows.filter(r=>r.type==='inc').reduce((n,r)=>n+r.sum,0),exp=rows.filter(r=>r.type==='exp').reduce((n,r)=>n+r.sum,0);$('v3ImportTotals').innerHTML='<div class="pro-row"><span>Выбрано операций</span><strong>'+rows.length+'</strong></div><div class="pro-row"><span>Доходы / расходы</span><strong class="pro-sensitive">'+esc(fmt(inc))+' / '+esc(fmt(exp))+'</strong></div>';$('bankImportBtn').style.display=rows.length?'block':'none';$('bankImportBtn').textContent='Импортировать '+rows.length+' операций';};
+  box.querySelectorAll('[data-import-i]').forEach(el=>el.onchange=()=>{bankPending[Number(el.dataset.importI)].selected=el.checked;totals();});
+  box.querySelectorAll('[data-import-cat]').forEach(el=>el.onchange=()=>{const r=bankPending[Number(el.dataset.importCat)];r.cat=el.value;r.changedCategory=true;});
+  if($('v3ImportSelectAll'))$('v3ImportSelectAll').onclick=()=>{box.querySelectorAll('[data-import-i]').forEach(el=>{const r=bankPending[Number(el.dataset.importI)];el.checked=r.selected=!r.possibleDuplicate;});totals();};
+  if($('v3ImportClear'))$('v3ImportClear').onclick=()=>{box.querySelectorAll('[data-import-i]').forEach(el=>{el.checked=false;bankPending[Number(el.dataset.importI)].selected=false;});totals();};
+  totals();
+}
 $('bankFile').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
   bankPending=[]; $("bankImportBtn").style.display="none";
@@ -3579,66 +3609,11 @@ $('bankFile').onchange = e => {
     const p = isPdf ? parseBankText(text) : parseBankCsv(text);
     if (p.err){ $('bankResult').innerHTML = '<div class="plans-empty">⚠️ '+p.err+'</div>'; return; }
     if (!p.rows.length){ $('bankResult').innerHTML = '<div class="plans-empty">⚠️ Не нашёл операций в файле. Если это PDF-скан (картинка) — прочитать не получится. Попробуй выгрузить CSV, инструкция в FAQ.</div>'; return; }
-    // Дубль = та же дата, сумма, тип И то же описание, загруженное из ТОГО ЖЕ банка.
-    // Одинаковые суммы из разных банков — это разные траты, они складываются.
-    // Защита от повторов при пересекающихся выписках.
-    // 1) Код авторизации уникален — если он есть, дубль ловится точно.
-    // 2) Без кода считаем ПОВТОРЯЕМОСТЬ: если в файле три одинаковые траты,
-    //    а в базе уже две — добавится только одна недостающая.
-    const accOf = t => t.src || t.dst || '';
-    const plainKey = (t, bank, acc) =>
-      t.date+'|'+t.type+'|'+t.sum+'|'+String(t.note||'').trim().toLowerCase()+'|'+(bank||'')+'|'+(acc||'');
-    const refKey = (t, bank, acc) => 'ref|'+(bank||'')+'|'+(acc||'')+'|'+t.date+'|'+t.type+'|'+t.sum+'|'+t.ref;
-
-    const haveRefs = new Set();
-    const haveCount = new Map();
-    DB.txs.flatMap(t=>Array.isArray(t.proOriginals)?t.proOriginals:[t]).forEach(t => {
-      if (t.ref) haveRefs.add(refKey(t, t.bank, accOf(t)));
-      else {
-        const k = plainKey(t, t.bank, accOf(t));
-        haveCount.set(k, (haveCount.get(k)||0) + 1);
-      }
-    });
-
-    const usedCount = new Map();
-    bankPending = [];
-    let dup = 0;
-    p.rows.forEach(r => {
-      r.bank = bankPick;
-      if (r.ref){
-        const rk = refKey(r, bankPick, bankAccPick);
-        if (haveRefs.has(rk)){ dup++; return; }
-        haveRefs.add(rk);
-        bankPending.push(r);
-        return;
-      }
-      const k = plainKey(r, bankPick, bankAccPick);
-      const already = haveCount.get(k) || 0;
-      const used = usedCount.get(k) || 0;
-      usedCount.set(k, used + 1);
-      if (used < already){ dup++; return; }   // столько таких уже записано
-      bankPending.push(r);
-    });
+    const review=KassaFinance.reviewImport(p.rows,DB.txs,bankPick,bankAccPick);
+    bankPending=review.pending.map(r=>({...r,selected:!r.possibleDuplicate}));
+    const dup=review.duplicates;
     proImportTarget={bank:bankPick,account:bankAccPick};
-    const exp = bankPending.filter(r=>r.type==='exp').length;
-    const inc = bankPending.filter(r=>r.type==='inc').length;
-    const sExp = bankPending.filter(r=>r.type==='exp').reduce((s,r)=>s+r.sum,0);
-    const sInc = bankPending.filter(r=>r.type==='inc').reduce((s,r)=>s+r.sum,0);
-    const st = bankStats();
-    const already = Object.keys(st).length
-      ? '<br>Уже в приложении: ' + Object.keys(st).map(k=>k+' — '+st[k]).join(', ') + ' (эти записи останутся).'
-      : '';
-    let html = '<div class="plans-empty" style="text-align:left;padding:0 0 10px">Выписка: <b>'+esc(bankPick)+'</b>. Найдено операций: '+p.rows.length+
-      (dup ? ' (пропущено дублей: '+dup+')' : '')+'.<br>К добавлению: <b>'+bankPending.length+'</b> — '+
-      exp+' расходов на '+fmt(sExp)+', '+inc+' доходов на '+fmt(sInc)+'.'+already+'</div>';
-    if (bankPending.length){
-      html += '<div class="yrows">'+bankPending.slice(0,8).map(r =>
-        '<div class="yrow"><b>'+r.date.slice(8,10)+'.'+r.date.slice(5,7)+' · '+esc(r.cat)+'</b><span class="num" style="color:'+(r.type==='exp'?'var(--exp)':'var(--inc)')+'">'+(r.type==='exp'?'−':'+')+fmt(r.sum)+'</span></div>').join('')+
-        (bankPending.length>8 ? '<div class="yrow"><b>… и ещё '+(bankPending.length-8)+'</b><span></span></div>' : '')+'</div>';
-    }
-    $('bankResult').innerHTML = html;
-    $('bankImportBtn').style.display = bankPending.length ? 'block' : 'none';
-    $('bankImportBtn').textContent = 'Импортировать '+bankPending.length+' операций';
+    renderImportReview(p.rows.length,dup,review.invalid);
   };
   if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf'){
     $('bankResult').innerHTML = '<div class="plans-empty">📄 Читаю PDF, подожди пару секунд…</div>';
@@ -3670,17 +3645,19 @@ $('bankFile').onchange = e => {
 };
 $('bankImportBtn').onclick = () => {
   if(!bankPending.length||!proImportTarget||proImportTarget.bank!==bankPick||proImportTarget.account!==bankAccPick){alert('Выбери выписку заново: банк или счёт изменился.');return;}
-  if(!confirm('Добавить '+bankPending.length+' операций? Проверь суммы доходов и расходов перед импортом.'))return;
+  const selected=bankPending.filter(r=>r.selected);if(!selected.length)return;
+  if(!confirm('Добавить '+selected.length+' операций? Проверь суммы доходов и расходов перед импортом.'))return;
+  try{localStorage.setItem(KEY+'_before_bank_import',JSON.stringify(DB));}catch(e){alert('Не удалось создать страховочную копию. Импорт отменён.');return;}
   // если банк принёс категорию, которой нет в приложении — заводим её
   const known = new Set(getCats('exp').map(c=>c.n));
   const ICO = {'Наличные':'💵','Переводы':'↔️'};
-  bankPending.forEach(r => {
+  selected.forEach(r => {
     if (r.type==='exp' && !known.has(r.cat)){
       DB.customCats.exp.push({n:r.cat, i:ICO[r.cat]||'🏷'});
       known.add(r.cat);
     }
   });
-  bankPending.forEach(r => {
+  selected.forEach(r => {
     const rec = { id: uid(), type: r.type, sum: r.sum, cat: r.cat,
       note: r.note, date: r.date, bank: r.bank, ref: r.ref };
     if (bankAccPick){                       // операции конкретного счёта
@@ -3689,6 +3666,7 @@ $('bankImportBtn').onclick = () => {
     }
     DB.txs.push(rec);
   });
+  if($('v3ImportLearn')?.checked){const proposed=new Map();selected.filter(r=>r.type==='exp'&&r.changedCategory).forEach(r=>{const k=merchantKey(r.note);if(!k)return;if(!proposed.has(k))proposed.set(k,new Set());proposed.get(k).add(r.cat);});for(const [k,cats] of proposed)if(cats.size===1){DB.rules=DB.rules.filter(r=>r.key!==k);DB.rules.push({key:k,cat:[...cats][0]});}}
   save();
   bankWrap.classList.remove('open');
   bankPending = [];
