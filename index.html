@@ -631,6 +631,26 @@ body.pro-home #proDashboard .v3-payment b{font-size:15px;text-align:right;max-wi
 body.pro-home #proDashboard [hidden]{display:none!important}
 body.pro-simple #proDashboard #proDaily,body.pro-simple #proDashboard #proTrend{display:none!important}
 @media(min-width:700px){body.pro-home #proDashboard .pro-actions{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Premium minimal finance OS — shared semantic surfaces */
+body.pro-home #proDashboard .pro-hero{background:var(--kassa-hero,#103C42);border-radius:22px}
+body.pro-home #proDashboard #proAdd{background:var(--kassa-brand,#126A62);color:var(--kassa-onBrand,#FFFFFF)}
+body.pro-home #proDashboard .pro-actions button:not(#proAdd){flex-direction:column;min-height:72px;gap:7px;padding:10px 4px;line-height:1.2;font-size:13px;border-radius:16px;background:var(--card);color:var(--ink)}
+body.pro-home #proDashboard .pro-actions button:not(#proAdd) svg{color:var(--sav);flex-basis:auto}
+body.pro-home #proDashboard .pro-block{border-radius:22px}
+body.pro-home #proDashboard .pro-block h3{font-size:18px}
+body.pro-home #proDashboard .pro-big{overflow-wrap:anywhere;white-space:normal}
+body.pro-home #proDashboard .pro-hero-foot strong{word-break:normal;overflow-wrap:anywhere}
+body.pro-home #proDashboard .pro-row strong{max-width:65%;text-align:right;overflow-wrap:anywhere}
+body.kassa-android .mode-tabs{border-radius:0;margin:0;padding:6px 4px 8px;box-shadow:none}
+body.kassa-android .mode-tabs button{min-height:56px}
+.v3-widget-row{display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid var(--line)}
+.v3-widget-row span{flex:1;min-width:0;overflow-wrap:anywhere}
+.v3-widget-row button{width:48px;height:48px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:19px}
+.v3-widget-row button:disabled{opacity:.35}
+body[data-font="large"].pro-home #proDashboard .pro-block h3{font-size:20px}
+body[data-font="xl"].pro-home #proDashboard .pro-block h3{font-size:22px}
+body[data-font="xl"].pro-home #proDashboard .pro-actions button:not(#proAdd){font-size:15px}
 </style>
 </head>
 <body>
@@ -741,6 +761,7 @@ body.pro-simple #proDashboard #proDaily,body.pro-simple #proDashboard #proTrend{
   <div id="setView" style="display:none">
     <h2>Режим приложения</h2><div class="card"><div class="pro-settings-row"><label for="proMode">Простой режим</label><input type="checkbox" role="switch" id="proMode"></div><button id="proViewHome" class="pro-switch">Посмотреть главную</button><p class="hint">Простой режим оставляет баланс, доходы, расходы, счета, историю и платежи. Расширенные инструменты скрыты, данные сохраняются.</p></div>
     <h2>Внешний вид и конфиденциальность</h2><div class="card" id="proSecurityCard" style="display:none"><div class="pro-settings-row"><label for="proBio">Защита входа (лицо, отпечаток или PIN)</label><input type="checkbox" role="switch" id="proBio"></div><p class="pro-caption" id="proBioHint">Проверка при новом запуске приложения средствами Android.</p></div><div class="card"><div class="pro-settings-row"><label for="proFont">Размер шрифта</label><select id="proFont"><option value="normal">Обычный</option><option value="large">Крупный</option><option value="xl">Очень крупный</option></select></div><div class="pro-settings-row"><label for="proPrivacy">Скрывать суммы главной</label><input type="checkbox" role="switch" id="proPrivacy"></div><div class="pro-settings-row"><label for="proShowCats">Категории на главной</label><input type="checkbox" role="switch" id="proShowCats"></div><div class="pro-settings-row"><label for="proShowRecent">Последние операции</label><input type="checkbox" role="switch" id="proShowRecent"></div><div class="pro-settings-row"><label for="proShowBudget">Контроль бюджета</label><input type="checkbox" role="switch" id="proShowBudget"></div><button class="pro-switch" id="proOpenCapital">Все счета и капитал</button></div>
+    <h2>Порядок виджетов</h2><div class="card" id="proWidgetOrder"></div>
     <h2>Оформление</h2>
     <div class="backup">
       <button id="palBtn">🎨 Цветовая схема</button>
@@ -1199,7 +1220,7 @@ let proEditingPlan=null;
 const CURRENCIES = ['₽','$','€'];
 
 function load(stored=localStorage.getItem(KEY)){
-  const defaults={cur:'₽',rates:{'$':90,'€':100},mix:{hand:true,sav:true,inv:true},handStart:0,theme:'auto',collapsed:{},palette:'emerald',hidden:{}};
+  const defaults={cur:'₽',rates:{'$':90,'€':100},mix:{hand:true,sav:true,inv:true},handStart:0,theme:'auto',collapsed:{},palette:'premium',hidden:{}};
   let db={txs:[],plans:[],budgets:{},customCats:{exp:[],inc:[]},accounts:[],templates:[],rules:[],settings:defaults};
   if(stored!==null){
     const raw=JSON.parse(stored);
@@ -1616,6 +1637,9 @@ function renderProDashboard(inc,exp){
   if(DB.settings.proSimple)$('proDashboard').insertBefore($('proMonthFlow'),payments);
   else $('proDashboard').insertBefore($('proDaily'),$('proMonthFlow'));
   $('proDashboard').insertBefore(renderProTrend(),$('proCategories'));
+  const widgetIds={daily:'proDaily',month:'proMonthFlow',trend:'proTrend',payments:'proUpcomingV3',categories:'proCategories',budget:'proBudget',recent:'proRecent'};
+  const mode=DB.settings.proSimple?'simple':'pro';
+  KassaFinance.normalizeWidgetOrder(DB.settings.proWidgetOrder?.[mode],!!DB.settings.proSimple).forEach(key=>{const el=$(widgetIds[key]);if(el)$('proDashboard').appendChild(el);});
   $('proCategories').querySelector('h3').insertAdjacentHTML('afterend',proExpenseDonut([...cats].sort((a,b)=>b[1]-a[1]),exp));
   $('proDashboard').querySelectorAll('.pro-big,.pro-hero-foot strong,.pro-flow strong,.pro-row strong').forEach(e=>e.classList.add('pro-sensitive'));
   $('proGoPlan').onclick=()=>$('tabCap').click();
@@ -3513,6 +3537,9 @@ $('bankImportBtn').onclick = () => {
 // ============ ТЕМА И ПАЛИТРЫ ============
 const THEME_ICONS = {auto:'🌓', dark:'🌙', light:'☀️'};
 const PALETTES = {
+  premium:{name:'Premium',ico:'◈',
+    l:{bg:'#F5F4F0',card:'#FFFFFF',accent:'#103C42',sav:'#126A62','sav-bg':'#E0EEE7',ink:'#182B32',ink2:'#53666D',line:'#DFE3E1',inc:'#087451','inc-bg':'#E0EEE7',exp:'#A74139','exp-bg':'#F9E8E6',radius:'22px'},
+    d:{bg:'#11191E',card:'#1C292F',accent:'#103C42',sav:'#80D5BB','sav-bg':'#243F3D',ink:'#E9F0EF',ink2:'#A7B9BE',line:'#34464D',inc:'#80D5BB','inc-bg':'#243F3D',exp:'#F0A29A','exp-bg':'#3A2929',radius:'22px'}},
   emerald: {name:'Изумруд', ico:'🌲',
     l:{bg:'#EFF2EE',card:'#FFFFFF',accent:'#16241F',sav:'#1F5FA8','sav-bg':'#E5EEF8',ink:'#16241F',ink2:'#5C6B63',line:'#DFE5E0',inc:'#0E8A5F','inc-bg':'#E3F3EC',exp:'#C4452F','exp-bg':'#F9E9E5',radius:'16px'},
     d:{bg:'#101714',card:'#1B2420',accent:'#0C1310',sav:'#6FA3E8','sav-bg':'#1b2a3c',ink:'#E8EFEA',ink2:'#90A199',line:'#2B3631',inc:'#3DBB8C','inc-bg':'#15302a',exp:'#E0705A','exp-bg':'#39201b',radius:'16px'}},
@@ -3544,10 +3571,13 @@ function applyTheme(){
   $('themeBtn').textContent = THEME_ICONS[t];
   $('themeBtn').title = {auto:'Тема: как в системе', dark:'Тема: тёмная', light:'Тема: светлая'}[t];
   // палитра поверх светлой/тёмной базы
-  const p = PALETTES[DB.settings.palette] || PALETTES.emerald;
+  const p = PALETTES[DB.settings.palette] || PALETTES.premium;
   const v = isDarkNow() ? p.d : p.l;
   const r = document.documentElement.style;
   Object.entries(v).forEach(([k,val]) => r.setProperty('--'+k, val));
+  r.setProperty('--kassa-onBrand',isDarkNow()?'#10342F':'#FFFFFF');
+  r.setProperty('--kassa-brand',v.sav);
+  r.setProperty('--kassa-hero','#103C42');
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', v.accent);
 }
@@ -3656,6 +3686,12 @@ function renderSettings(){
   $('proFont').onchange=()=>{DB.settings.proFont=$('proFont').value;save();render();};
   $('proPrivacy').onchange=()=>{DB.settings.proPrivacy=$('proPrivacy').checked;save();render();};
   [['proShowCats','category'],['proShowRecent','recent'],['proShowBudget','budget']].forEach(([id,k])=>{const w=DB.settings.proWidgets||(DB.settings.proWidgets={});$(id).checked=!w[k];$(id).onchange=()=>{w[k]=!$(id).checked;save();render();};});
+  const orderBox=$('proWidgetOrder'),mode=DB.settings.proSimple?'simple':'pro';
+  const labels={daily:'Дневной бюджет',month:'Итоги месяца',trend:'Динамика за полгода',payments:'Ближайшие платежи',categories:'Категории расходов',budget:'Контроль бюджета',recent:'Последние операции'};
+  const order=KassaFinance.normalizeWidgetOrder(DB.settings.proWidgetOrder?.[mode],!!DB.settings.proSimple);
+  orderBox.innerHTML='<p class="pro-caption">Порядок для текущего режима. Скрытые виджеты не появятся от перестановки.</p>'+order.map((k,i)=>'<div class="v3-widget-row"><span>'+esc(labels[k])+'</span><button data-index="'+i+'" data-step="-1" aria-label="Поднять '+esc(labels[k])+'" '+(i===0?'disabled':'')+'>↑</button><button data-index="'+i+'" data-step="1" aria-label="Опустить '+esc(labels[k])+'" '+(i===order.length-1?'disabled':'')+'>↓</button></div>').join('')+'<button class="pro-switch" id="proResetWidgetOrder">Сбросить порядок</button>';
+  orderBox.querySelectorAll('button[data-step]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.index),j=i+Number(b.dataset.step);if(j<0||j>=order.length)return;[order[i],order[j]]=[order[j],order[i]];DB.settings.proWidgetOrder={...DB.settings.proWidgetOrder,[mode]:order};save();renderSettings();});
+  $('proResetWidgetOrder').onclick=()=>{DB.settings.proWidgetOrder={...DB.settings.proWidgetOrder,[mode]:null};save();renderSettings();};
   $('proOpenCapital').onclick=()=>{viewMode='cap';render();proScrollTop();};
   $('proMode').checked=!!DB.settings.proSimple;
   $('proViewHome').onclick=()=>$('tabMonth').click();
