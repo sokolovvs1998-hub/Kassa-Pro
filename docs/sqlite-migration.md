@@ -13,3 +13,6 @@ Native instrumentation is now configured in `sqlite-native.yml` for isolated bet
 
 ## Installation and signature
 Distributable beta uses a separate non-debuggable `beta` build type and independent permanent certificate. The existing stable signing key is not used. Provisioning stores only an encrypted PKCS12 and its public certificate digest in develop/v3. It reuses existing protected wrapping/store passwords; missing secrets fail closed. The build verifies the pinned fingerprint and package name before publishing an artifact. Earlier ephemeral debug APKs may require a one-time export, uninstall of **beta only**, then install/import. Do not uninstall production or Kassa1. No automatic release from develop/v3.
+
+## End-to-end migration test
+`WebViewMigrationTest` seeds the original WebView origin with a synthetic legacy record and recovery copy, launches the real MainActivity, verifies migration and unknown fields, saves, recreates the Activity, and checks restart persistence. The fixture refuses to run on non-emulator or non-debug builds. The previous five native storage tests passed; end-to-end migration requires its own CI result. Never run destructive fixture tests on a real device with data.

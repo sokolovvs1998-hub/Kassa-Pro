@@ -17,6 +17,8 @@ public class FinanceSnapshotStoreTest {
     @Before public void open() {
         context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertTrue(context.getPackageName().endsWith(".beta"));
+        assertTrue((context.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0);
+        assertTrue("Emulator-only destructive fixture", android.os.Build.HARDWARE.contains("ranchu") || android.os.Build.HARDWARE.contains("goldfish"));
         context.deleteDatabase("kassa_finance.db");
         store = new FinanceSnapshotStore(context);
     }

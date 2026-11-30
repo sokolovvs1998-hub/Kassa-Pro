@@ -148,3 +148,27 @@ if(process.env.KASSA_REACT_SMOKE==='1'){
   },path.join(root,'dist','react-preview')));
  }
 }
+
+for(const [name,engine,width] of [['Chromium',chromium,390],['WebKit',webkit,360]]){
+ test(name+' concurrent tab cannot overwrite newer records',async()=>withPage(engine,width,async(page,base)=>{
+  await page.goto(base);
+  await page.locator('#proDashboard').waitFor();
+  const other=await page.context().newPage();
+  await other.goto(base);
+  await other.locator('#proDashboard').waitFor();
+  await other.locator('#tabSet').click();
+  await other.locator('#proFont').selectOption('large');
+  await page.locator('#storageWarning').waitFor();
+  await page.locator('#storageRetry').click();
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('kassa_pro_v2')).settings.proFont),'large');
+  assert.equal(await page.locator('#storageWarning').isVisible(),true);
+  const downloading=page.waitForEvent('download');
+  await page.locator('#storageDraft').click();
+  assert.ok((await downloading).suggestedFilename().startsWith('kassa-unsaved-'));
+  await page.locator('#storageReload').click();
+  await page.locator('#proDashboard').waitFor();
+  assert.equal(await page.locator('#storageWarning').isVisible(),false);
+  assert.equal(await page.locator('body').getAttribute('data-font'),'large');
+  await other.close();
+ }));
+}
