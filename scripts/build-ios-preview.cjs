@@ -4,7 +4,7 @@ const path=require('node:path');
 const root=path.resolve(__dirname,'..');
 function transformPreview(html,manifest,sw){
   const replace=(s,a,b)=>{if(!s.includes(a))throw Error('Missing preview anchor: '+a);return s.replace(a,()=>b);};
-  html=replace(html,"const KEY = 'kassa_pro_v2';","const KEY = 'kassa_pro_v3_preview';");
+  html=replace(html,"const BASE_KEY = 'kassa_pro_v2';","const BASE_KEY = 'kassa_pro_v3_preview';");
   html=replace(html,'<title>КАССА PRO — учёт денег</title>','<title>КАССА PRO 3.0 Beta</title>');
   html=replace(html,'content="КАССА PRO"','content="Касса Beta"');
   const next={...JSON.parse(manifest),id:'./',name:'КАССА PRO 3.0 Beta',short_name:'Касса Beta'};
