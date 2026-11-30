@@ -9,6 +9,16 @@ android {
         versionCode (100 + (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger())
         versionName ('2.4.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0'))
     }
+    buildTypes {
+        debug {
+            applicationIdSuffix '.beta'
+            versionNameSuffix '-beta'
+            manifestPlaceholders = [appLabel: 'Касса PRO Beta']
+        }
+        release {
+            manifestPlaceholders = [appLabel: 'Касса PRO']
+        }
+    }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
