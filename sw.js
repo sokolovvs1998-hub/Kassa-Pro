@@ -1,9 +1,9 @@
 // Kassa Pro: cache only this application's own resources.
-const CACHE = 'kassa-pro-cache-v3';
+const CACHE = 'kassa-pro-cache-v3-2';
 const ROOT = new URL('./', self.location.href);
 const HOME = new URL('index.html', ROOT).href;
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll([ROOT.href, HOME, new URL('src/finance/core.js', ROOT).href])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll([ROOT.href, HOME, ...['src/finance/core.js','manifest.json','icon.svg'].map(path => new URL(path, ROOT).href)])).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('kassa-pro-cache-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
