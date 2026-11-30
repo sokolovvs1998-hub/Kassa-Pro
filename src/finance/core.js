@@ -113,5 +113,35 @@
     if(cats.size){const [category,amount]=[...cats].sort((a,b)=>b[1]-a[1])[0],total=[...cats.values()].reduce((a,b)=>a+b,0);if(total>0)out.push({id:'top-category',level:'info',category,amount,share:Math.round(amount/total*100)});}
     return out;
   }
-  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,financeInsights});
+  function loanSchedule(principal,annual,months,extra=0){
+    const calc=calculateLoan(principal,annual,months,extra),rows=[];
+    let balance=principal;
+    for(let i=1;i<=calc.months;i++){
+      const interest=balance*annual/1200,payment=Math.min(balance+interest,calc.payment+extra),principalPaid=Math.min(balance,payment-interest);
+      balance=Math.max(0,balance-principalPaid);if(balance<0.000001)balance=0;
+      rows.push({month:i,payment,interest,principal:principalPaid,balance});
+    }
+    return rows;
+  }
+  function forecastCalendar(today,available,events,horizon=30){
+    const base=new Date(today+'T00:00:00Z'),rows=[];
+    let balance=available;
+    for(let day=0;day<=horizon;day++){
+      const date=new Date(base.getTime()+day*86400000).toISOString().slice(0,10);
+      const items=events.filter(e=>e.day===day).sort((a,b)=>(a.type==='exp'?0:1)-(b.type==='exp'?0:1));
+      const income=items.filter(e=>e.type==='inc').reduce((n,e)=>n+e.sum,0),expense=items.filter(e=>e.type==='exp').reduce((n,e)=>n+e.sum,0);
+      const low=balance-expense;balance=low+income;
+      rows.push({day,date,income,expense,low,balance,events:items});
+    }
+    return rows;
+  }
+  function creditOverview(debts,lines){
+    const amount=x=>Math.max(0,Number(x)||0);
+    const loanDebt=debts.reduce((n,d)=>n+amount(d.balance),0);
+    const creditDebt=lines.reduce((n,l)=>n+amount(l.used),0);
+    const availableCredit=lines.reduce((n,l)=>n+Math.max(0,amount(l.limit)-amount(l.used)),0);
+    const minimum=lines.reduce((n,l)=>n+amount(l.minimum),0);
+    return {loanDebt,creditDebt,totalDebt:loanDebt+creditDebt,availableCredit,minimum};
+  }
+  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,financeInsights,loanSchedule,forecastCalendar,creditOverview});
 });
