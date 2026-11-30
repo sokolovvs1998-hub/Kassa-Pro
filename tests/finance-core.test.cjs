@@ -72,6 +72,10 @@ function testCore(core){
  check("credit reminders distinguish minimum payment and grace deadline",()=>{const r=core.creditReminders([{name:"Карта",used:5000,minimum:500,due:"2026-12-03",graceDue:"2026-12-05",graceAmount:4000}],"2026-11-30");return r.length===2&&r[0].kind==="minimum"&&r[0].days===3&&r[1].amount===4000;});
  check("credit reminders do not warn on zero debt or distant deadlines",()=>core.creditReminders([{name:"A",used:0,minimum:100,due:"2026-11-29"},{name:"B",used:1000,minimum:100,due:"2027-01-01"}],"2026-11-30").length===0);
  check("credit reminder flags overdue payment without modifying balance",()=>{const a={name:"A",used:1000,minimum:100,due:"2026-11-29"};const r=core.creditReminders([a],"2026-11-30");return r[0].days===-1&&a.used===1000;});
+ check("encrypted backup envelope requires strict algorithm and sizes",()=>{const v={format:"kassa-pro-encrypted",version:1,kdf:"PBKDF2-SHA256",iterations:600000,cipher:"AES-256-GCM",salt:"AAAAAAAAAAAAAAAAAAAAAA==",iv:"AAAAAAAAAAAAAAAA",data:"AAAAAAAAAAAAAAAAAAAAAA=="};return core.backupEnvelope(v).iterations===600000;});
+ check("encrypted backup rejects hostile parameters before derivation",()=>{if(typeof core.backupEnvelope!=="function")return false;const v={format:"kassa-pro-encrypted",version:1,kdf:"PBKDF2-SHA256",iterations:600000,cipher:"AES-256-GCM",salt:"AAAAAAAAAAAAAAAAAAAAAA==",iv:"AAAAAAAAAAAAAAAA",data:"AAAAAAAAAAAAAAAAAAAAAA=="};let n=0;for(const x of [{...v,iterations:999999999},{...v,iv:"AA=="},{...v,version:2},{...v,data:"!"}])try{core.backupEnvelope(x);}catch(e){n++;}return n===4;});
+ check("encrypted backup cannot be confused with ordinary JSON",()=>core.isEncryptedBackup({format:"kassa-pro-encrypted",version:1})&&!core.isEncryptedBackup({txs:[]}));
+ check("recovery checkpoints keep the last valid database",()=>{const v={txs:[],accounts:[],settings:{}};return core.recoveryCheckpoint(JSON.stringify(v),JSON.stringify({bad:true}))===JSON.stringify(v)&&core.recoveryCheckpoint("{broken",JSON.stringify(v))===null&&core.recoveryCheckpoint(JSON.stringify(v),JSON.stringify(v))===null;});
  return results;
 }
 const {test}=require('node:test');
