@@ -2135,7 +2135,7 @@ function renderYear(){
     const m = d.getMonth();
     if (t.type==='inc') mi[m] += t.sum;
     else if (t.type==='exp'){ me[m] += t.sum; byCat[t.cat]=(byCat[t.cat]||0)+t.sum; }
-    else mp[m] += (t.type==='save'||t.type==='invest') ? t.sum : -t.sum;
+    else mp[m] += putOf([t]);
   });
   const max = Math.max(...mi, ...me, 1);
   const yearInc=mi.reduce((n,v)=>n+v,0),yearExp=me.reduce((n,v)=>n+v,0);
