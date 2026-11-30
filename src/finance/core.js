@@ -79,5 +79,10 @@
     const payments=events.filter(e=>e.type==='exp'&&!e.recorded&&e.day>=0).sort((a,b)=>a.day-b.day).slice(0,4);
     return {showCapital,debt,primary,payments};
   }
-  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview});
+  function normalizeWidgetOrder(saved,simple){
+    const defaults=simple?['month','payments','recent','categories','daily','trend','budget']:['daily','month','trend','payments','categories','budget','recent'];
+    const valid=Array.isArray(saved)?saved.filter(k=>defaults.includes(k)):[];
+    return [...new Set([...valid,...defaults])];
+  }
+  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder});
 });
