@@ -1342,6 +1342,7 @@ function renderProDashboard(inc,exp){
   '<div class="pro-block pro-extra" id="proBudget"><h3>Контроль бюджета</h3><div class="pro-row"><span>Расходы в день</span><strong>'+esc(fmt(avg))+'</strong></div><div class="pro-row"><span>Остаток по лимитам</span><strong>'+esc(totalLimit?fmt(totalLimit-used):'Не заданы')+'</strong></div><button class="pro-link" id="proLimits">Настроить лимиты →</button></div>'+
   '<div class="pro-block" id="proRecent"><h3>Последние операции</h3>'+(recent.length?recent.map(t=>'<div class="pro-row"><span>'+esc(t.date.slice(8,10)+'.'+t.date.slice(5,7)+' · '+txLabel(t))+'</span><strong>'+esc((t.type==='inc'?'+':t.type==='exp'?'−':'')+fmt(t.sum))+'</strong></div>').join(''):'<div class="pro-empty">История пока пуста.</div>')+'<button class="pro-link" id="proHistory">Открыть историю →</button></div>';
   $('proDaily').style.display=isCurrent?'':'none';
+  $('proMonthFlow').querySelector('h3').textContent='Доходы и расходы · '+MONTHS[viewMonth]+' '+viewYear+' · '+scope.length+' оп.';
   $('proDashboard').insertBefore($('proMonthFlow'),$('proDaily'));
   $('proDashboard').querySelectorAll('.pro-big,.pro-hero-foot strong,.pro-flow strong,.pro-row strong').forEach(e=>e.classList.add('pro-sensitive'));
   $('proGoPlan').onclick=()=>$('tabCap').click();
@@ -2625,6 +2626,10 @@ $('importFile').onchange = e => {
         next._oldInvestValue = data.investValue||0;
       } else throw 0;
       if(!Array.isArray(next.accounts)||!Array.isArray(next.plans)||!Array.isArray(next.templates)||!Array.isArray(next.rules))throw Error('Неверный формат разделов');
+      next.settings.hidden=Object.assign({},next.settings.hidden||{});
+      next.settings.collapsed=Object.assign({},next.settings.collapsed||{});
+      next.settings.rates=Object.assign({},next.settings.rates||{});
+      next.settings.mix=Object.assign({hand:true,sav:true,inv:true},next.settings.mix||{});
       migrate(next);
       const ids=new Set(),accounts=new Set(next.accounts.map(a=>a.id));
       for(const t of next.txs){
@@ -2632,7 +2637,9 @@ $('importFile').onchange = e => {
         ids.add(t.id);
         for(const k of ['acc','to','src','dst'])if(t[k]&&!accounts.has(t[k]))throw Error('Не найден счёт операции');
       }
+      const periods=[...new Set(next.txs.map(t=>t.date.slice(0,7)))].sort();
       const income=next.txs.filter(t=>t.type==='inc').reduce((n,t)=>n+t.sum,0),expense=next.txs.filter(t=>t.type==='exp').reduce((n,t)=>n+t.sum,0);
+      alert('В файле месяцев с операциями: '+periods.length+(periods.length?' ('+periods[0]+' — '+periods.at(-1)+')':''));
       if (confirm('Восстановить резервную копию?\n\nОпераций: '+next.txs.length+'\nСчетов: '+next.accounts.length+'\nПлатежей: '+next.plans.length+'\nДоходы: '+income.toLocaleString('ru-RU')+' '+next.settings.cur+'\nРасходы: '+expense.toLocaleString('ru-RU')+' '+next.settings.cur+'\n\nТекущие данные PRO будут заменены. Старая Касса не изменится.')){
         if(!next.txs.every(t=>t&&typeof t.id==='string'&&['inc','exp','save','take','invest','divest','move'].includes(t.type)&&Number.isFinite(t.sum)&&t.sum>=0&&/^\d{4}-\d{2}-\d{2}$/.test(t.date))) throw Error('invalid operations');
         const serialized=JSON.stringify(next);
