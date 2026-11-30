@@ -15,6 +15,9 @@ import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
     private WebView web;
+    private FinanceSnapshotStore financeStore;
+    private boolean sqliteBeta(){return getPackageName().endsWith(".beta");}
+    private FinanceSnapshotStore finance(){if(financeStore==null)throw new IllegalStateException("SQLite unavailable");return financeStore;}
     private boolean authenticating=false;
     private final java.util.concurrent.Executor authExecutor=command->runOnUiThread(command);
     private android.content.SharedPreferences security(){return getSharedPreferences("kassa_security",MODE_PRIVATE);}
@@ -51,6 +54,7 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        if(sqliteBeta())financeStore=new FinanceSnapshotStore(this);
         web=new WebView(this);
         FrameLayout root=new FrameLayout(this);
         root.addView(web,new FrameLayout.LayoutParams(-1,-1));
@@ -79,7 +83,7 @@ public class MainActivity extends Activity {
                 if("blob".equals(req.getUrl().getScheme())||"data".equals(req.getUrl().getScheme()))return null;
                 return new WebResourceResponse("text/plain","UTF-8",403,"Blocked",java.util.Collections.emptyMap(),new java.io.ByteArrayInputStream(new byte[0]));
             }
-            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){return !HOME.equals(req.getUrl().toString());}
+            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){String target=req.getUrl().toString();return !HOME.equals(target)&&!(HOME+"?demo=1").equals(target);}
         });
         web.setWebChromeClient(new WebChromeClient(){
             @Override public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> cb,FileChooserParams params){
@@ -89,6 +93,9 @@ public class MainActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new Object(){
+            @JavascriptInterface public boolean sqliteEnabled(){return sqliteBeta();}
+            @JavascriptInterface public String sqliteRead(String scope){String raw=finance().read(scope);return raw==null?"":raw;}
+            @JavascriptInterface public boolean sqliteCompareAndSet(String scope,boolean hasExpected,String expected,String next){return finance().compareAndSet(scope,hasExpected?expected:null,next);}
             @JavascriptInterface public boolean securityEnabled(){return security().getBoolean("enabled",false);}
             @JavascriptInterface public boolean securityAvailable(){return authAvailable();}
             @JavascriptInterface public void setSecurity(boolean enabled){runOnUiThread(()->authenticate(false,enabled));}
@@ -102,6 +109,11 @@ public class MainActivity extends Activity {
         super.onActivityResult(request,result,data);
         if(request==10&&chooser!=null){chooser.onReceiveValue(result==RESULT_OK&&data!=null&&data.getData()!=null?new Uri[]{data.getData()}:null);chooser=null;}
         if(request==11){String text=pendingText;pendingText=null;if(result==RESULT_OK&&data!=null&&data.getData()!=null&&text!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"w")){if(out==null)throw new Exception();out.write(text.getBytes(StandardCharsets.UTF_8));Toast.makeText(this,"Файл сохранён",Toast.LENGTH_SHORT).show();}catch(Exception e){Toast.makeText(this,"Ошибка сохранения файла",Toast.LENGTH_LONG).show();}}}
+    }
+    @Override protected void onDestroy(){
+        if(web!=null){web.removeJavascriptInterface("KassaAndroid");web.stopLoading();web.destroy();web=null;}
+        if(financeStore!=null){financeStore.close();financeStore=null;}
+        super.onDestroy();
     }
     @Override public void onBackPressed(){web.evaluateJavascript("(function(){var x=document.querySelector('.sheet-wrap.open');if(x){x.classList.remove('open');return true;}return false;})()",r->{if(!"true".equals(r))new AlertDialog.Builder(this).setMessage("Закрыть Кассу PRO?").setNegativeButton("Отмена",null).setPositiveButton("Закрыть",(d,w)->finish()).show();});}
 }

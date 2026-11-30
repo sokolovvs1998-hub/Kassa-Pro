@@ -8,9 +8,9 @@ function transformPreview(html,manifest,sw){
   html=replace(html,'<title>КАССА PRO — учёт денег</title>','<title>КАССА PRO 3.0 Beta</title>');
   html=replace(html,'content="КАССА PRO"','content="Касса Beta"');
   const next={...JSON.parse(manifest),id:'./',name:'КАССА PRO 3.0 Beta',short_name:'Касса Beta'};
-  sw=replace(sw,"'kassa-pro-cache-v3'","'kassa-preview-v3-cache-1'");
+  if(!/const CACHE = 'kassa-pro-cache-v3(?:-\d+)?';/.test(sw))throw Error('Missing cache anchor');
+  sw=sw.replace(/const CACHE = 'kassa-pro-cache-v3(?:-\d+)?';/,m=>m.replace('kassa-pro-cache-','kassa-preview-'));
   sw=replace(sw,"startsWith('kassa-pro-cache-')","startsWith('kassa-preview-v3-cache-')");
-  sw=replace(sw,"new URL('src/finance/core.js', ROOT).href]","new URL('src/finance/core.js', ROOT).href, new URL('manifest.json', ROOT).href, new URL('icon.svg', ROOT).href]");
   new Function(html.slice(html.indexOf('<script>\n')+9,html.lastIndexOf('</script>')));
   new Function(sw);
   return {html,manifest:JSON.stringify(next,null,2),sw};
@@ -21,7 +21,7 @@ function build(){
   const out=path.join(root,'dist','ios-preview');
   fs.mkdirSync(path.join(out,'src','finance'),{recursive:true});
   for(const [file,data] of [['index.html',result.html],['manifest.json',result.manifest],['sw.js',result.sw]])fs.writeFileSync(path.join(out,file),data);
-  for(const p of ['icon.svg','src/finance/core.js'])fs.copyFileSync(path.join(root,p),path.join(out,p));
+  for(const p of ['icon.svg','src/finance/core.js','src/finance/sqlite-storage.js'])fs.copyFileSync(path.join(root,p),path.join(out,p));
   console.log('Isolated PWA generated in '+out);
 }
 module.exports={transformPreview};

@@ -27,14 +27,22 @@
       if(inserted===true&&raw!==snapshot)throw Error('SQLite: проверка переноса не пройдена');
     }
     parse(raw);
-    function change(key,value,remove){
-      checkKey(key);
+    function transact(fn){
       const previous=native.read(scope),data=parse(previous);
-      if(remove){if(!Object.hasOwn(data,key))return;delete data[key];}
-      else{value=String(value);if(data[key]===value)return;data[key]=value;}
-      if(native.compareAndSet(scope,previous,JSON.stringify(data))!==true)throw Error('SQLite: запись не сохранена, база изменилась');
+      const draft={
+        getItem(key){checkKey(key);return Object.hasOwn(data,key)?data[key]:null;},
+        setItem(key,value){checkKey(key);data[key]=String(value);},
+        removeItem(key){checkKey(key);delete data[key];}
+      };
+      const result=fn(draft),next=JSON.stringify(data);
+      if(next!==previous&&native.compareAndSet(scope,previous,next)!==true)throw Error('SQLite: запись не сохранена, база изменилась');
+      return result;
+    }
+    function change(key,value,remove){
+      return transact(d=>remove?d.removeItem(key):d.setItem(key,value));
     }
     return Object.freeze({
+      transact,
       getItem(key){checkKey(key);const data=parse(native.read(scope));return Object.hasOwn(data,key)?data[key]:null;},
       setItem(key,value){change(key,value,false);},
       removeItem(key){change(key,null,true);}

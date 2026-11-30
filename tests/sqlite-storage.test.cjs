@@ -68,3 +68,30 @@ test('existing finance adapter saves and keeps checkpoint on SQLite backend',()=
   assert.equal(JSON.parse(adapter.checkpoint()).settings.cur,'₽');
   assert.equal(f.source.get(key),JSON.stringify(db));
 });
+
+test('atomic save preserves previous snapshot on failure',()=>{
+  const db={txs:[],accounts:[],plans:[],templates:[],rules:[],settings:{cur:'₽'}};
+  const f=fixture({[key]:JSON.stringify(db)}),s=createStorage(f.legacy,f.native,key),a=createStorageAdapter(s,key);
+  const old=f.db.get(key);f.native.compareAndSet=()=>false;
+  assert.throws(()=>a.save({...db,settings:{cur:'₽',test:1}}));
+  assert.equal(f.db.get(key),old);
+});
+test('atomic restore writes backup and replacement together',()=>{
+  const db={txs:[],accounts:[],plans:[],templates:[],rules:[],settings:{cur:'₽'}};
+  const f=fixture({[key]:JSON.stringify(db)}),s=createStorage(f.legacy,f.native,key),a=createStorageAdapter(s,key);
+  a.replace({...db,settings:{cur:'₽',test:1}});
+  assert.equal(s.getItem(key+'_before_restore'),JSON.stringify(db));
+  assert.equal(JSON.parse(a.read()).settings.test,1);
+});
+test('atomic reset failure leaves every recovery slot intact',()=>{
+  const db={txs:[],accounts:[],plans:[],templates:[],rules:[],settings:{cur:'₽'}};
+  const f=fixture({[key]:JSON.stringify(db),[key+'_last_good']:'old',[key+'_before_restore']:'backup'}),s=createStorage(f.legacy,f.native,key),a=createStorageAdapter(s,key);
+  const old=f.db.get(key);f.native.compareAndSet=()=>false;
+  assert.throws(()=>a.reset(db));assert.equal(f.db.get(key),old);
+});
+test('atomic reset removes recovery slots without reimporting legacy data',()=>{
+  const db={txs:[],accounts:[],plans:[],templates:[],rules:[],settings:{cur:'₽'}};
+  const f=fixture({[key]:JSON.stringify(db),[key+'_last_good']:'old',[key+'_before_restore']:'backup'}),s=createStorage(f.legacy,f.native,key),a=createStorageAdapter(s,key);
+  a.reset(db);assert.equal(s.getItem(key+'_last_good'),null);assert.equal(s.getItem(key+'_before_restore'),null);
+  assert.equal(createStorage(f.legacy,f.native,key).getItem(key+'_last_good'),null);
+});

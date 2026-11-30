@@ -341,6 +341,14 @@
   function createStorageAdapter(storage,key){
     const read=()=>storage.getItem(key),checkpoint=()=>storage.getItem(key+'_last_good');
     function save(db){
+      if(typeof storage.transact==='function')return storage.transact(draft=>{
+        const next=JSON.stringify(db),previous=draft.getItem(key);
+        if(previous===next)return {saved:true,changed:false,checkpointSaved:false};
+        const copy=recoveryCheckpoint(previous,next);
+        draft.setItem(key,next);
+        if(copy!==null)draft.setItem(key+'_last_good',copy);
+        return {saved:true,changed:true,checkpointSaved:copy!==null};
+      });
       const next=JSON.stringify(db),previous=read();
       if(previous===next)return {saved:true,changed:false,checkpointSaved:false};
       storage.setItem(key,next);
@@ -352,8 +360,21 @@
       if(!['_before_restore','_before_transfer','_before_bank_import'].includes(suffix))throw Error('Недопустимый ключ копии');
       if(raw!==null)storage.setItem(key+suffix,raw);
     }
-    function replace(db){const next=JSON.stringify(validateBackup(db));safetyCopy('_before_restore',read());storage.setItem(key,next);}
-    function reset(db){storage.setItem(key,JSON.stringify(validateBackup(db)));for(const suffix of ['_last_good','_before_restore','_before_transfer','_before_bank_import'])storage.removeItem(key+suffix);}
+    function replace(db){
+      const next=JSON.stringify(validateBackup(db));
+      if(typeof storage.transact==='function')return storage.transact(draft=>{
+        const old=draft.getItem(key);
+        if(old!==null)draft.setItem(key+'_before_restore',old);
+        draft.setItem(key,next);
+      });
+      safetyCopy('_before_restore',read());storage.setItem(key,next);
+    }
+    function reset(db){
+      const next=JSON.stringify(validateBackup(db));
+      const apply=draft=>{draft.setItem(key,next);for(const suffix of ['_last_good','_before_restore','_before_transfer','_before_bank_import'])draft.removeItem(key+suffix);};
+      if(typeof storage.transact==='function')return storage.transact(apply);
+      apply(storage);
+    }
     return Object.freeze({read,checkpoint,save,replace,reset,safetyCopy});
   }
   function transactionIndex(rows,today){

@@ -1295,6 +1295,7 @@ body.pro-privacy .v3-compare-bars{visibility:hidden}
 </div>
 
 <script src="./src/finance/core.js"></script>
+<script src="./src/finance/sqlite-storage.js"></script>
 <script>
 'use strict';
 // ============ ДАННЫЕ ============
@@ -1303,7 +1304,17 @@ function proScrollTop(){if(window.KassaAndroid){document.getElementById('proScro
 const BASE_KEY = 'kassa_pro_v2';
 const DEMO_MODE = new URLSearchParams(location.search).get('demo')==='1';
 const KEY = KassaFinance.storageKey(BASE_KEY,DEMO_MODE);
-const storage=KassaFinance.createStorageAdapter(localStorage,KEY);
+let storage,storageBackend;
+const nativeStorage=window.KassaAndroid;
+function openStorage(){
+  if(nativeStorage&&typeof nativeStorage.sqliteEnabled==='function'&&nativeStorage.sqliteEnabled()){
+    return KassaSQLiteStorage.createStorage(localStorage,{
+      read:scope=>{const raw=nativeStorage.sqliteRead(scope);if(typeof raw!=='string')throw Error('SQLite: ошибка чтения');return raw===''?null:raw;},
+      compareAndSet:(scope,expected,next)=>nativeStorage.sqliteCompareAndSet(scope,expected!==null,expected===null?'':expected,next)
+    },KEY);
+  }
+  return localStorage;
+}
 const BASE_CATS = {
   exp: [
     {n:'Еда', i:'🍞'}, {n:'Кафе', i:'☕️'}, {n:'Транспорт', i:'🚌'},
@@ -1329,7 +1340,7 @@ const uid = () => Date.now()+'_'+Math.random().toString(36).slice(2,7);
 const $ = id => document.getElementById(id);
 
 let DB;
-try{const raw=storage.read();DB=load(DEMO_MODE&&raw===null?JSON.stringify(KassaFinance.demoDatabase(proISO(new Date()))):raw);}catch(e){showStorageRecovery(e);throw e;}
+try{storageBackend=openStorage();storage=KassaFinance.createStorageAdapter(storageBackend,KEY);const raw=storage.read();DB=load(DEMO_MODE&&raw===null?JSON.stringify(KassaFinance.demoDatabase(proISO(new Date()))):raw);}catch(e){showStorageRecovery(e);throw e;}
 let viewYear, viewMonth, viewMode = 'month';
 let formType = 'exp', formCat = BASE_CATS.exp[0].n, formAcc = '';
 let planType = 'exp', editingId = null, editingAccId = null, accKind = 'sav';
@@ -1339,7 +1350,7 @@ let proEditingPlan=null;
 
 const CURRENCIES = ['₽','$','€'];
 
-function load(stored=localStorage.getItem(KEY)){
+function load(stored){
   const defaults={cur:'₽',rates:{'$':90,'€':100},mix:{hand:true,sav:true,inv:true},handStart:0,theme:'auto',collapsed:{},palette:'premium',hidden:{}};
   let db={txs:[],plans:[],budgets:{},customCats:{exp:[],inc:[]},accounts:[],templates:[],rules:[],settings:defaults};
   if(stored!==null){
@@ -1368,11 +1379,17 @@ function showStorageRecovery(error){
   const status=screen.querySelector('#recoveryStatus');
   status.textContent=String(error.message||error);
   const input=screen.querySelector('#recoveryFile');
-  screen.querySelector('#recoveryExport').onclick=()=>{try{const raw=localStorage.getItem(KEY);if(raw===null)throw Error('Исходные данные недоступны');download('kassa-pro-recovery-raw.json',raw,'application/json');}catch(e){status.textContent=e.message;}};
+  screen.querySelector('#recoveryExport').onclick=()=>{try{const raw=storage?storage.read():localStorage.getItem(KEY);if(raw===null)throw Error('Исходные данные недоступны');download('kassa-pro-recovery-raw.json',raw,'application/json');}catch(e){status.textContent=e.message;}};
   screen.querySelector('#recoveryImport').onclick=()=>input.click();
+  if(!storage){
+    screen.querySelector('#recoveryExport').textContent='Сохранить старые исходные данные WebView';
+    const retry=screen.querySelector('#recoveryImport');
+    retry.textContent='Повторить запуск';
+    retry.onclick=()=>location.reload();
+  }
   const checkpointBtn=screen.querySelector('#recoveryCheckpoint');
-  try{const raw=localStorage.getItem(KEY+'_last_good');if(raw!==null){load(raw);checkpointBtn.hidden=false;}}catch(e){}
-  checkpointBtn.onclick=()=>{try{const next=load(localStorage.getItem(KEY+'_last_good'));if(!confirm('Вернуть предыдущее корректное состояние? Последние изменения могут быть потеряны.'))return;storage.replace(next);location.reload();}catch(e){status.textContent='Не удалось восстановить: '+e.message;}};
+  try{const raw=storage.checkpoint();if(raw!==null){load(raw);checkpointBtn.hidden=false;}}catch(e){}
+  checkpointBtn.onclick=()=>{try{const next=load(storage.checkpoint());if(!confirm('Вернуть предыдущее корректное состояние? Последние изменения могут быть потеряны.'))return;storage.replace(next);location.reload();}catch(e){status.textContent='Не удалось восстановить: '+e.message;}};
   input.onchange=()=>{
     const file=input.files[0];if(!file)return;
     const reader=new FileReader();
@@ -3138,7 +3155,7 @@ $('exportEncryptedBtn').onclick=async()=>{
   try{const data=await KassaFinance.encryptBackup(DB,password);download('kassa-pro-protected-'+proISO(new Date())+'.kassa',JSON.stringify(data),'application/json');}catch(e){alert('Не удалось создать защищённую копию: '+e.message);}finally{btn.disabled=false;btn.textContent='Защищённая копия с паролем';}
 };
 $('restoreCheckpointBtn').onclick=()=>{
-  try{const raw=localStorage.getItem(KEY+'_last_good');if(raw===null)throw Error('Предыдущее состояние недоступно');const next=load(raw);
+  try{const raw=storage.checkpoint();if(raw===null)throw Error('Предыдущее состояние недоступно');const next=load(raw);
     if(!confirm('Вернуть предыдущую сохранённую версию? Операций в ней: '+next.txs.length+'. Последние изменения могут быть потеряны.'))return;
     storage.replace(next);DB=next;applyTheme();applyAllSecs();render();
   }catch(e){alert('Восстановление не выполнено: '+e.message);}
@@ -3258,7 +3275,7 @@ function renderDiag(){
     'Записей: ' + DB.txs.length,
     'Счетов: ' + DB.accounts.length,
     'Правил: ' + (DB.rules||[]).length,
-    'Хранилище: ' + (storageOk() ? 'работает' : 'недоступно (данные не сохранятся)')
+    'Хранилище: ' + (storageBackend===localStorage?'WebView':'SQLite Beta') + ' · ' + (storageOk() ? 'доступно' : 'недоступно (данные не сохранятся)')
   ];
   box.innerHTML = '<div class="plans-empty" style="text-align:left;padding:0">' + env.join('<br>') + '</div>' +
     (ERR_LOG.length
@@ -3267,7 +3284,7 @@ function renderDiag(){
       : '<div class="plans-empty" style="padding:10px 0 0">✅ Сбоев не зафиксировано.</div>');
 }
 function storageOk(){
-  try { localStorage.setItem('__t','1'); localStorage.removeItem('__t'); return true; }
+  try { if(storageBackend!==localStorage){storage.read();return true;}localStorage.setItem('__t','1'); localStorage.removeItem('__t'); return true; }
   catch(e){ return false; }
 }
 $('diagCopyBtn').onclick = () => {
@@ -3927,7 +3944,7 @@ function renderWidgetSettings(screen,containerId){
 }
 function renderSettings(){
   window.proRefreshSecurity();
-  let checkpoint=null;try{const raw=localStorage.getItem(KEY+'_last_good');if(raw!==null)checkpoint=load(raw);}catch(e){}
+  let checkpoint=null;try{const raw=storage.checkpoint();if(raw!==null)checkpoint=load(raw);}catch(e){}
   $('restoreCheckpointBtn').hidden=!checkpoint;$('backupCheckpointStatus').textContent=checkpoint?'Предыдущее корректное состояние доступно: '+checkpoint.txs.length+' операций. Это локальная копия, не замена внешнему бэкапу.':'Локальная копия предыдущего состояния пока недоступна.';
   $('proDemoText').textContent=DEMO_MODE?'Сейчас открыта отдельная база с вымышленными данными. Личные записи не изменяются.':'Открой отдельную базу с вымышленными операциями, счетами, кредитами и планами. Личные записи останутся на месте.';
   $('proDemoToggle').textContent=DEMO_MODE?'Вернуться к моим данным':'Открыть деморежим';

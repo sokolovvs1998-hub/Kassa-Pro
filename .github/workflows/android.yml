@@ -27,7 +27,7 @@ jobs:
           mkdir -p android/app/src/main/assets/vendor
           cp index.html manifest.json icon.svg android/app/src/main/assets/
           mkdir -p android/app/src/main/assets/src/finance
-          cp src/finance/core.js android/app/src/main/assets/src/finance/
+          cp src/finance/core.js src/finance/sqlite-storage.js android/app/src/main/assets/src/finance/
           npm pack pdfjs-dist@3.11.174 --pack-destination /tmp
           tar -xzf /tmp/pdfjs-dist-3.11.174.tgz -C /tmp
           cp /tmp/package/build/pdf.min.js /tmp/package/build/pdf.worker.min.js android/app/src/main/assets/vendor/
