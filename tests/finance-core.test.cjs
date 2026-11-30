@@ -6,7 +6,7 @@ function testCore(core){
  check("monthly summary year boundary",()=>{const v=core.monthSummary([{date:"2027-01-01",type:"inc",sum:100}],2027,0);return v.income===100&&v.count===1;});
  check("loan zero interest",()=>{const x=core.calculateLoan(120000,0,12,10000);return x.payment===10000&&x.months===6&&x.saved===0;});
  check("loan standard rate",()=>Math.abs(core.calculateLoan(100000,12,12,0).payment-8884.8789)<0.01);
- check("loan invalid inputs",()=>{try{core.calculateLoan(100000,12,0,0);return false;}catch(e){return true;}});
+ check("loan invalid inputs",()=>{if(typeof core?.calculateLoan!=="function")return false;try{core.calculateLoan(100000,12,0,0);return false;}catch(e){return true;}});
  check("loan early payoff",()=>{const x=core.calculateLoan(100000,12,12,5000);return x.months===8&&Math.abs(x.saved-2299.377)<0.01;});
  return results;
 }
