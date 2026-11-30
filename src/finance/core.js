@@ -378,6 +378,20 @@
     const round=n=>Math.round(n*100)/100;
     return {...d,balance:round(d.balance-principal),payments:[...(Array.isArray(d.payments)?d.payments:[]),{date,total:round(total),principal:round(principal),other:round(total-principal)}]};
   }
+  function creditForecastEvents(lines,today,horizon=30,plans=[]){
+    const events=[];
+    for(const l of lines){
+      if(l.forecastMinimum!==true||!(Number(l.used)>0)||!validISODate(l.due))continue;
+      const sum=Number(l.minimum);if(!Number.isFinite(sum)||sum<=0)continue;
+      const rawDay=Math.round((Date.parse(l.due)-Date.parse(today))/86400000);
+      if(rawDay>horizon)continue;
+      const date=rawDay<0?today:l.due;
+      // A matching named monthly expense already represents the obligation.
+      if(plans.some(p=>p.type==='exp'&&recurringKey(p.name)===recurringKey(l.name)))continue;
+      events.push({day:Math.max(0,rawDay),date,name:l.name+' · мин. платёж',type:'exp',sum,creditMinimum:true,due:l.due,overdue:rawDay<0});
+    }
+    return events.sort((a,b)=>a.day-b.day);
+  }
   function creditReminders(lines,today){
     const out=[];
     for(const l of lines){
@@ -468,5 +482,5 @@
     for(const t of rows){const key=t.date.slice(0,7);if(!months.has(key))months.set(key,[]);months.get(key).push(t);if(t.date<=today)actual.push(t);}
     return {actual,month(year,month){return months.get(String(year).padStart(4,'0')+'-'+String(month+1).padStart(2,'0'))||[];}};
   }
-  return Object.freeze({monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,periodReport,storageKey,demoDatabase,widgetLayout,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,loanDetails,recordLoanPayment,creditReminders,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,createStorageAdapter,transactionIndex});
+  return Object.freeze({monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,periodReport,storageKey,demoDatabase,widgetLayout,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,createStorageAdapter,transactionIndex});
 });
