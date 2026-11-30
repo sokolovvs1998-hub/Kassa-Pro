@@ -434,6 +434,46 @@ body[data-font="xl"] #setView .backup:has(#exportBtn) button{font-size:19px}
 body.kassa-android .mode-tabs button{font-size:clamp(10px,2.65vw,12px)}
 .pro-simple #proCreditLines{display:none!important}
 .pro-simple #proLoanCalc{display:none!important}
+/* 2.5 — consistent mobile finance workspace */
+.pro-brand{font-size:19px;letter-spacing:.2px;margin-bottom:12px}
+.pro-brand small{letter-spacing:.4px;font-size:11px}
+.month-nav{gap:8px}
+.month-nav button{width:44px;height:44px;border-radius:13px;flex-shrink:0}
+.month-name{font-size:16px;font-weight:700}
+main{padding:12px 14px 24px}
+.pro-hero{padding:18px;border-radius:22px;background:linear-gradient(135deg,#102c3e,#185365)}
+.pro-hero .pro-big{font-size:clamp(26px,8vw,36px);line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.8px}
+.pro-hero-foot{margin-top:14px;padding-top:12px;gap:10px}
+.pro-hero-foot strong{font-variant-numeric:tabular-nums;letter-spacing:-.35px}
+.pro-hero-foot>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.pro-hero-foot .pro-kicker{margin:0}
+.pro-actions,.pro-simple .pro-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.pro-actions button,.pro-simple .pro-actions button{display:flex;align-items:center;justify-content:flex-start;gap:9px;min-height:52px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:9px 11px;font-size:14px;text-align:left;white-space:normal}
+.pro-actions button svg,.pro-simple .pro-actions button svg{flex:0 0 25px;width:25px;height:25px;padding:0;margin:0;background:none;border:0;border-radius:0}
+.pro-actions #proAdd{background:var(--sav-bg);color:var(--sav);border-color:transparent}
+.pro-actions #proAdd svg{stroke:currentColor}
+.pro-block{padding:15px;border-radius:18px;margin-top:10px}
+.pro-block h3{font-size:16px;margin-bottom:10px;line-height:1.35}
+.pro-flow{grid-template-columns:1fr;gap:10px}
+.pro-flow>div{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pro-flow .pro-kicker{font-size:14px;margin:0}
+.pro-flow strong,.pro-simple .pro-flow strong{font-size:clamp(18px,5vw,24px);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pro-row{font-size:14px;justify-content:space-between}
+.pro-row strong{font-variant-numeric:tabular-nums}
+.pro-period-meta{font-size:12px;color:var(--ink2);display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.pro-period-meta button{border:0;color:var(--sav);background:transparent;font:inherit;font-weight:700;padding:8px 0}
+.pro-link{font-size:14px;text-decoration:none;font-weight:600;color:var(--sav);min-height:44px}
+.pro-hero .pro-link{color:#e0f5ff}
+.pro-switch{min-height:48px}
+#proToday{display:none}
+body.kassa-android #proScroll{flex:1 1 0;min-height:0}
+body.kassa-android .mode-tabs{flex-shrink:0}
+body.kassa-android .mode-tabs button{font-size:clamp(10px,2.65vw,12px);letter-spacing:0}
+#proDataAudit .pro-row{margin:8px 0}
+#proDataAudit button{width:100%;text-align:left;margin:4px 0}
+#proDataAudit .pro-caption{margin-top:8px}
+body[data-font="large"] .pro-actions button,body[data-font="xl"] .pro-actions button{font-size:16px}
+@media(max-width:340px){.pro-hero-foot>div{grid-template-columns:1fr}.pro-hero .pro-big{font-size:25px}.pro-actions button{font-size:12px}}
 </style>
 </head>
 <body>
@@ -494,7 +534,7 @@ body.kassa-android .mode-tabs button{font-size:clamp(10px,2.65vw,12px)}
 
     <h2 data-sec="proHistory">Операции</h2>
     <div class="search-box">
-      <input type="text" id="searchIn" placeholder="🔍 Поиск по всем записям…">
+      <input type="text" id="searchIn" placeholder="Поиск в выбранном месяце…">
       <button class="search-clear" id="searchClear" aria-label="Очистить">✕</button>
     </div>
     <div class="pro-block" id="proTransferReview"></div><button class="pro-switch" id="proHistoryAdd" style="width:100%;margin:8px 0">＋ Записать операцию</button><div id="history"></div>
@@ -502,14 +542,14 @@ body.kassa-android .mode-tabs button{font-size:clamp(10px,2.65vw,12px)}
 
   <div id="proPlanView" style="display:none"><section id="proPlanning" class="pro-plans"></section></div>
   <div id="capView" style="display:none">
-    <h2>Что считаем вместе</h2>
+    <h2>Состав капитала</h2>
     <div class="chips" id="mixChips" style="padding:0 2px 4px"></div>
     <h2>Итого выбранного</h2>
     <div class="card" style="text-align:center">
-      <div class="balance-label" style="color:var(--ink2)">В складчине</div>
+      <div class="balance-label" style="color:var(--ink2)">Выбранные активы</div>
       <div class="balance num" id="mixTotal" style="color:var(--ink);margin-bottom:0">0 ₽</div>
     </div>
-    <h2>Из чего состоит</h2>
+    <h2>Мои счета</h2>
     <div class="backup"><button id="proNewAccount">＋ Новый счёт</button><button id="proWalletEdit">Изменить наличные</button></div><div id="capList"></div><div class="pro-block" id="proGoals"></div>
     <p class="hint">Тапни по счёту, чтобы изменить его. Инвестиции считаются по текущей стоимости, если она указана.</p>
   </div>
@@ -575,7 +615,7 @@ body.kassa-android .mode-tabs button{font-size:clamp(10px,2.65vw,12px)}
       <button id="faqBtn">❓ FAQ — инструкция</button>
     </div>
 
-    <h2>Диагностика</h2>
+    <h2>Проверка истории</h2><div class="card" id="proDataAudit"></div><h2>Диагностика</h2>
     <div class="card" id="diag"></div>
     <div class="backup" style="margin-top:8px">
       <button id="diagCopyBtn">📋 Скопировать отчёт о сбоях</button>
@@ -1197,6 +1237,7 @@ function render(){
   $('tabYear').className  = isYear ? 'on' : '';
   $('tabCap').className   = (isCap||isPlan) ? 'on' : '';
   $('tabSet').className   = isSet ? 'on' : '';
+  if(isSet)$('tabSet').setAttribute('aria-current','page');else $('tabSet').removeAttribute('aria-current');
   $('monthName').textContent = isPlan ? 'Финансовый план' : isSet ? 'Настройки' : (isCap ? 'Мой капитал' : (isYear ? viewYear : MONTHS[viewMonth]+' '+viewYear));
   $('prevM').style.visibility = (isCap||isSet||isPlan) ? 'hidden' : 'visible';
   $('nextM').style.visibility = (isCap||isSet||isPlan) ? 'hidden' : 'visible';
@@ -1366,8 +1407,16 @@ function renderProDashboard(inc,exp){
   '<div class="pro-block pro-extra" id="proBudget"><h3>Контроль бюджета</h3><div class="pro-row"><span>Расходы в день</span><strong>'+esc(fmt(avg))+'</strong></div><div class="pro-row"><span>Остаток по лимитам</span><strong>'+esc(totalLimit?fmt(totalLimit-used):'Не заданы')+'</strong></div><button class="pro-link" id="proLimits">Настроить лимиты →</button></div>'+
   '<div class="pro-block" id="proRecent"><h3>Последние операции</h3>'+(recent.length?recent.map(t=>'<div class="pro-row"><span>'+esc(t.date.slice(8,10)+'.'+t.date.slice(5,7)+' · '+txLabel(t))+'</span><strong>'+esc((t.type==='inc'?'+':t.type==='exp'?'−':'')+fmt(t.sum))+'</strong></div>').join(''):'<div class="pro-empty">История пока пуста.</div>')+'<button class="pro-link" id="proHistory">Открыть историю →</button></div>';
   $('proDaily').style.display=isCurrent?'':'none';
-  $('proMonthFlow').querySelector('h3').textContent='Доходы и расходы · '+MONTHS[viewMonth]+' '+viewYear+' · '+scope.length+' оп.';
-  $('proDashboard').insertBefore($('proMonthFlow'),$('proDaily'));
+  $('proMonthFlow').querySelector('h3').textContent='Доходы и расходы';
+  const meta=document.createElement('div');meta.className='pro-period-meta';
+  meta.innerHTML='<span>'+esc(MONTHS[viewMonth]+' '+viewYear)+' · '+scope.length+' оп.</span><button id="proMonthHistory">Все операции →</button>';
+  $('proMonthFlow').querySelector('h3').after(meta);
+  $('proMonthHistory').onclick=()=>$('tabHistory').click();
+  const future=scope.filter(t=>t.date>proISO(now)).length;
+  if(future){const p=document.createElement('p');p.className='pro-caption';p.textContent='В итогах месяца есть будущие записи: '+future+'. В текущем остатке они не учтены.';$('proMonthFlow').appendChild(p);}
+  if(!isCurrent){const b=document.createElement('button');b.className='pro-link';b.textContent='Вернуться в текущий месяц';b.onclick=()=>{viewYear=now.getFullYear();viewMonth=now.getMonth();render();proScrollTop();};$('proDashboard').prepend(b);}
+  if(isCurrent&&projection.next&&projection.free<0){const p=document.createElement('p');p.className='pro-caption';p.textContent='До ближайшего поступления не хватает '+fmt(-projection.free)+' по записанному плану.';$('proDaily').appendChild(p);}
+  $('proDashboard').insertBefore($('proMonthFlow'),$('proDashboard').querySelector('.pro-actions'));
   $('proDashboard').querySelectorAll('.pro-big,.pro-hero-foot strong,.pro-flow strong,.pro-row strong').forEach(e=>e.classList.add('pro-sensitive'));
   $('proGoPlan').onclick=()=>$('tabCap').click();
   $('proAdd').onclick=()=>$('addBtn').click();
@@ -1932,7 +1981,7 @@ function renderYear(){
     </div>`;
   }).join('');
   $('ybars').querySelectorAll('.ycol').forEach(c => c.onclick = () => {
-    viewMonth = +c.dataset.m; viewMode='month'; render();
+    viewMonth = +c.dataset.m; proPage='home'; viewMode='month'; render();
     proScrollTop();
   });
 
@@ -1945,7 +1994,7 @@ function renderYear(){
     </div>`;
   }).join('');
   $('sbars').querySelectorAll('.ycol').forEach(c => c.onclick = () => {
-    viewMonth = +c.dataset.m; viewMode='month'; render();
+    viewMonth = +c.dataset.m; proPage='home'; viewMode='month'; render();
     proScrollTop();
   });
 
@@ -3417,6 +3466,10 @@ window.proRefreshSecurity=function(){
 };
 function renderSettings(){
   window.proRefreshSecurity();
+  const audit=$('proDataAudit'),months=[...new Set(DB.txs.map(t=>t.date.slice(0,7)))].sort().reverse();
+  audit.innerHTML='<div class="pro-row"><span>Всего операций</span><strong>'+DB.txs.length+'</strong></div><div class="pro-row"><span>Счетов / платежей</span><strong>'+DB.accounts.length+' / '+DB.plans.length+'</strong></div>'+months.map(m=>'<button class="pro-switch pro-audit-month" data-month="'+esc(m)+'">'+esc(MONTHS[Number(m.slice(5))-1]+' '+m.slice(0,4))+' · '+DB.txs.filter(t=>t.date.startsWith(m)).length+' оп. →</button>').join('')+'<p class="pro-caption">Нажми на месяц, чтобы проверить записи. Будущие операции сохранены отдельно по своим датам.</p>';
+  audit.querySelectorAll('button').forEach(b=>b.onclick=()=>{viewYear=Number(b.dataset.month.slice(0,4));viewMonth=Number(b.dataset.month.slice(5))-1;searchQ='';$('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();});
+
   $('proFont').value=DB.settings.proFont||'normal';$('proPrivacy').checked=!!DB.settings.proPrivacy;
   $('proFont').onchange=()=>{DB.settings.proFont=$('proFont').value;save();render();};
   $('proPrivacy').onchange=()=>{DB.settings.proPrivacy=$('proPrivacy').checked;save();render();};
