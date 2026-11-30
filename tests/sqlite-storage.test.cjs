@@ -1,0 +1,70 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {createStorage}=require('../src/finance/sqlite-storage.js');
+const {createStorageAdapter}=require('../src/finance/core.js');
+const key='kassa_pro_v2';
+function fixture(initial={}){
+  const source=new Map(Object.entries(initial)),db=new Map();
+  const legacy={getItem:k=>source.get(k)??null};
+  const native={read:k=>db.get(k)??null,compareAndSet(k,expected,next){
+    if(this.read(k)!==expected)return false;
+    db.set(k,next);return true;
+  }};
+  return {source,db,legacy,native};
+}
+test('migration copies original data and all recovery slots verbatim',()=>{
+  const values={[key]:'{"txs":[],"extra":"₽🙂"}',[key+'_last_good']:'old',[key+'_before_restore']:'restore',[key+'_before_transfer']:'transfer',[key+'_before_bank_import']:'import'};
+  const f=fixture(values),s=createStorage(f.legacy,f.native,key);
+  for(const [k,v] of Object.entries(values)){assert.equal(s.getItem(k),v);assert.equal(f.source.get(k),v);}
+});
+test('second opening never reimports stale localStorage',()=>{
+  const f=fixture({[key]:'original'}),s=createStorage(f.legacy,f.native,key);
+  s.setItem(key,'updated');
+  assert.equal(createStorage(f.legacy,f.native,key).getItem(key),'updated');
+  assert.equal(f.source.get(key),'original');
+});
+test('deletion persists and does not resurrect old data',()=>{
+  const f=fixture({[key]:'original'}),s=createStorage(f.legacy,f.native,key);
+  s.removeItem(key);
+  assert.equal(createStorage(f.legacy,f.native,key).getItem(key),null);
+});
+test('demo and real scopes are isolated',()=>{
+  const f=fixture({[key]:'personal',[key+'_demo']:'demo'});
+  const p=createStorage(f.legacy,f.native,key),d=createStorage(f.legacy,f.native,key+'_demo');
+  d.setItem(key+'_demo','changed');
+  assert.equal(p.getItem(key),'personal');assert.equal(d.getItem(key+'_demo'),'changed');
+  assert.throws(()=>p.getItem(key+'_demo'));
+});
+test('failed initial write does not create an empty store',()=>{
+  const f=fixture({[key]:'original'});
+  f.native.compareAndSet=()=>false;
+  assert.throws(()=>createStorage(f.legacy,f.native,key));
+  assert.equal(f.source.get(key),'original');
+});
+test('conflicting change never overwrites newer snapshot',()=>{
+  const f=fixture({[key]:'original'}),s=createStorage(f.legacy,f.native,key);
+  f.native.compareAndSet=()=>false;
+  assert.throws(()=>s.setItem(key,'new'));
+  assert.equal(s.getItem(key),'original');
+});
+test('native read error never falls back to localStorage',()=>{
+  const f=fixture({[key]:'original'});f.native.read=()=>{throw Error('disk error');};
+  assert.throws(()=>createStorage(f.legacy,f.native,key),/disk error/);
+});
+test('corrupt legacy raw is retained for recovery, not replaced',()=>{
+  const f=fixture({[key]:'{broken'}),s=createStorage(f.legacy,f.native,key);
+  assert.equal(s.getItem(key),'{broken');
+});
+test('corrupt native snapshot is rejected',()=>{
+  const f=fixture({[key]:'original'});f.db.set(key,'{"unknown":"value"}');
+  assert.throws(()=>createStorage(f.legacy,f.native,key));
+});
+test('existing finance adapter saves and keeps checkpoint on SQLite backend',()=>{
+  const db={txs:[],accounts:[],plans:[],templates:[],rules:[],settings:{cur:'₽'}};
+  const f=fixture({[key]:JSON.stringify(db)}),s=createStorage(f.legacy,f.native,key),adapter=createStorageAdapter(s,key);
+  const updated={...db,settings:{cur:'₽',test:1}};
+  assert.equal(adapter.save(updated).saved,true);
+  assert.equal(JSON.parse(adapter.read()).settings.test,1);
+  assert.equal(JSON.parse(adapter.checkpoint()).settings.cur,'₽');
+  assert.equal(f.source.get(key),JSON.stringify(db));
+});
