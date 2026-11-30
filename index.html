@@ -1547,6 +1547,7 @@ function render(){
   } else if (isYear){
     $('forecast').style.display='none';
     safe('год', renderYear);
+    safe('сравнение периодов', renderPeriodComparison);
   } else {
     safe('финансовый обзор', () => renderProDashboard(inc, exp));
     safe('прогноз', () => renderForecast(inc - exp));
@@ -2318,7 +2319,6 @@ function renderPeriodComparison(){
   calc();
 }
 function renderYear(){
-  renderPeriodComparison();
   const mi = Array(12).fill(0), me = Array(12).fill(0), mp = Array(12).fill(0);
   const byCat = {};
   DB.txs.forEach(t => {
