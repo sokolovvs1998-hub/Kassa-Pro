@@ -13,6 +13,10 @@ function testCore(core){
  check("account movements preserve internal transfers",()=>{const txs=[{type:"move",sum:300,acc:"cash",to:"sav"},{type:"inc",sum:1000,dst:"cash"},{type:"exp",sum:100,src:"sav"}];return core.accountDelta("cash",txs)===700&&core.accountDelta("sav",txs)===200;});
  check("account savings and investment flows",()=>core.accountDelta("a",[{type:"save",acc:"a",sum:200},{type:"take",acc:"a",sum:50},{type:"invest",acc:"a",sum:100},{type:"divest",acc:"a",sum:30}])===220);
  check("account delta ignores unrelated operations",()=>core.accountDelta("a",[{type:"exp",src:"b",sum:100},{type:"inc",sum:300},{type:"move",acc:"b",to:"c",sum:50}])===0);
+ check("PRO current capital deducts debts",()=>{const v=core.dashboardOverview({liquid:1000,saved:500,invested:200,past:false,future:false},false,[{balance:100}],[{used:50}],[]);return v.primary===1550&&v.debt===150&&v.showCapital;});
+ check("historical view never subtracts current debts",()=>{const v=core.dashboardOverview({liquid:700,saved:500,invested:200,past:true,future:false},false,[{balance:100}],[],[]);return v.primary===700&&!v.showCapital;});
+ check("simple view retains liquid balance",()=>{const v=core.dashboardOverview({liquid:700,saved:500,invested:200,past:false,future:false},true,[],[],[]);return v.primary===700&&!v.showCapital;});
+ check("upcoming payments omit income and recorded entries",()=>{const v=core.dashboardOverview({liquid:1000,saved:0,invested:0},false,[],[],[{day:3,type:"exp",sum:20},{day:1,type:"inc",sum:50},{day:0,type:"exp",sum:10},{day:2,type:"exp",sum:30,recorded:true}]);return v.payments.length===2&&v.payments[0].day===0&&v.payments[1].day===3;});
  return results;
 }
 const {test}=require('node:test');
