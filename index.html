@@ -651,6 +651,20 @@ body.kassa-android .mode-tabs button{min-height:56px}
 body[data-font="large"].pro-home #proDashboard .pro-block h3{font-size:20px}
 body[data-font="xl"].pro-home #proDashboard .pro-block h3{font-size:22px}
 body[data-font="xl"].pro-home #proDashboard .pro-actions button:not(#proAdd){font-size:15px}
+
+/* V3 ledger: account filter and summary of the selected operations */
+.v3-history-account{display:flex;align-items:center;gap:12px;margin:6px 0 10px}
+.v3-history-account label{font-size:14px;color:var(--ink2)}
+.v3-history-account select{flex:1;min-width:0;min-height:48px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:8px;font:inherit}
+.v3-history-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.v3-history-summary>div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;min-width:0}
+.v3-history-summary small{display:block;color:var(--ink2);font-size:13px;margin-bottom:5px}
+.v3-history-summary strong{font-size:clamp(16px,4.7vw,21px);overflow-wrap:anywhere}
+#history .tx{min-height:60px;cursor:pointer}
+#history .tx-sum{max-width:45vw;white-space:normal;overflow-wrap:anywhere}
+#history .day-head{gap:8px}
+#history .day-head .num{overflow-wrap:anywhere;text-align:right}
+.pro-history-filters button{min-height:48px}
 </style>
 </head>
 <body>
@@ -714,7 +728,7 @@ body[data-font="xl"].pro-home #proDashboard .pro-actions button:not(#proAdd){fon
       <input type="text" id="searchIn" placeholder="Поиск в выбранном месяце…">
       <button class="search-clear" id="searchClear" aria-label="Очистить">✕</button>
     </div>
-    <div id="proHistoryFilters" class="pro-history-filters"></div><div id="proHistoryMeta" class="pro-history-meta"></div><div class="pro-block" id="proTransferReview"></div><button class="pro-switch" id="proHistoryAdd" style="width:100%;margin:8px 0">＋ Записать операцию</button><div id="history"></div>
+    <div id="proHistoryFilters" class="pro-history-filters"></div><div class="v3-history-account"><label for="proHistoryAccount">Счёт</label><select id="proHistoryAccount"></select></div><div id="proHistoryMeta" class="pro-history-meta"></div><div id="proHistorySummary" class="v3-history-summary"></div><div class="pro-block" id="proTransferReview"></div><button class="pro-switch" id="proHistoryAdd" style="width:100%;margin:8px 0">＋ Записать операцию</button><div id="history"></div>
   </div>
 
   <div id="proPlanView" style="display:none"><section id="proPlanning" class="pro-plans"></section></div>
@@ -1213,7 +1227,7 @@ try{DB=load();}catch(e){showStorageRecovery(e);throw e;}
 let viewYear, viewMonth, viewMode = 'month';
 let formType = 'exp', formCat = BASE_CATS.exp[0].n, formAcc = '';
 let planType = 'exp', editingId = null, editingAccId = null, accKind = 'sav';
-let searchQ = '';let proHistoryFilter='all';
+let searchQ = '';let proHistoryFilter='all';let proHistoryAccount='';
 let proPage='home';
 let proEditingPlan=null;
 
@@ -1624,7 +1638,7 @@ function renderProDashboard(inc,exp){
   const meta=document.createElement('div');meta.className='pro-period-meta';
   meta.innerHTML='<span>'+esc(MONTHS[viewMonth]+' '+viewYear)+' · '+scope.length+' оп.</span><button id="proMonthHistory">Все операции →</button>';
   $('proMonthFlow').querySelector('h3').after(meta);
-  $('proMonthHistory').onclick=()=>{proHistoryFilter='all';searchQ='';$('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();};
+  $('proMonthHistory').onclick=()=>{proHistoryFilter='all';proHistoryAccount='';searchQ='';$('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();};
   const future=scope.filter(t=>t.date>proISO(now)).length;
   if(future){const p=document.createElement('p');p.className='pro-caption';p.textContent='В итогах месяца есть будущие записи: '+future+'. В текущем остатке они не учтены.';$('proMonthFlow').appendChild(p);}
   if(!isCurrent){const b=document.createElement('button');b.className='pro-link';b.textContent='Вернуться в текущий месяц';b.onclick=()=>{viewYear=now.getFullYear();viewMonth=now.getMonth();render();proScrollTop();};$('proDashboard').prepend(b);}
@@ -2263,19 +2277,17 @@ function proTransferCandidates(txs){const inc=txs.filter(t=>t.type==='inc'&&t.ds
 function renderHistory(scope){
   $('proHistoryAdd').onclick=()=>$('addBtn').click();
   const hist = $('history');
-  let list = scope;
-  if (searchQ){
-    const q = searchQ.toLowerCase();
-    list = scope.filter(t =>
-      txLabel(t).toLowerCase().includes(q) ||
-      (t.note||'').toLowerCase().includes(q) ||
-      String(t.sum).includes(q));
-  }
   const filters=[['all','Все'],['inc','Доходы'],['exp','Расходы'],['transfer','Перемещения']];
   $('proHistoryFilters').innerHTML=filters.map(([id,label])=>'<button type="button" data-filter="'+id+'" class="'+(proHistoryFilter===id?'on':'')+'" aria-pressed="'+(proHistoryFilter===id)+'">'+label+'</button>').join('');
   $('proHistoryFilters').querySelectorAll('button').forEach(b=>b.onclick=()=>{proHistoryFilter=b.dataset.filter;render();});
-  if(proHistoryFilter!=='all')list=list.filter(t=>proHistoryFilter==='transfer'?!!KIND_OF[t.type]:t.type===proHistoryFilter);
-  $('proHistoryMeta').textContent=list.length+' из '+scope.length+' операций · '+MONTHS[viewMonth]+' '+viewYear;
+  const accounts=$('proHistoryAccount');
+  if(proHistoryAccount&&proHistoryAccount!=='@wallet'&&!DB.accounts.some(a=>a.id===proHistoryAccount))proHistoryAccount='';
+  accounts.innerHTML='<option value="">Все счета</option><option value="@wallet">Кошелёк</option>'+DB.accounts.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.name)+'</option>').join('');
+  accounts.value=proHistoryAccount;accounts.onchange=()=>{proHistoryAccount=accounts.value;render();};
+  const result=KassaFinance.historyView(scope,{type:proHistoryFilter,account:proHistoryAccount,query:searchQ,label:txLabel,via:txVia});
+  const list=result.groups.flatMap(g=>g.rows);
+  $('proHistoryMeta').textContent=result.count+' из '+scope.length+' операций · '+MONTHS[viewMonth]+' '+viewYear;
+  $('proHistorySummary').innerHTML='<div><small>Доходы</small><strong class="pro-sensitive" style="color:var(--inc)">'+esc(fmt(result.income))+'</strong></div><div><small>Расходы</small><strong class="pro-sensitive" style="color:var(--exp)">'+esc(fmt(result.expense))+'</strong></div>';
   renderProTransfers();
   if (!list.length){
     hist.innerHTML = searchQ
@@ -2283,26 +2295,23 @@ function renderHistory(scope){
       : `<div class="empty">${proHistoryFilter==='all'?'В этом месяце пока нет операций.':'Нет операций выбранного типа.'}</div>`;
     return;
   }
-  const byDay = {};
-  list.forEach(t => (byDay[t.date] = byDay[t.date]||[]).push(t));
-  const days = Object.keys(byDay).sort().reverse();
+  const days=result.groups;
   hist.innerHTML = (searchQ ? `<div class="day-head" style="padding-bottom:8px"><span>Найдено записей: ${list.length}</span></div>` : '') +
-    days.map(day => {
-    const dayTx = byDay[day];
-    const daySum = dayTx.reduce((s,t)=> s + (t.type==='inc'?t.sum : t.type==='exp'?-t.sum : 0), 0);
+    days.map(group => {
+    const day=group.date, dayTx=group.rows, daySum=group.net;
     return `<div class="day-group">
       <div class="day-head"><span>${dayLabel(day)}</span><span class="num">${signFmt(daySum)}</span></div>
       ${dayTx.map(t => {
         const sub = [txVia(t), t.note].filter(Boolean).join(' · ');
         return `
-        <div class="tx" data-id="${t.id}">
+        <div class="tx" role="button" tabindex="0" data-id="${esc(t.id)}">
           <div class="tx-ico ${t.type}">${txIcon(t)}</div>
           <div class="tx-info">
             <div class="tx-cat">${esc(txLabel(t))}</div>
             ${sub ? `<div class="tx-note">${esc(sub)}</div>` : ''}
           </div>
           <div class="tx-sum num ${t.type}">${t.type==='move'?'':((t.type==='inc'||t.type==='take'||t.type==='divest')?'+':'−')}${fmt(t.sum)}</div>
-          <button class="tx-del" data-id="${t.id}" aria-label="Удалить">✕</button>
+          
         </div>`;}).join('')}
     </div>`;
   }).join('');
@@ -2310,10 +2319,7 @@ function renderHistory(scope){
     e.stopPropagation();
     deleteTx(b.dataset.id);
   });
-  hist.querySelectorAll('.tx').forEach(el => el.onclick = () => {
-    const t = DB.txs.find(t=>t.id===el.dataset.id);
-    if (t) openTxSheet(t);
-  });
+  hist.querySelectorAll('.tx').forEach(el=>{el.onclick=()=>{const t=DB.txs.find(t=>t.id===el.dataset.id);if(t)openTxSheet(t);};el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click();}};});
 }
 
 // ---- Отмена удаления ----
@@ -3680,7 +3686,7 @@ function renderSettings(){
   window.proRefreshSecurity();
   const audit=$('proDataAudit'),months=[...new Set(DB.txs.map(t=>t.date.slice(0,7)))].sort().reverse();
   audit.innerHTML='<div class="pro-row"><span>Всего операций</span><strong>'+DB.txs.length+'</strong></div><div class="pro-row"><span>Счетов / платежей</span><strong>'+DB.accounts.length+' / '+DB.plans.length+'</strong></div>'+months.map(m=>'<button class="pro-switch pro-audit-month" data-month="'+esc(m)+'">'+esc(MONTHS[Number(m.slice(5))-1]+' '+m.slice(0,4))+' · '+DB.txs.filter(t=>t.date.startsWith(m)).length+' оп. →</button>').join('')+'<p class="pro-caption">Нажми на месяц, чтобы проверить записи. Будущие операции сохранены отдельно по своим датам.</p>';
-  audit.querySelectorAll('button').forEach(b=>b.onclick=()=>{viewYear=Number(b.dataset.month.slice(0,4));viewMonth=Number(b.dataset.month.slice(5))-1;proHistoryFilter='all';searchQ='';$('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();});
+  audit.querySelectorAll('button').forEach(b=>b.onclick=()=>{viewYear=Number(b.dataset.month.slice(0,4));viewMonth=Number(b.dataset.month.slice(5))-1;proHistoryFilter='all';proHistoryAccount='';searchQ='';$('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();});
 
   $('proFont').value=DB.settings.proFont||'normal';$('proPrivacy').checked=!!DB.settings.proPrivacy;
   $('proFont').onchange=()=>{DB.settings.proFont=$('proFont').value;save();render();};
