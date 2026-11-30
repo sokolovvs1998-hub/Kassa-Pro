@@ -9,7 +9,7 @@ function transformPreview(html,manifest,sw){
   html=replace(html,'content="КАССА PRO"','content="Касса Beta"');
   const next={...JSON.parse(manifest),id:'./',name:'КАССА PRO 3.0 Beta',short_name:'Касса Beta'};
   if(!/const CACHE = 'kassa-pro-cache-v3(?:-\d+)?';/.test(sw))throw Error('Missing cache anchor');
-  sw=sw.replace(/const CACHE = 'kassa-pro-cache-v3(?:-\d+)?';/,m=>m.replace('kassa-pro-cache-','kassa-preview-'));
+  sw=sw.replace(/const CACHE = 'kassa-pro-cache-v3(?:-\d+)?';/,m=>m.replace('kassa-pro-cache-v3','kassa-preview-v3-cache').replace("cache';","cache-1';"));
   sw=replace(sw,"startsWith('kassa-pro-cache-')","startsWith('kassa-preview-v3-cache-')");
   new Function(html.slice(html.indexOf('<script>\n')+9,html.lastIndexOf('</script>')));
   new Function(sw);
