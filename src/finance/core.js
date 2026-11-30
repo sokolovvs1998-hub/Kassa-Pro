@@ -264,5 +264,33 @@
     const r=comparePeriods(txs,{from:date(y,m,1),to:date(y,m,day)},{from:date(y,m-1,1),to:date(y,m-1,day)},today);
     return r.categories.filter(x=>x.previous>0&&x.change>=30&&x.delta>=x.previous*.3).sort((a,b)=>b.delta-a.delta).slice(0,3);
   }
-  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,storageKey,demoDatabase,widgetLayout,savingsGoal,recurringExpenses,reviewImport,categoryRule,spendingChanges});
+  function validISODate(s){return typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;}
+  function hasInvestmentValue(a){return Number.isFinite(a.value)&&a.value>=0&&(a.valueKnown===true||a.value>0);}
+  function markInvestment(a,value,date,today){
+    if(a.kind!=='inv'||!Number.isFinite(value)||value<0||!validISODate(date)||date>today)throw Error('Проверь стоимость и дату оценки');
+    const cur=a.cur||'₽',old=Array.isArray(a.valuations)?a.valuations:[];
+    const valuations=[...old.filter(x=>x.date!==date||x.cur!==cur),{date,value,cur}].sort((a,b)=>a.date.localeCompare(b.date));
+    const last=valuations.filter(x=>x.cur===cur&&validISODate(x.date)&&x.date<=today&&Number.isFinite(x.value)&&x.value>=0).at(-1);
+    return {...a,valuations,value:last.value,valueKnown:true};
+  }
+  function investmentStats(a,txs,today){
+    const netFunding=(Number(a.start)||0)+accountDelta(a.id,txs.filter(t=>t.date<=today)),marked=hasInvestmentValue(a),current=marked?a.value:netFunding;
+    const history=(Array.isArray(a.valuations)?a.valuations:[]).filter(x=>x.cur===(a.cur||'₽')&&validISODate(x.date)&&x.date<=today&&Number.isFinite(x.value)&&x.value>=0).sort((a,b)=>a.date.localeCompare(b.date));
+    let periodResult=null;
+    if(history.length>=2){const first=history[0],last=history.at(-1);periodResult=last.value-first.value-accountDelta(a.id,txs.filter(t=>t.date>first.date&&t.date<=last.date));}
+    return {current,netFunding,marked,history,periodResult};
+  }
+  function loanDetails(d){
+    const name=String(d.name||'').trim(),balance=Number(d.balance);
+    const annual=d.annual===null||d.annual===undefined||d.annual===''?null:Number(d.annual),months=d.months===null||d.months===undefined||d.months===''?null:Number(d.months);
+    if(!name||!Number.isFinite(balance)||balance<0||((annual===null)!==(months===null))||(annual!==null&&(!Number.isFinite(annual)||annual<0||annual>100||!Number.isInteger(months)||months<1||months>600)))throw Error('Проверь название, остаток, ставку и срок. Ставку и срок укажи вместе.');
+    return {...d,name,balance,annual,months};
+  }
+  function recordLoanPayment(d,p,today){
+    const {date,total,principal}=p;
+    if(!validISODate(date)||date>today||!Number.isFinite(total)||total<=0||!Number.isFinite(principal)||principal<0||principal>total||!Number.isFinite(d.balance)||principal>d.balance)throw Error('Проверь дату, сумму и погашение основного долга');
+    const round=n=>Math.round(n*100)/100;
+    return {...d,balance:round(d.balance-principal),payments:[...(Array.isArray(d.payments)?d.payments:[]),{date,total:round(total),principal:round(principal),other:round(total-principal)}]};
+  }
+  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,storageKey,demoDatabase,widgetLayout,savingsGoal,recurringExpenses,reviewImport,categoryRule,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,loanDetails,recordLoanPayment});
 });
