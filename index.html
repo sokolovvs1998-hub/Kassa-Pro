@@ -1303,6 +1303,7 @@ function proScrollTop(){if(window.KassaAndroid){document.getElementById('proScro
 const BASE_KEY = 'kassa_pro_v2';
 const DEMO_MODE = new URLSearchParams(location.search).get('demo')==='1';
 const KEY = KassaFinance.storageKey(BASE_KEY,DEMO_MODE);
+const storage=KassaFinance.createStorageAdapter(localStorage,KEY);
 const BASE_CATS = {
   exp: [
     {n:'Еда', i:'🍞'}, {n:'Кафе', i:'☕️'}, {n:'Транспорт', i:'🚌'},
@@ -1328,7 +1329,7 @@ const uid = () => Date.now()+'_'+Math.random().toString(36).slice(2,7);
 const $ = id => document.getElementById(id);
 
 let DB;
-try{DB=load(DEMO_MODE&&localStorage.getItem(KEY)===null?JSON.stringify(KassaFinance.demoDatabase(proISO(new Date()))):localStorage.getItem(KEY));}catch(e){showStorageRecovery(e);throw e;}
+try{const raw=storage.read();DB=load(DEMO_MODE&&raw===null?JSON.stringify(KassaFinance.demoDatabase(proISO(new Date()))):raw);}catch(e){showStorageRecovery(e);throw e;}
 let viewYear, viewMonth, viewMode = 'month';
 let formType = 'exp', formCat = BASE_CATS.exp[0].n, formAcc = '';
 let planType = 'exp', editingId = null, editingAccId = null, accKind = 'sav';
@@ -1371,7 +1372,7 @@ function showStorageRecovery(error){
   screen.querySelector('#recoveryImport').onclick=()=>input.click();
   const checkpointBtn=screen.querySelector('#recoveryCheckpoint');
   try{const raw=localStorage.getItem(KEY+'_last_good');if(raw!==null){load(raw);checkpointBtn.hidden=false;}}catch(e){}
-  checkpointBtn.onclick=()=>{try{const next=load(localStorage.getItem(KEY+'_last_good'));if(!confirm('Вернуть предыдущее корректное состояние? Последние изменения могут быть потеряны.'))return;const raw=localStorage.getItem(KEY);if(raw!==null)localStorage.setItem(KEY+'_before_restore',raw);localStorage.setItem(KEY,JSON.stringify(next));location.reload();}catch(e){status.textContent='Не удалось восстановить: '+e.message;}};
+  checkpointBtn.onclick=()=>{try{const next=load(localStorage.getItem(KEY+'_last_good'));if(!confirm('Вернуть предыдущее корректное состояние? Последние изменения могут быть потеряны.'))return;storage.replace(next);location.reload();}catch(e){status.textContent='Не удалось восстановить: '+e.message;}};
   input.onchange=()=>{
     const file=input.files[0];if(!file)return;
     const reader=new FileReader();
@@ -1379,9 +1380,7 @@ function showStorageRecovery(error){
     reader.onload=async()=>{try{
       const decoded=await decodeBackupFile(reader.result);if(decoded===null)return;const next=load(decoded);
       if(!confirm('Восстановить '+next.txs.length+' операций из выбранной копии?'))return;
-      const raw=localStorage.getItem(KEY);
-      if(raw!==null)localStorage.setItem(KEY+'_before_restore',raw);
-      localStorage.setItem(KEY,JSON.stringify(next));location.reload();
+      storage.replace(next);location.reload();
     }catch(e){status.textContent='Восстановление не выполнено: '+e.message;}};
     reader.readAsText(file);input.value='';
   };
@@ -1402,7 +1401,7 @@ function migrate(db){
   delete db._oldGoal; delete db._oldInvestValue;
 }
 function save(){
-  try { const next=JSON.stringify(DB); const previous=localStorage.getItem(KEY); localStorage.setItem(KEY,next); try{const checkpoint=KassaFinance.recoveryCheckpoint(previous,next);if(checkpoint!==null)localStorage.setItem(KEY+'_last_good',checkpoint);}catch(e){/* Primary write already succeeded; the optional checkpoint may fail due to storage quota. */} }
+  try { storage.save(DB); }
   catch(e){ const b=document.getElementById('errBanner'); if(b){b.querySelector('span').textContent='Не удалось сохранить данные. Не закрывай приложение: сделай резервную копию.';b.style.display='flex';} }
 }
 
@@ -1469,10 +1468,8 @@ function dayLabel(iso){
   if (diff===1) return 'Вчера';
   return d.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
 }
-const monthTx = (y,m) => DB.txs.filter(t => {
-  const d = new Date(t.date+'T00:00');
-  return d.getFullYear()===y && d.getMonth()===m;
-});
+let activeTxIndex=null;
+const monthTx=(y,m)=>activeTxIndex?activeTxIndex.month(y,m).slice():DB.txs.filter(t=>t.date.startsWith(String(y).padStart(4,'0')+'-'+String(m+1).padStart(2,'0')+'-'));
 // фактическая дата планового платежа в конкретном месяце (с переносом с выходных)
 function effDate(p, y, m){
   const dim = new Date(y, m+1, 0).getDate();
@@ -1524,6 +1521,10 @@ window.addEventListener('unhandledrejection', e => {
 
 // ============ ОТРИСОВКА ============
 function render(){
+  activeTxIndex=KassaFinance.transactionIndex(DB.txs,proISO(new Date()));
+  try{renderView();}finally{activeTxIndex=null;}
+}
+function renderView(){
   document.body.classList.toggle('kassa-demo',DEMO_MODE);
   $("proModeTag").textContent=DB.settings.proSimple?"ПРОСТОЙ РЕЖИМ":"РАСШИРЕННЫЙ РЕЖИМ";
   document.body.dataset.font=DB.settings.proFont||'normal';
@@ -1573,10 +1574,7 @@ function render(){
     $('investPL').textContent = '';
   }
 
-  const scope = DB.txs.filter(t => {
-    const d = new Date(t.date+'T00:00');
-    return d.getFullYear()===viewYear && (isYear || d.getMonth()===viewMonth);
-  });
+  const scope=isYear?DB.txs.filter(t=>t.date.startsWith(String(viewYear)+'-')):monthTx(viewYear,viewMonth);
   const inc = scope.filter(t=>t.type==='inc').reduce((s,t)=>s+t.sum,0);
   const exp = scope.filter(t=>t.type==='exp').reduce((s,t)=>s+t.sum,0);
   $('sumInc').textContent = fmt(inc);
@@ -1609,7 +1607,7 @@ function render(){
 }
 
 const proIcon=(name)=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+({plus:'<path d="M12 5v14M5 12h14"/>',bank:'<path d="M3 9l9-5 9 5M5 10v8m5-8v8m4-8v8m5-8v8M3 20h18"/>',wallet:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M16 11h5v4h-5z"/>',more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',home:'<path d="M3 11l9-8 9 8v10h-6v-7H9v7H3z"/>',history:'<path d="M4 6h16M4 12h16M4 18h16"/><path d="M7 3v6m10 0v6M8 15v6"/>',chart:'<path d="M4 20V10m5 10V4m5 16V13m5 7V7M2 20h20"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2 2m8.8 8.8 2 2m0-12.8-2 2m-8.8 8.8-2 2"/>'}[name]||'')+'</svg>';
-function proActualTxs(now=new Date()){const cutoff=proISO(now);return DB.txs.filter(t=>t.date<=cutoff);}
+function proActualTxs(now=new Date()){const cutoff=proISO(now);return activeTxIndex&&cutoff===proISO(new Date())?activeTxIndex.actual.slice():DB.txs.filter(t=>t.date<=cutoff);}
 function proISO(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function proActualFutureEvents(today,horizon){
   const cutoff=proISO(today);
@@ -1760,7 +1758,9 @@ function renderProTrend(){
   const show=i=>{selected=i;const r=rows[i];box.querySelectorAll('.pro-chart-month').forEach((b,j)=>{b.classList.toggle('selected',i===j);b.setAttribute('aria-pressed',String(i===j));});box.querySelector('#proTrendDetail').innerHTML='<strong>'+esc(MONTHS[r.month]+' '+r.year)+'</strong><div class="pro-row"><span>Доходы</span><strong class="pro-sensitive">'+esc(fmt(r.income))+'</strong></div><div class="pro-row"><span>Расходы</span><strong class="pro-sensitive">'+esc(fmt(r.expense))+'</strong></div><div class="pro-row"><span>Итог</span><strong class="pro-sensitive">'+esc(signFmt(r.income-r.expense))+'</strong></div>';};
   box.querySelectorAll('.pro-chart-month').forEach((b,i)=>b.onclick=()=>show(i));
   box.querySelector('#proTrendOpen').onclick=()=>{viewYear=rows[selected].year;viewMonth=rows[selected].month;proPage='home';viewMode='month';render();proScrollTop();};
-  show(5);return box;
+  show(5);
+  if(window.KassaReact?.mountTrend){try{window.KassaReact.mountTrend(box,{rows,currency:DB.settings.cur,initial:5,max,onOpen:i=>{viewYear=rows[i].year;viewMonth=rows[i].month;proPage='home';viewMode='month';render();proScrollTop();}});}catch(e){console.warn('React trend fallback',e);}}
+  return box;
 }
 function renderProDashboard(inc,exp){
   const scope=monthTx(viewYear,viewMonth), balances=proMonthBalances(viewYear,viewMonth), {liquid,saved,invested}=balances;
@@ -2485,7 +2485,7 @@ function renderProTransfers(){
   const matches=proTransferCandidates(monthTx(viewYear,viewMonth)).filter(p=>{const a=accById(p.out.src),b=accById(p.in.dst);return a&&b&&(a.cur||DB.settings.cur)===DB.settings.cur&&(b.cur||DB.settings.cur)===DB.settings.cur;});
   box.style.display=matches.length?'block':'none';
   box.innerHTML='<h3>Возможные переводы между своими счетами</h3><p class="pro-caption">Совпадают дата и сумма. Подтверди только если обе операции — твой перевод.</p>'+matches.slice(0,15).map((p,i)=>'<div class="pro-row"><span>'+esc(p.out.date+' · '+accById(p.out.src).name+' → '+accById(p.in.dst).name)+'</span><strong>'+esc(fmt(p.out.sum))+'</strong></div><button class="pro-switch pro-pair" data-i="'+i+'">Объединить в перевод</button>').join('');
-  box.querySelectorAll('.pro-pair').forEach(b=>b.onclick=()=>{const p=matches[Number(b.dataset.i)];if(!confirm('Объединить две записи в один внутренний перевод? Остатки счетов сохранятся.'))return;try{localStorage.setItem(KEY+'_before_transfer',JSON.stringify(DB));}catch(e){alert('Не удалось создать страховочную копию.');return;}DB.txs=DB.txs.filter(t=>t.id!==p.out.id&&t.id!==p.in.id);DB.txs.push({id:uid(),type:'move',cat:'Перевод',sum:p.out.sum,date:p.out.date,acc:p.out.src,to:p.in.dst,note:'Объединённый банковский перевод',proOriginals:[p.out,p.in]});save();render();});
+  box.querySelectorAll('.pro-pair').forEach(b=>b.onclick=()=>{const p=matches[Number(b.dataset.i)];if(!confirm('Объединить две записи в один внутренний перевод? Остатки счетов сохранятся.'))return;try{storage.safetyCopy('_before_transfer',JSON.stringify(DB));}catch(e){alert('Не удалось создать страховочную копию.');return;}DB.txs=DB.txs.filter(t=>t.id!==p.out.id&&t.id!==p.in.id);DB.txs.push({id:uid(),type:'move',cat:'Перевод',sum:p.out.sum,date:p.out.date,acc:p.out.src,to:p.in.dst,note:'Объединённый банковский перевод',proOriginals:[p.out,p.in]});save();render();});
 }
 function proTransferCandidates(txs){const inc=txs.filter(t=>t.type==='inc'&&t.dst&&t.bank&&/перевод|transfer|сбп|между счет/i.test(t.note||''));return txs.filter(t=>t.type==='exp'&&t.src&&t.bank&&/перевод|transfer|сбп|между счет/i.test(t.note||'')).map(e=>({e,matches:inc.filter(i=>i.dst!==e.src&&i.date===e.date&&Math.round(i.sum*100)===Math.round(e.sum*100))})).filter(x=>x.matches.length===1).filter((x,_,all)=>all.filter(y=>y.matches[0].id===x.matches[0].id).length===1).map(x=>({out:x.e,in:x.matches[0]}));}
 function renderHistory(scope){
@@ -3137,7 +3137,7 @@ $('exportEncryptedBtn').onclick=async()=>{
 $('restoreCheckpointBtn').onclick=()=>{
   try{const raw=localStorage.getItem(KEY+'_last_good');if(raw===null)throw Error('Предыдущее состояние недоступно');const next=load(raw);
     if(!confirm('Вернуть предыдущую сохранённую версию? Операций в ней: '+next.txs.length+'. Последние изменения могут быть потеряны.'))return;
-    localStorage.setItem(KEY+'_before_restore',JSON.stringify(DB));localStorage.setItem(KEY,JSON.stringify(next));DB=next;applyTheme();applyAllSecs();render();
+    storage.replace(next);DB=next;applyTheme();applyAllSecs();render();
   }catch(e){alert('Восстановление не выполнено: '+e.message);}
 };
 $('exportBtn').onclick = () =>
@@ -3174,9 +3174,7 @@ $('importFile').onchange = e => {
       const income=next.txs.filter(t=>t.type==='inc').reduce((n,t)=>n+t.sum,0),expense=next.txs.filter(t=>t.type==='exp').reduce((n,t)=>n+t.sum,0);
       alert('В файле месяцев с операциями: '+periods.length+(periods.length?' ('+periods[0]+' — '+periods.at(-1)+')':''));
       if (confirm('Восстановить резервную копию?\n\nОпераций: '+next.txs.length+'\nСчетов: '+next.accounts.length+'\nПлатежей: '+next.plans.length+'\nДоходы: '+income.toLocaleString('ru-RU')+' '+next.settings.cur+'\nРасходы: '+expense.toLocaleString('ru-RU')+' '+next.settings.cur+'\n\nТекущие данные PRO будут заменены. Старая Касса не изменится.')){
-        const serialized=JSON.stringify(next);
-        localStorage.setItem(KEY+'_before_restore',JSON.stringify(DB));
-        localStorage.setItem(KEY,serialized);
+        storage.replace(next);
         DB=next; applyTheme(); applyAllSecs(); render();
         alert('Восстановлено '+DB.txs.length+' операций, '+DB.accounts.length+' счетов и '+DB.plans.length+' регулярных платежей. Проверь раздел «Ещё → Проверка истории».');
       }
@@ -3324,9 +3322,8 @@ $('resetGoBtn').onclick = () => {
     let next;
     if(resetScope==='txs')next={...DB,txs:[]};
     else{next=load(null);}
-    localStorage.setItem(KEY,JSON.stringify(next));
+    storage.reset(next);
     DB=next;
-    for(const suffix of ["_last_good","_before_restore","_before_transfer","_before_bank_import"])localStorage.removeItem(KEY+suffix);
   }catch(e){alert('Не удалось завершить очистку: '+e.message);return;}
   applyTheme();applyAllSecs();
   resetWrap.classList.remove('open');
@@ -3719,7 +3716,7 @@ $('bankImportBtn').onclick = () => {
   if(!bankPending.length||!proImportTarget||proImportTarget.bank!==bankPick||proImportTarget.account!==bankAccPick){alert('Выбери выписку заново: банк или счёт изменился.');return;}
   const selected=bankPending.filter(r=>r.selected);if(!selected.length)return;
   if(!confirm('Добавить '+selected.length+' операций? Проверь суммы доходов и расходов перед импортом.'))return;
-  try{localStorage.setItem(KEY+'_before_bank_import',JSON.stringify(DB));}catch(e){alert('Не удалось создать страховочную копию. Импорт отменён.');return;}
+  try{storage.safetyCopy('_before_bank_import',JSON.stringify(DB));}catch(e){alert('Не удалось создать страховочную копию. Импорт отменён.');return;}
   // если банк принёс категорию, которой нет в приложении — заводим её
   const known = new Set(getCats('exp').map(c=>c.n));
   const ICO = {'Наличные':'💵','Переводы':'↔️'};
