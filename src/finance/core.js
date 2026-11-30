@@ -232,5 +232,37 @@
     }
     return result.sort((a,b)=>b.monthly-a.monthly);
   }
-  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,storageKey,demoDatabase,widgetLayout,savingsGoal,recurringExpenses});
+  function reviewImport(rows,existing,bank,account){
+    const norm=s=>String(s||'').trim().toLocaleLowerCase('ru-RU').replace(/\s+/g,' ');
+    const base=(t,b,a)=>JSON.stringify([b||'',a||'',t.date,t.type,t.sum]);
+    const plain=(t,b,a)=>base(t,b,a)+'|'+JSON.stringify(norm(t.note));
+    const ref=(t,b,a)=>base(t,b,a)+'|'+JSON.stringify(String(t.ref));
+    const refs=new Set(),counts=new Map(),refPlain=new Set(),plainSeen=new Set(),used=new Map();
+    for(const t of existing.flatMap(t=>Array.isArray(t.proOriginals)?t.proOriginals:[t])){
+      const a=t.src||t.dst||'',k=plain(t,t.bank,a);
+      if(t.ref){refs.add(ref(t,t.bank,a));refPlain.add(k);}
+      else{counts.set(k,(counts.get(k)||0)+1);plainSeen.add(k);}
+    }
+    const pending=[];let duplicates=0,invalid=0;
+    for(const t of rows){
+      const date=t.date;
+      if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date||!['inc','exp'].includes(t.type)||!Number.isFinite(t.sum)||t.sum<=0){invalid++;continue;}
+      const k=plain(t,bank,account);
+      if(t.ref){const id=ref(t,bank,account);if(refs.has(id)){duplicates++;continue;}refs.add(id);pending.push({...t,bank,possibleDuplicate:plainSeen.has(k)});}
+      else{const n=used.get(k)||0;used.set(k,n+1);if(n<(counts.get(k)||0)){duplicates++;continue;}pending.push({...t,bank,possibleDuplicate:refPlain.has(k)});}
+    }
+    return {pending,duplicates,invalid};
+  }
+  function categoryRule(key,rules){
+    if(!key)return null;
+    const cats=new Set((rules||[]).filter(r=>r.key===key&&typeof r.cat==='string'&&r.cat).map(r=>r.cat));
+    return cats.size===1?[...cats][0]:null;
+  }
+  function spendingChanges(txs,today){
+    const d=new Date(today+'T00:00:00Z'),y=d.getUTCFullYear(),m=d.getUTCMonth(),day=Math.min(d.getUTCDate(),new Date(Date.UTC(y,m,0)).getUTCDate());
+    const date=(y,m,d)=>new Date(Date.UTC(y,m,d)).toISOString().slice(0,10);
+    const r=comparePeriods(txs,{from:date(y,m,1),to:date(y,m,day)},{from:date(y,m-1,1),to:date(y,m-1,day)},today);
+    return r.categories.filter(x=>x.previous>0&&x.change>=30&&x.delta>=x.previous*.3).sort((a,b)=>b.delta-a.delta).slice(0,3);
+  }
+  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,storageKey,demoDatabase,widgetLayout,savingsGoal,recurringExpenses,reviewImport,categoryRule,spendingChanges});
 });
