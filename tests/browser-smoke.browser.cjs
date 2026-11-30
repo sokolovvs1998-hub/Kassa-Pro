@@ -74,6 +74,17 @@ for(const [name,engine,width] of [['Chromium',chromium,390],['WebKit',webkit,360
   await page.locator('#proCompare').waitFor();
   await page.locator('#proCompare [data-range="month"]').click();
   assert.ok((await page.locator('#compareResult').innerText()).includes('Доходы'));
+  await page.locator('#compareDaily').click();
+  assert.equal(await page.locator('#compareDaily').getAttribute('aria-pressed'),'true');
+  assert.ok((await page.locator('#compareResult').innerText()).includes('Средние за календарный день'));
+  const reportDownload=page.waitForEvent('download');
+  await page.locator('#compareExport').click();
+  assert.ok((await reportDownload).suggestedFilename().startsWith('kassa-comparison-'));
+  const drill=page.locator('#compareResult [data-current]').first();
+  if(await drill.count()){
+    await drill.click();assert.equal(await page.locator('#ledgerMode').inputValue(),'custom');
+    assert.equal(await page.locator('#proHistoryFilters [data-filter="exp"]').getAttribute('aria-pressed'),'true');
+  }
   await page.locator('#tabSet').click();
   await page.locator('#widget-plans-credit').selectOption('off');
   await page.locator('#tabCap').click();

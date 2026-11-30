@@ -727,6 +727,7 @@ body[data-font="xl"] .v3-calendar-grid{grid-template-columns:repeat(5,minmax(0,1
 #proDemoBadge[hidden]{display:none!important}
 .v3-compare-presets,.v3-compare-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
 .v3-compare-presets button{min-height:48px;margin:0}
+.v3-compare-presets button[aria-pressed=true]{background:var(--sav);color:var(--card);border-color:var(--sav)}
 .v3-compare-inputs label{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:13px;color:var(--ink2)}
 .v3-compare-inputs input{width:100%;min-width:0;max-width:100%;min-height:48px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;box-sizing:border-box}
 .v3-compare-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
@@ -2451,13 +2452,53 @@ function renderChart(scope){
 // ---- Год ----
 function renderPeriodComparison(){
   const box=$('proCompare');if(!box)return;
-  const now=new Date(),today=proISO(now),end=new Date(viewYear,11,31),currentEnd=proISO(end)>today?today:proISO(end),currentStart=proISO(new Date(viewYear,0,1));
-  const previousStart=proISO(new Date(viewYear-1,0,1)),previousEnd=proISO(new Date(viewYear-1,Number(currentEnd.slice(5,7))-1,Math.min(Number(currentEnd.slice(8)),new Date(viewYear-1,Number(currentEnd.slice(5,7)),0).getDate())));
-  const validCurrent=currentStart<=today;
-  box.innerHTML='<h3>Сравнение периодов</h3><div class="v3-compare-presets"><button type="button" class="pro-switch" data-range="month">Месяц к месяцу</button><button type="button" class="pro-switch" data-range="year">Год к году</button></div><div class="v3-compare-inputs"><label>Период с<input id="compareFrom" type="date" max="'+today+'" value="'+(validCurrent?currentStart:today)+'"></label><label>По<input id="compareTo" type="date" max="'+today+'" value="'+currentEnd+'"></label><label>Сравнить с<input id="comparePrevFrom" type="date" max="'+today+'" value="'+(validCurrent?previousStart:today)+'"></label><label>По<input id="comparePrevTo" type="date" max="'+today+'" value="'+(validCurrent?previousEnd:today)+'"></label></div><button id="compareRun" class="pro-switch">Сравнить</button><div id="compareResult" aria-live="polite"></div>';
-  const calc=()=>{try{const range=(a,b)=>({from:$(a).value,to:$(b).value}),r=KassaFinance.comparePeriods(DB.txs,range('compareFrom','compareTo'),range('comparePrevFrom','comparePrevTo'),today);const pct=n=>n===null?'Нет базы сравнения':(n>0?'+':'')+n.toFixed(1)+'%';const metric=(label,a,b,delta)=>'<div class="v3-compare-metric"><span>'+label+'</span><strong class="pro-sensitive">'+esc(fmt(a))+'</strong><small class="pro-sensitive">Было '+esc(fmt(b))+' · '+esc(delta)+'</small></div>';const max=Math.max(1,...r.categories.flatMap(x=>[x.current,x.previous]));$('compareResult').innerHTML='<div class="v3-compare-metrics">'+metric('Доходы',r.current.income,r.previous.income,pct(r.incomeChange))+metric('Расходы',r.current.expense,r.previous.expense,pct(r.expenseChange))+metric('Разница доходов и расходов',r.current.net,r.previous.net,signFmt(r.current.net-r.previous.net))+'</div><p class="pro-caption">'+r.current.days+' дн. против '+r.previous.days+' дн. '+(r.current.days!==r.previous.days?'Периоды разной длины: суммы не нормированы. ':'')+'Будущие записи и внутренние переводы исключены.</p><h4>Изменения по категориям</h4>'+(r.categories.length?r.categories.slice(0,12).map(x=>'<div class="v3-compare-category"><div class="pro-row"><span>'+esc(x.category)+'</span><strong class="pro-sensitive" style="color:'+(x.delta>0?'var(--exp)':'var(--inc)')+'">'+esc(signFmt(x.delta))+'</strong></div><div class="v3-compare-bars"><i style="width:'+100*x.current/max+'%;background:var(--sav)"></i><i style="width:'+100*x.previous/max+'%;background:var(--ink2)"></i></div><small class="pro-sensitive">'+esc(fmt(x.current))+' / '+esc(fmt(x.previous))+'</small></div>').join(''):'<p class="pro-caption">Нет расходов в выбранных периодах.</p>')+'<p class="pro-caption">Цветные полосы — выбранный период, серые — предыдущий.</p>';}catch(e){$('compareResult').textContent=e.message;}};
+  const now=new Date(),today=proISO(now);
+  const y=Math.min(viewYear,now.getFullYear()),end=y===now.getFullYear()?now:new Date(y,11,31);
+  const endYear=end.getFullYear(),endMonth=end.getMonth(),endDay=end.getDate();
+  const priorEnd=new Date(endYear-1,endMonth,Math.min(endDay,new Date(endYear-1,endMonth+1,0).getDate()));
+  box.innerHTML='<h3>Сравнение периодов</h3><div class="v3-compare-presets"><button type="button" class="pro-switch" data-range="month">Месяц к месяцу</button><button type="button" class="pro-switch" data-range="year">Год к году</button></div><div class="v3-compare-inputs"><label>Период с<input id="compareFrom" type="date" max="'+today+'" value="'+proISO(new Date(y,0,1))+'"></label><label>По<input id="compareTo" type="date" max="'+today+'" value="'+proISO(end)+'"></label><label>Сравнить с<input id="comparePrevFrom" type="date" max="'+today+'" value="'+proISO(new Date(y-1,0,1))+'"></label><label>По<input id="comparePrevTo" type="date" max="'+today+'" value="'+proISO(priorEnd)+'"></label></div><button id="compareRun" class="pro-switch">Сравнить</button><div class="v3-compare-presets"><button type="button" class="pro-switch" id="compareTotal" aria-pressed="true">За период</button><button type="button" class="pro-switch" id="compareDaily" aria-pressed="false">В среднем за день</button></div><div id="compareResult" aria-live="polite"></div><button type="button" class="pro-switch" id="compareExport" disabled>↓ Выгрузить отчёт CSV</button>';
+  let report=null,mode='total',expanded=false;
+  const pct=n=>n===null?'Нет базы сравнения':(n>0?'+':'')+n.toFixed(1)+'%';
+  const money=n=>n===null?'—':fmt(n),delta=(a,b)=>a===null||b===null?'—':signFmt(a-b);
+  function openRange(range,category){
+    if(range.from>range.to)return;
+    ledgerMode='custom';ledgerFrom=range.from;ledgerTo=range.to;proHistoryFilter='exp';proHistoryAccount='';proHistoryCategory=category;searchQ='';
+    $('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();
+  }
+  function show(){
+    const target=$('compareResult');if(!report)return;
+    const r=report,daily=mode==='daily',a=daily?r.daily.current:r.current,b=daily?r.daily.previous:r.previous;
+    $('compareTotal').setAttribute('aria-pressed',String(!daily));$('compareDaily').setAttribute('aria-pressed',String(daily));
+    const metric=(label,x,z,change)=>'<div class="v3-compare-metric"><span>'+label+'</span><strong class="pro-sensitive">'+esc(money(x))+'</strong><small class="pro-sensitive">Было '+esc(money(z))+' · '+esc(change)+'</small></div>';
+    const rows=r.categories.map(x=>({...x,a:daily?x.currentDaily:x.current,b:daily?x.previousDaily:x.previous})).sort((x,z)=>Math.abs((z.a??0)-(z.b??0))-Math.abs((x.a??0)-(x.b??0)));
+    const max=Math.max(1,...rows.flatMap(x=>[x.a??0,x.b??0]));
+    target.innerHTML='<div class="v3-compare-metrics">'+metric('Доходы',a.income,b.income,pct(daily?r.daily.incomeChange:r.incomeChange))+metric('Расходы',a.expense,b.expense,pct(daily?r.daily.expenseChange:r.expenseChange))+metric('Разница доходов и расходов',a.net,b.net,delta(a.net,b.net))+'</div><p class="pro-caption">'+r.current.days+' дн. против '+r.previous.days+' дн. '+(daily?'Средние за календарный день. ':r.current.days!==r.previous.days?'Периоды разной длины: сравни также средние за день. ':'')+'Будущие записи и внутренние переводы исключены.</p><h4>Изменения по категориям</h4>'+(rows.length?rows.slice(0,expanded?rows.length:8).map((x,i)=>'<div class="v3-compare-category"><div class="pro-row"><span>'+esc(x.category)+'</span><strong class="pro-sensitive" style="color:'+((x.a??0)>(x.b??0)?'var(--exp)':'var(--inc)')+'">'+esc(delta(x.a,x.b))+'</strong></div><div class="v3-compare-bars"><i style="width:'+100*(x.a??0)/max+'%;background:var(--sav)"></i><i style="width:'+100*(x.b??0)/max+'%;background:var(--ink2)"></i></div><small class="pro-sensitive">'+esc(money(x.a))+' / '+esc(money(x.b))+'</small><div class="v3-compare-presets"><button type="button" class="pro-link" data-current="'+i+'">Операции сейчас →</button><button type="button" class="pro-link" data-previous="'+i+'">Операции ранее →</button></div></div>').join(''):'<p class="pro-caption">Нет расходов в выбранных периодах.</p>')+(rows.length>8?'<button type="button" id="compareMore" class="pro-link" aria-expanded="'+expanded+'">'+(expanded?'Свернуть':'Все категории · '+rows.length)+'</button>':'')+'<p class="pro-caption">Цветные полосы — выбранный период, серые — предыдущий.</p>';
+    target.querySelectorAll('[data-current]').forEach(el=>el.onclick=()=>openRange(r.ranges.current,rows[Number(el.dataset.current)].category));
+    target.querySelectorAll('[data-previous]').forEach(el=>el.onclick=()=>openRange(r.ranges.previous,rows[Number(el.dataset.previous)].category));
+    const more=$('compareMore');if(more)more.onclick=()=>{expanded=!expanded;show();$('compareMore')?.focus();};
+  }
+  function calc(){
+    try{
+      const range=(a,b)=>({from:$(a).value,to:$(b).value});
+      report=KassaFinance.periodReport(DB.txs,range('compareFrom','compareTo'),range('comparePrevFrom','comparePrevTo'),today);
+      expanded=false;show();$('compareExport').disabled=false;
+    }catch(e){report=null;$('compareResult').textContent=e.message;$('compareExport').disabled=true;}
+  }
   $('compareRun').onclick=calc;
-  box.querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>{const y=now.getFullYear(),m=now.getMonth(),d=now.getDate(),isMonth=b.dataset.range==='month';$('compareFrom').value=proISO(new Date(y,isMonth?m:0,1));$('compareTo').value=today;$('comparePrevFrom').value=proISO(new Date(isMonth?y:y-1,isMonth?m-1:0,1));const py=isMonth?y:y-1,pm=isMonth?m-1:m;$('comparePrevTo').value=proISO(new Date(py,pm,Math.min(d,new Date(py,pm+1,0).getDate())));calc();});
+  $('compareTotal').onclick=()=>{mode='total';show();};
+  $('compareDaily').onclick=()=>{mode='daily';show();};
+  for(const id of ['compareFrom','compareTo','comparePrevFrom','comparePrevTo'])$(id).onchange=()=>{report=null;$('compareExport').disabled=true;$('compareResult').textContent='Нажми «Сравнить», чтобы обновить отчёт.';};
+  $('compareExport').onclick=()=>{
+    if(!report)return;const r=report;
+    const rows=[['Валюта',DB.settings.cur],['Показатель',r.ranges.current.from+' — '+r.ranges.current.to,r.ranges.previous.from+' — '+r.ranges.previous.to],['Дней',r.current.days,r.previous.days],['Доходы',r.current.income,r.previous.income],['Расходы',r.current.expense,r.previous.expense],['Итог',r.current.net,r.previous.net],['Доходы в день',r.daily.current.income,r.daily.previous.income],['Расходы в день',r.daily.current.expense,r.daily.previous.expense],[],['Категория','Расходы','Расходы ранее','Разница','В день','В день ранее','Разница в день'],...r.categories.map(x=>[x.category,x.current,x.previous,x.delta,x.currentDaily,x.previousDaily,x.dailyDelta])];
+    download('kassa-comparison-'+today+'.csv',KassaFinance.encodeCsv(rows),'text/csv;charset=utf-8');
+  };
+  box.querySelectorAll('[data-range]').forEach(el=>el.onclick=()=>{
+    const isMonth=el.dataset.range==='month',py=isMonth?now.getFullYear():now.getFullYear()-1,pm=isMonth?now.getMonth()-1:now.getMonth();
+    const d=Math.min(now.getDate(),new Date(py,pm+1,0).getDate());
+    $('compareFrom').value=proISO(new Date(now.getFullYear(),isMonth?now.getMonth():0,1));$('compareTo').value=today;
+    $('comparePrevFrom').value=proISO(new Date(py,isMonth?pm:0,1));$('comparePrevTo').value=proISO(new Date(py,pm,d));calc();
+  });
   calc();
 }
 function renderYear(){
