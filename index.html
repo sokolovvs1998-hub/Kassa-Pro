@@ -710,13 +710,29 @@ body[data-font="xl"] .v3-insight p,body[data-font="xl"] .v3-insight h4{font-size
 .v3-schedule-scroll th{color:var(--ink2)}
 @media(max-width:350px){.v3-calendar-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
 body[data-font="xl"] .v3-calendar-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+
+/* Comparative analytics and demo mode */
+#proDemoBadge{border:1px solid var(--sav);border-radius:16px;background:var(--sav-bg);color:var(--ink);font-size:11px;padding:7px;min-height:32px}
+#proDemoBadge[hidden]{display:none!important}
+.v3-compare-presets,.v3-compare-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.v3-compare-presets button{min-height:48px;margin:0}
+.v3-compare-inputs label{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:13px;color:var(--ink2)}
+.v3-compare-inputs input{width:100%;min-width:0;max-width:100%;min-height:48px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;box-sizing:border-box}
+.v3-compare-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.v3-compare-metric{border-radius:14px;background:var(--bg);padding:12px;min-width:0}
+.v3-compare-metric:last-child{grid-column:1/-1}
+.v3-compare-metric span,.v3-compare-metric small{display:block;color:var(--ink2);font-size:12px;overflow-wrap:anywhere}
+.v3-compare-metric strong{display:block;font-size:clamp(16px,5vw,24px);margin:7px 0;overflow-wrap:anywhere}
+.v3-compare-category{margin:10px 0}.v3-compare-category small{font-size:12px;color:var(--ink2)}
+.v3-compare-bars{display:grid;gap:3px;margin:6px 0}.v3-compare-bars i{display:block;height:5px;border-radius:4px}
+body.pro-privacy .v3-compare-bars{visibility:hidden}
 </style>
 </head>
 <body>
 
 <div id="proScroll">
 <header>
-  <div class="pro-brand"><span>КАССА <small>PRO</small></span><small id="proModeTag">PRO</small></div>
+  <div class="pro-brand"><span>КАССА <small>PRO</small></span><small id="proModeTag">PRO</small><button id="proDemoBadge" type="button" aria-label="Выйти из деморежима" hidden>ДЕМО · Выйти</button></div>
   <div class="month-nav">
     <button id="prevM" aria-label="Назад">‹</button>
     <div class="month-name num" id="monthName"></div>
@@ -792,7 +808,7 @@ body[data-font="xl"] .v3-calendar-grid{grid-template-columns:repeat(5,minmax(0,1
 
   <div id="yearView" style="display:none">
     <section id="proYearSummary" class="pro-year-summary"></section>
-    <h2>Месяцы · подробно</h2><div id="proYearMonths" class="pro-year-months"></div>
+    <h2>Месяцы · подробно</h2><div id="proYearMonths" class="pro-year-months"></div><section id="proCompare" class="pro-block"></section>
     <h2>Доходы и расходы по месяцам</h2>
     <div class="card">
       <div class="ybars" id="ybars"></div>
@@ -818,7 +834,7 @@ body[data-font="xl"] .v3-calendar-grid{grid-template-columns:repeat(5,minmax(0,1
   </div>
 
   <div id="setView" style="display:none">
-    <h2>Режим приложения</h2><div class="card"><div class="pro-settings-row"><label for="proMode">Простой режим</label><input type="checkbox" role="switch" id="proMode"></div><button id="proViewHome" class="pro-switch">Посмотреть главную</button><p class="hint">Простой режим оставляет баланс, доходы, расходы, счета, историю и платежи. Расширенные инструменты скрыты, данные сохраняются.</p></div>
+    <h2>Демонстрационный режим</h2><div class="card"><p class="pro-caption" id="proDemoText"></p><button class="pro-switch" id="proDemoToggle"></button></div><h2>Режим приложения</h2><div class="card"><div class="pro-settings-row"><label for="proMode">Простой режим</label><input type="checkbox" role="switch" id="proMode"></div><button id="proViewHome" class="pro-switch">Посмотреть главную</button><p class="hint">Простой режим оставляет баланс, доходы, расходы, счета, историю и платежи. Расширенные инструменты скрыты, данные сохраняются.</p></div>
     <h2>Внешний вид и конфиденциальность</h2><div class="card" id="proSecurityCard" style="display:none"><div class="pro-settings-row"><label for="proBio">Защита входа (лицо, отпечаток или PIN)</label><input type="checkbox" role="switch" id="proBio"></div><p class="pro-caption" id="proBioHint">Проверка при новом запуске приложения средствами Android.</p></div><div class="card"><div class="pro-settings-row"><label for="proFont">Размер шрифта</label><select id="proFont"><option value="normal">Обычный</option><option value="large">Крупный</option><option value="xl">Очень крупный</option></select></div><div class="pro-settings-row"><label for="proPrivacy">Скрывать суммы главной</label><input type="checkbox" role="switch" id="proPrivacy"></div><div class="pro-settings-row"><label for="proShowAssistant">Финансовый помощник</label><input type="checkbox" role="switch" id="proShowAssistant"></div><div class="pro-settings-row"><label for="proShowCats">Категории на главной</label><input type="checkbox" role="switch" id="proShowCats"></div><div class="pro-settings-row"><label for="proShowRecent">Последние операции</label><input type="checkbox" role="switch" id="proShowRecent"></div><div class="pro-settings-row"><label for="proShowBudget">Контроль бюджета</label><input type="checkbox" role="switch" id="proShowBudget"></div><button class="pro-switch" id="proOpenCapital">Все счета и капитал</button></div>
     <h2>Порядок виджетов</h2><div class="card" id="proWidgetOrder"></div>
     <h2>Оформление</h2>
@@ -1242,7 +1258,9 @@ body[data-font="xl"] .v3-calendar-grid{grid-template-columns:repeat(5,minmax(0,1
 // ============ ДАННЫЕ ============
 if(window.KassaAndroid)document.body.classList.add('kassa-android');
 function proScrollTop(){if(window.KassaAndroid){document.getElementById('proScroll').scrollTop=0;}else window.scrollTo(0,0);}
-const KEY = 'kassa_pro_v2';
+const BASE_KEY = 'kassa_pro_v2';
+const DEMO_MODE = new URLSearchParams(location.search).get('demo')==='1';
+const KEY = KassaFinance.storageKey(BASE_KEY,DEMO_MODE);
 const BASE_CATS = {
   exp: [
     {n:'Еда', i:'🍞'}, {n:'Кафе', i:'☕️'}, {n:'Транспорт', i:'🚌'},
@@ -1268,7 +1286,7 @@ const uid = () => Date.now()+'_'+Math.random().toString(36).slice(2,7);
 const $ = id => document.getElementById(id);
 
 let DB;
-try{DB=load();}catch(e){showStorageRecovery(e);throw e;}
+try{DB=load(DEMO_MODE&&localStorage.getItem(KEY)===null?JSON.stringify(KassaFinance.demoDatabase(proISO(new Date()))):localStorage.getItem(KEY));}catch(e){showStorageRecovery(e);throw e;}
 let viewYear, viewMonth, viewMode = 'month';
 let formType = 'exp', formCat = BASE_CATS.exp[0].n, formAcc = '';
 let planType = 'exp', editingId = null, editingAccId = null, accKind = 'sav';
@@ -1461,6 +1479,7 @@ window.addEventListener('unhandledrejection', e => {
 
 // ============ ОТРИСОВКА ============
 function render(){
+  document.body.classList.toggle('kassa-demo',DEMO_MODE);
   $("proModeTag").textContent=DB.settings.proSimple?"ПРОСТОЙ РЕЖИМ":"РАСШИРЕННЫЙ РЕЖИМ";
   document.body.dataset.font=DB.settings.proFont||'normal';
   document.body.classList.toggle('pro-privacy',!!DB.settings.proPrivacy);
@@ -2287,7 +2306,19 @@ function renderChart(scope){
 }
 
 // ---- Год ----
+function renderPeriodComparison(){
+  const box=$('proCompare');if(!box)return;
+  const now=new Date(),today=proISO(now),end=new Date(viewYear,11,31),currentEnd=proISO(end)>today?today:proISO(end),currentStart=proISO(new Date(viewYear,0,1));
+  const previousStart=proISO(new Date(viewYear-1,0,1)),previousEnd=proISO(new Date(viewYear-1,Number(currentEnd.slice(5,7))-1,Math.min(Number(currentEnd.slice(8)),new Date(viewYear-1,Number(currentEnd.slice(5,7)),0).getDate())));
+  const validCurrent=currentStart<=today;
+  box.innerHTML='<h3>Сравнение периодов</h3><div class="v3-compare-presets"><button type="button" class="pro-switch" data-range="month">Месяц к месяцу</button><button type="button" class="pro-switch" data-range="year">Год к году</button></div><div class="v3-compare-inputs"><label>Период с<input id="compareFrom" type="date" max="'+today+'" value="'+(validCurrent?currentStart:today)+'"></label><label>По<input id="compareTo" type="date" max="'+today+'" value="'+currentEnd+'"></label><label>Сравнить с<input id="comparePrevFrom" type="date" max="'+today+'" value="'+(validCurrent?previousStart:today)+'"></label><label>По<input id="comparePrevTo" type="date" max="'+today+'" value="'+(validCurrent?previousEnd:today)+'"></label></div><button id="compareRun" class="pro-switch">Сравнить</button><div id="compareResult" aria-live="polite"></div>';
+  const calc=()=>{try{const range=(a,b)=>({from:$(a).value,to:$(b).value}),r=KassaFinance.comparePeriods(DB.txs,range('compareFrom','compareTo'),range('comparePrevFrom','comparePrevTo'),today);const pct=n=>n===null?'Нет базы сравнения':(n>0?'+':'')+n.toFixed(1)+'%';const metric=(label,a,b,delta)=>'<div class="v3-compare-metric"><span>'+label+'</span><strong class="pro-sensitive">'+esc(fmt(a))+'</strong><small class="pro-sensitive">Было '+esc(fmt(b))+' · '+esc(delta)+'</small></div>';const max=Math.max(1,...r.categories.flatMap(x=>[x.current,x.previous]));$('compareResult').innerHTML='<div class="v3-compare-metrics">'+metric('Доходы',r.current.income,r.previous.income,pct(r.incomeChange))+metric('Расходы',r.current.expense,r.previous.expense,pct(r.expenseChange))+metric('Разница доходов и расходов',r.current.net,r.previous.net,signFmt(r.current.net-r.previous.net))+'</div><p class="pro-caption">'+r.current.days+' дн. против '+r.previous.days+' дн. '+(r.current.days!==r.previous.days?'Периоды разной длины: суммы не нормированы. ':'')+'Будущие записи и внутренние переводы исключены.</p><h4>Изменения по категориям</h4>'+(r.categories.length?r.categories.slice(0,12).map(x=>'<div class="v3-compare-category"><div class="pro-row"><span>'+esc(x.category)+'</span><strong class="pro-sensitive" style="color:'+(x.delta>0?'var(--exp)':'var(--inc)')+'">'+esc(signFmt(x.delta))+'</strong></div><div class="v3-compare-bars"><i style="width:'+100*x.current/max+'%;background:var(--sav)"></i><i style="width:'+100*x.previous/max+'%;background:var(--ink2)"></i></div><small class="pro-sensitive">'+esc(fmt(x.current))+' / '+esc(fmt(x.previous))+'</small></div>').join(''):'<p class="pro-caption">Нет расходов в выбранных периодах.</p>')+'<p class="pro-caption">Цветные полосы — выбранный период, серые — предыдущий.</p>';}catch(e){$('compareResult').textContent=e.message;}};
+  $('compareRun').onclick=calc;
+  box.querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>{const y=now.getFullYear(),m=now.getMonth(),d=now.getDate(),isMonth=b.dataset.range==='month';$('compareFrom').value=proISO(new Date(y,isMonth?m:0,1));$('compareTo').value=today;$('comparePrevFrom').value=proISO(new Date(isMonth?y:y-1,isMonth?m-1:0,1));const py=isMonth?y:y-1,pm=isMonth?m-1:m;$('comparePrevTo').value=proISO(new Date(py,pm,Math.min(d,new Date(py,pm+1,0).getDate())));calc();});
+  calc();
+}
 function renderYear(){
+  renderPeriodComparison();
   const mi = Array(12).fill(0), me = Array(12).fill(0), mp = Array(12).fill(0);
   const byCat = {};
   DB.txs.forEach(t => {
@@ -3773,6 +3804,9 @@ window.proRefreshSecurity=function(){
 };
 function renderSettings(){
   window.proRefreshSecurity();
+  $('proDemoText').textContent=DEMO_MODE?'Сейчас открыта отдельная база с вымышленными данными. Личные записи не изменяются.':'Открой отдельную базу с вымышленными операциями, счетами, кредитами и планами. Личные записи останутся на месте.';
+  $('proDemoToggle').textContent=DEMO_MODE?'Вернуться к моим данным':'Открыть деморежим';
+  $('proDemoToggle').onclick=()=>switchDemo(!DEMO_MODE);
   const audit=$('proDataAudit'),months=[...new Set(DB.txs.map(t=>t.date.slice(0,7)))].sort().reverse();
   audit.innerHTML='<div class="pro-row"><span>Всего операций</span><strong>'+DB.txs.length+'</strong></div><div class="pro-row"><span>Счетов / платежей</span><strong>'+DB.accounts.length+' / '+DB.plans.length+'</strong></div>'+months.map(m=>'<button class="pro-switch pro-audit-month" data-month="'+esc(m)+'">'+esc(MONTHS[Number(m.slice(5))-1]+' '+m.slice(0,4))+' · '+DB.txs.filter(t=>t.date.startsWith(m)).length+' оп. →</button>').join('')+'<p class="pro-caption">Нажми на месяц, чтобы проверить записи. Будущие операции сохранены отдельно по своим датам.</p>';
   audit.querySelectorAll('button').forEach(b=>b.onclick=()=>{viewYear=Number(b.dataset.month.slice(0,4));viewMonth=Number(b.dataset.month.slice(5))-1;proHistoryFilter='all';proHistoryAccount='';searchQ='';$('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();});
@@ -3815,6 +3849,8 @@ if (!window.KassaAndroid && 'serviceWorker' in navigator){
 }
 
 // ============ СТАРТ ============
+function switchDemo(enable){const url=new URL(location.href);if(enable)url.searchParams.set('demo','1');else url.searchParams.delete('demo');location.href=url.href;}
+$('proDemoBadge').hidden=!DEMO_MODE;$('proDemoBadge').onclick=()=>switchDemo(false);
 save(); // сохраняем результат миграции
 const now0 = new Date();
 viewYear = now0.getFullYear(); viewMonth = now0.getMonth();
