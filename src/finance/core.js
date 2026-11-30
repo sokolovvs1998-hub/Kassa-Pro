@@ -177,5 +177,24 @@
     const plan=(id,name,type,sum,day)=>({id,name,type,sum,day,shift:'none',lastDone:day<=now.getUTCDate()?today.slice(0,7):''});
     return {txs,accounts:[{id:'demo-cash',kind:'cash',name:'Основной счёт',cur:'₽',start:25000},{id:'demo-sav',kind:'sav',name:'Отпуск',cur:'₽',start:35000,goal:200000},{id:'demo-inv',kind:'inv',name:'Инвестиции',cur:'₽',start:55000}],plans:[plan('demo-p1','Зарплата','inc',105000,1),plan('demo-p2','Аванс','inc',25000,16),plan('demo-p3','Аренда','exp',26000,5),plan('demo-p4','Кредит','exp',12000,10),plan('demo-p5','Интернет','exp',900,12)],budgets:{Еда:25000,Кафе:3500,Транспорт:10000},settings:{cur:'₽',palette:'premium',proSimple:false,proReserve:20000,proDebts:[{name:'Демо: потребительский кредит',balance:180000}],proCreditLines:[{name:'Демо: кредитная карта',limit:100000,used:18000,minimum:1200,due:date(1,10)}]}};
   }
-  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,storageKey,demoDatabase});
+  function widgetLayout(settings,simple,screen,context={}){
+    const mode=simple?'simple':'pro',home=screen==='home';
+    const debts=Array.isArray(settings.proDebts)?settings.proDebts:[],lines=Array.isArray(settings.proCreditLines)?settings.proCreditLines:[];
+    const defs=home?(simple?['month','payments','recent','assistant','categories','daily','trend','budget']:['assistant','daily','month','trend','payments','categories','budget','recent']):(simple?['calendar','payments','fact','forecast','daily','simulator','credit','debts','lines','loan']:['credit','calendar','fact','forecast','payments','daily','simulator','debts','loan','lines']);
+    const saved=(home?settings.proWidgetOrder:settings.proPlanWidgetOrder)?.[mode];
+    const order=[...new Set([...(Array.isArray(saved)?saved.filter(k=>defs.includes(k)):[]),...defs])];
+    const prefs=settings.proWidgetVisibility?.[mode]?.[screen]||{};
+    const legacy={categories:'category',recent:'recent',budget:'budget',assistant:'assistant'};
+    return order.map(key=>{
+      let auto=home?(!simple||!['daily','trend','categories','budget'].includes(key)):(!simple||['calendar','payments'].includes(key));
+      if(home&&legacy[key]&&settings.proWidgets?.[legacy[key]])auto=false;
+      if(!home&&['credit','debts','lines','loan'].includes(key)){
+        auto=!simple&&(key==='credit'?debts.length+lines.length>0:key==='lines'?lines.length>0:debts.some(d=>Number(d.balance)>0));
+      }
+      const choice=['on','off','auto'].includes(prefs[key])?prefs[key]:'auto';
+      const available=!(home&&context.current===false&&['assistant','daily','payments'].includes(key));
+      return {key,choice,auto,available,visible:available&&(choice==='on'||(choice==='auto'&&auto))};
+    });
+  }
+  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,storageKey,demoDatabase,widgetLayout});
 });
