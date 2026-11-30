@@ -23,8 +23,19 @@ public class MainActivity extends Activity {
         web=new WebView(this);
         FrameLayout root=new FrameLayout(this);
         root.addView(web,new FrameLayout.LayoutParams(-1,-1));
-        root.setOnApplyWindowInsetsListener((v,insets)->{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());return insets;});
+        root.setOnApplyWindowInsetsListener((v,insets)->{
+            // Apply system-bar padding only once, at the native container.
+            if(android.os.Build.VERSION.SDK_INT>=30){
+                android.graphics.Insets bars=insets.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+                android.graphics.Insets ime=insets.getInsets(android.view.WindowInsets.Type.ime());
+                v.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom));
+            }else{
+                v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
+            }
+            return android.os.Build.VERSION.SDK_INT>=30?android.view.WindowInsets.CONSUMED:insets.consumeSystemWindowInsets();
+        });
         setContentView(root);
+        root.requestApplyInsets();
         WebSettings s=web.getSettings();
         s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);s.setAllowContentAccess(true);
