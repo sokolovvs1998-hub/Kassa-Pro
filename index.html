@@ -684,6 +684,32 @@ body.pro-privacy #proAssistant .v3-insights{display:none}
 body.pro-privacy #proAssistant:after{content:'Подсказки скрыты в режиме конфиденциальности.';color:var(--ink2);font-size:13px}
 body[data-font="large"] .v3-insight p,body[data-font="large"] .v3-insight h4{font-size:16px}
 body[data-font="xl"] .v3-insight p,body[data-font="xl"] .v3-insight h4{font-size:19px}
+
+/* Credit center and calendar */
+.pro-simple #proCreditCenter{display:none!important}
+.v3-plan-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.v3-plan-heading h3{margin:0}.v3-plan-heading>span{font-size:12px;color:var(--ink2)}
+.v3-credit-total{font-size:clamp(24px,8vw,36px);font-weight:700;letter-spacing:-.7px;margin:6px 0 12px;overflow-wrap:anywhere}
+.v3-plan-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.v3-plan-actions button{min-height:48px;white-space:normal;margin:0}
+.v3-plan-actions button:last-child{grid-column:1/-1}
+.v3-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:12px 0}
+.v3-calendar-day{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:55px;min-width:0;padding:4px 1px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+.v3-calendar-day small{font-size:10px;color:var(--ink2)}
+.v3-calendar-day b{font-size:11px;font-variant-numeric:tabular-nums}
+.v3-calendar-day i{height:5px;width:5px;border-radius:50%;background:transparent}
+.v3-calendar-day.incoming i{background:var(--inc)}.v3-calendar-day.outgoing i{background:var(--ink2)}.v3-calendar-day.risk i{background:var(--exp)}
+.v3-calendar-day[aria-pressed="true"]{border:2px solid var(--sav);background:var(--sav-bg)}
+.v3-calendar-detail{border-radius:16px;background:var(--bg);padding:12px;margin:10px 0}
+.v3-calendar-detail h4{margin:0 0 8px;font-size:16px}
+.v3-calendar-events{border-top:1px solid var(--line);margin-top:8px;padding-top:6px}
+.v3-loan-schedule{margin-top:12px}.v3-loan-schedule summary{padding:12px 0;color:var(--sav);cursor:pointer;font-weight:600}
+.v3-schedule-scroll{overflow-x:auto;max-width:100%;margin-bottom:8px}
+.v3-schedule-scroll table{border-collapse:collapse;font-size:12px;width:100%;font-variant-numeric:tabular-nums}
+.v3-schedule-scroll th,.v3-schedule-scroll td{padding:10px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+.v3-schedule-scroll th{color:var(--ink2)}
+@media(max-width:350px){.v3-calendar-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+body[data-font="xl"] .v3-calendar-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
 </style>
 </head>
 <body>
@@ -1581,11 +1607,33 @@ function renderProPlanning(){
   const lines=Array.isArray(DB.settings.proCreditLines)?DB.settings.proCreditLines:[];
   credit.innerHTML='<h3>Кредитные карты и линии</h3><p class="pro-caption">Кредитный лимит не считается собственными деньгами. Указывай задолженность на текущую дату.</p>'+lines.map((l,i)=>'<div class="pro-block"><h3>'+esc(l.name)+'</h3>'+row('Лимит',fmt(l.limit))+row('Задолженность',fmt(l.used))+row('Доступный кредит',fmt(Math.max(0,l.limit-l.used)))+row('Использовано',Math.round(l.used/l.limit*100)+'%')+(l.due?row('Дата платежа',l.due):'')+row('Минимальный платёж',fmt(l.minimum||0))+'<button class="pro-switch pro-credit-update" data-i="'+i+'">Изменить долг</button> <button class="pro-link pro-credit-delete" data-i="'+i+'">Удалить</button></div>').join('')+'<div class="pro-form"><label for="creditName">Название карты или линии</label><input id="creditName" maxlength="80"><label for="creditLimit">Кредитный лимит</label><input id="creditLimit" type="number" min="1" inputmode="decimal"><label for="creditUsed">Текущая задолженность</label><input id="creditUsed" type="number" min="0" value="0"><label for="creditMin">Минимальный платёж</label><input id="creditMin" type="number" min="0" value="0"><label for="creditDue">Дата платежа</label><input id="creditDue" type="date"><button class="pro-switch" id="creditAdd">Добавить кредитную линию</button></div><p class="pro-caption">Долг учитывается в чистом капитале. Платежи для прогноза добавляй в регулярные планы отдельно. Не дублируй эту же задолженность в обычных кредитах.</p>';
   $('proPlanning').appendChild(credit);
+  const overview=KassaFinance.creditOverview(debts,lines);
+  const creditCenter=document.createElement('section');creditCenter.id='proCreditCenter';creditCenter.className='pro-block';
+  creditCenter.innerHTML='<div class="v3-plan-heading"><h3>Кредитный центр</h3><span>'+esc((debts.length+lines.length)+' продуктов')+'</span></div><div class="pro-kicker">Общая задолженность</div><div class="v3-credit-total pro-sensitive">'+esc(fmt(overview.totalDebt))+'</div>'+row('Кредиты и займы',fmt(overview.loanDebt))+row('Кредитные карты',fmt(overview.creditDebt))+row('Неиспользованные кредитные лимиты',fmt(overview.availableCredit))+row('Минимальные платежи по картам',fmt(overview.minimum))+'<div class="v3-plan-actions"><button class="pro-switch" data-jump="proDebtBlock">Мои кредиты</button><button class="pro-switch" data-jump="proCreditLines">Кредитные карты</button><button class="pro-switch" data-jump="proLoanCalc">Досрочное погашение</button></div><p class="pro-caption">Кредитные лимиты не входят в собственные деньги. Платежи добавляются в прогноз через регулярные планы, чтобы не считать их дважды.</p>';
+  $('proPlanning').prepend(creditCenter);
+  creditCenter.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>$(b.dataset.jump).scrollIntoView({block:'start',behavior:'smooth'}));
+  const calendar=document.createElement('section');calendar.id='proCalendarV3';calendar.className='pro-block';
+  const calendarDays=KassaFinance.forecastCalendar(proISO(now),p.available,p.events,30);
+  const dateLabel=d=>d.slice(8)+'.'+d.slice(5,7);
+  const weekday=d=>new Intl.DateTimeFormat('ru-RU',{weekday:'short',timeZone:'UTC'}).format(new Date(d+'T00:00:00Z'));
+  calendar.innerHTML='<div class="v3-plan-heading"><h3>Финансовый календарь</h3><span>30 дней</span></div><p class="pro-caption">Выбери день: увидишь платежи и прогноз остатка. Красная отметка — возможный дефицит, зелёная — поступление, нейтральная — расход.</p><div class="v3-calendar-grid">'+calendarDays.map(d=>'<button type="button" class="v3-calendar-day '+(d.low<0?'risk':d.income>0?'incoming':d.expense>0?'outgoing':'')+'" data-day="'+d.day+'" aria-pressed="false" aria-label="'+esc(dateLabel(d.date)+', '+weekday(d.date))+'"><small>'+esc(weekday(d.date))+'</small><b>'+esc(dateLabel(d.date))+'</b><i aria-hidden="true"></i></button>').join('')+'</div><div id="proCalendarDetail" aria-live="polite"></div><p class="pro-caption">Прогноз только по записанным операциям и планам. В один день расходы условно учитываются до поступлений; это консервативная оценка, а не банковский баланс.</p>';
+  creditCenter.after(calendar);
+  const chooseDay=i=>{
+    const d=calendarDays[i];
+    calendar.querySelectorAll('[data-day]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.day)===i)));
+    calendar.querySelector('#proCalendarDetail').innerHTML='<div class="v3-calendar-detail"><h4>'+esc(i===0?'Сегодня · '+dateLabel(d.date):dateLabel(d.date))+'</h4>'+row('Поступления',fmt(d.income))+row('Платежи',fmt(d.expense))+row('Остаток к концу дня',fmt(d.balance))+(d.low<0?row('Возможный дефицит внутри дня',fmt(-d.low)):'')+'<div class="v3-calendar-events">'+(d.events.length?d.events.map(e=>row(e.name||'Операция',(e.type==='inc'?'+':'−')+fmt(e.sum))).join(''):'<p class="pro-caption">Нет запланированных операций.</p>')+'</div></div>';
+  };
+  calendar.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>chooseDay(Number(b.dataset.day)));chooseDay(0);
   $('creditAdd').onclick=()=>{const name=$('creditName').value.trim(),limit=Number($('creditLimit').value),used=Number($('creditUsed').value),minimum=Number($('creditMin').value),due=$('creditDue').value;if(!name||![limit,used,minimum].every(Number.isFinite)||limit<=0||used<0||minimum<0){alert('Проверь название, лимит и задолженность');return;}DB.settings.proCreditLines=[...lines,{name,limit,used,minimum,due}];save();render();};
   credit.querySelectorAll('.pro-credit-update').forEach(b=>b.onclick=()=>{const l=lines[Number(b.dataset.i)],v=prompt('Текущая задолженность',l.used);if(v===null)return;const n=Number(v.replace(',','.'));if(!Number.isFinite(n)||n<0){alert('Некорректная сумма');return;}l.used=n;save();render();});
   credit.querySelectorAll('.pro-credit-delete').forEach(b=>b.onclick=()=>{if(confirm('Удалить кредитную линию из учёта?')){DB.settings.proCreditLines=lines.filter((_,i)=>i!==Number(b.dataset.i));save();render();}});
 
-  $('loanRun').onclick=()=>{try{const v=proLoanCalculate(...['loanPrincipal','loanAnnual','loanMonths','loanExtra'].map(id=>Number($(id).value)));$('loanResult').innerHTML=row('Обычный платёж',fmt(v.payment))+row('Проценты без досрочного',fmt(v.interest))+row('Проценты с досрочным',fmt(v.extraInterest))+row('Экономия',fmt(v.saved))+row('Новый срок',v.months+' мес.')+row('Сокращение срока',v.shorter+' мес.');}catch(e){$('loanResult').textContent=e.message;}};
+  $('loanRun').onclick=()=>{try{
+    const args=['loanPrincipal','loanAnnual','loanMonths','loanExtra'].map(id=>Number($(id).value));
+    const v=proLoanCalculate(...args),schedule=KassaFinance.loanSchedule(...args);
+    $('loanResult').innerHTML=row('Обычный платёж',fmt(v.payment))+row('Проценты без досрочного',fmt(v.interest))+row('Проценты с досрочным',fmt(v.extraInterest))+row('Экономия',fmt(v.saved))+row('Новый срок',v.months+' мес.')+row('Сокращение срока',v.shorter+' мес.')+'<details class="v3-loan-schedule"><summary>График погашения · '+schedule.length+' мес.</summary><div class="v3-schedule-scroll"><table><thead><tr><th>Мес.</th><th>Платёж</th><th>Долг</th><th>Проценты</th><th>Остаток</th></tr></thead><tbody>'+schedule.map(r=>'<tr><td>'+r.month+'</td>'+[r.payment,r.principal,r.interest,r.balance].map(n=>'<td class="pro-sensitive">'+esc(fmt(n))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></details>';
+  }catch(e){$('loanResult').textContent=e.message;}};
+
   $('proEditPlans').onclick=()=>{proPage='tools';viewMode='month';DB.settings.hidden.plans=false;DB.settings.collapsed.plans=false;applyAllSecs();render();$('addPlanBtn').scrollIntoView({block:'center'});};
   $('proSaveReserve').onclick=()=>{const v=Number($('proReserve').value);if(!Number.isFinite(v)||v<0)return;DB.settings.proReserve=v;save();render();};
   const simulate=()=>{const v=Number($('proPurchase').value);if(!Number.isFinite(v)||v<0)return;const left=p.free-v;$('proPurchaseResult').innerHTML=row('После покупки и резерва',fmt(left))+row('На день после покупки',p.next?fmt(Math.max(0,left/p.days)):'—')+'<p class="pro-caption">'+(left<0?'Покупка превышает расчётный свободный остаток.':'Покупка помещается в записанный план. Неучтённые расходы могут изменить результат.')+'</p>';};
