@@ -1,0 +1,71 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const path=require('node:path');
+const http=require('node:http');
+const {chromium,webkit}=require('playwright');
+const root=path.resolve(__dirname,'..');
+async function withPage(engine,width,fn){
+ const server=http.createServer(async(req,res)=>{
+  try{
+   const url=new URL(req.url,'http://localhost'),file=path.resolve(root,'.'+(url.pathname==='/'?'/index.html':url.pathname));
+   if(!file.startsWith(root+path.sep))throw Error('path');
+   const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.json':'application/json','.svg':'image/svg+xml'};
+   res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');res.end(await fs.readFile(file));
+  }catch(e){res.writeHead(404);res.end('Not found');}
+ });
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ let browser;
+ try{
+  browser=await engine.launch({headless:true});
+  const context=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block',acceptDownloads:true});
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('dialog',d=>d.accept());
+  const base='http://127.0.0.1:'+server.address().port+'/';
+  await fn(page,base);
+  assert.deepEqual(errors,[]);
+  assert.equal(await page.locator('#errBanner').isVisible(),false,'section error banner');
+ }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
+}
+for(const [name,engine,width] of [['Chromium',chromium,390],['WebKit',webkit,360]]){
+ test(name+' fresh start, isolated demo, widget configuration and analytics',async()=>withPage(engine,width,async(page,base)=>{
+  await page.goto(base);
+  await page.locator('#proDashboard').waitFor();
+  const raw=await page.evaluate(()=>localStorage.getItem('kassa_pro_v2'));
+  assert.ok(raw);
+  await page.locator('#tabCap').click();
+  assert.equal(await page.locator('#proCreditCenter').isVisible(),false);
+  await page.goto(base+'?demo=1');
+  await page.locator('#proDemoBadge').waitFor();
+  assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('kassa_pro_v2_demo')).txs.length>=30));
+  assert.equal(await page.evaluate(()=>localStorage.getItem('kassa_pro_v2')),raw);
+  await page.locator('#tabCap').click();
+  await page.locator('#proCalendarV3').waitFor();
+  await page.locator('#proCalendarV3 [data-day="2"]').click();
+  assert.equal(await page.locator('#proCalendarV3 [data-day="2"]').getAttribute('aria-pressed'),'true');
+  await page.locator('#tabYear').click();
+  await page.locator('#proCompare').waitFor();
+  await page.locator('#proCompare [data-range="month"]').click();
+  assert.ok((await page.locator('#compareResult').innerText()).includes('Доходы'));
+  await page.locator('#tabSet').click();
+  await page.locator('#widget-plans-credit').selectOption('off');
+  await page.locator('#tabCap').click();
+  assert.equal(await page.locator('#proCreditCenter').isVisible(),false);
+  await page.locator('#tabSet').click();
+  await page.locator('#widget-plans-credit').selectOption('on');
+  await page.locator('#tabCap').click();
+  await page.locator('#proCreditCenter').waitFor();
+  await page.locator('#tabSet').click();
+  await page.locator('#exportEncryptedBtn').click();
+  await page.locator('#backupPassword').fill('synthetic browser password');
+  await page.locator('#backupPasswordRepeat').fill('synthetic browser password');
+  const downloading=page.waitForEvent('download');
+  await page.locator('.v3-password-dialog button[type="submit"]').click();
+  const download=await downloading;
+  assert.ok(download.suggestedFilename().endsWith('.kassa'));
+  await page.locator('#proDemoBadge').click();
+  await page.locator('#proDashboard').waitFor();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('kassa_pro_v2')),raw);
+ }));
+}
