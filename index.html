@@ -409,10 +409,25 @@ body.kassa-android .mode-tabs{position:fixed;left:0;right:0;bottom:0;transform:n
 body.kassa-android .mode-tabs button{flex:1;min-width:0;min-height:54px;white-space:normal}
 body.kassa-android #snack,body.kassa-android #errBanner{bottom:80px!important}
 body.kassa-android .sheet-wrap{padding-bottom:0}
+/* Native shell: navigation is a separate flex row, never an overlay. */
+html:has(body.kassa-android){height:100%;overflow:hidden;-webkit-text-size-adjust:100%}
+body.kassa-android{height:100%;min-height:0;max-width:none;display:flex;flex-direction:column;overflow:hidden;padding:0;margin:0}
+body.kassa-android #proScroll{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain}
+body.kassa-android main{padding-bottom:24px}
+body.kassa-android .mode-tabs{position:relative;inset:auto;flex:0 0 auto;transform:none;width:100%;margin:0;border-radius:0;padding:5px 4px 6px;background:var(--card);box-shadow:none}
+body.kassa-android .mode-tabs button{min-width:0;flex:1 1 0;font-family:inherit;font-size:11px;line-height:1.2;letter-spacing:0;padding:6px 1px;min-height:55px;white-space:normal}
+body.kassa-android[data-font="large"] .mode-tabs button,body.kassa-android[data-font="xl"] .mode-tabs button{font-size:12px}
+body.kassa-android .mode-tabs button svg{width:22px;height:22px;margin-bottom:4px}
+#setView .backup:has(#exportBtn){display:grid;grid-template-columns:1fr;gap:8px}
+#setView .backup:has(#exportBtn) button{width:100%;min-width:0;min-height:48px;text-align:left;padding:12px 16px;white-space:normal;overflow-wrap:normal;font-size:15px;line-height:1.35}
+body[data-font="large"] #setView .backup:has(#exportBtn) button{font-size:17px}
+body[data-font="xl"] #setView .backup:has(#exportBtn) button{font-size:19px}
+.pro-actions button{overflow-wrap:anywhere;line-height:1.25}
 </style>
 </head>
 <body>
 
+<div id="proScroll">
 <header>
   <div class="pro-brand"><span>КАССА <small>PRO</small></span><small id="proModeTag">PRO</small></div>
   <div class="month-nav">
@@ -537,9 +552,9 @@ body.kassa-android .sheet-wrap{padding-bottom:0}
 
     <h2>Данные</h2>
     <div class="backup">
-      <button id="exportBtn">⬇ Бэкап</button>
-      <button id="importBtn">⬆ Восстановить</button>
-      <button id="csvBtn">📊 В Excel (CSV)</button>
+      <button id="exportBtn">↓ Создать резервную копию</button>
+      <button id="importBtn">↑ Восстановить из копии</button>
+      <button id="csvBtn">Экспорт в Excel (CSV)</button>
     </div>
     <input type="file" id="importFile" accept=".json" style="display:none">
     <p class="hint">Данные хранятся только на этом телефоне.<br>Время от времени делай бэкап в файл.</p>
@@ -562,6 +577,7 @@ body.kassa-android .sheet-wrap{padding-bottom:0}
     <p class="hint">Удаление данных. Перед этим лучше сделать бэкап.</p>
   </div>
 </main>
+</div>
   <div class="mode-tabs">
     <button id="tabMonth" class="on">Главная</button>
     <button id="tabHistory">История</button><button id="tabYear">Аналитика</button>
@@ -934,6 +950,7 @@ body.kassa-android .sheet-wrap{padding-bottom:0}
 'use strict';
 // ============ ДАННЫЕ ============
 if(window.KassaAndroid)document.body.classList.add('kassa-android');
+function proScrollTop(){if(window.KassaAndroid){document.getElementById('proScroll').scrollTop=0;}else window.scrollTo(0,0);}
 const KEY = 'kassa_pro_v2';
 const BASE_CATS = {
   exp: [
@@ -1301,8 +1318,8 @@ function renderProDashboard(inc,exp){
   $('proGoPlan').onclick=()=>$('tabCap').click();
   $('proAdd').onclick=()=>$('addBtn').click();
   $('proBank').onclick=()=>$('bankBtn').click();
-  $('proAccounts').onclick=()=>{viewMode='cap';render();window.scrollTo(0,0);};
-  $('proTools').onclick=()=>{if(DB.settings.proSimple){$('tabCap').click();return;}proPage='tools';viewMode='month';render();window.scrollTo(0,0);};
+  $('proAccounts').onclick=()=>{viewMode='cap';render();proScrollTop();};
+  $('proTools').onclick=()=>{if(DB.settings.proSimple){$('tabCap').click();return;}proPage='tools';viewMode='month';render();proScrollTop();};
   $('proHistory').onclick=()=>$('tabHistory').click();
   $('proAnalytics').onclick=()=>$('tabYear').click();
   $('proLimits').onclick=()=>$('budgetBtn').click();
@@ -1862,7 +1879,7 @@ function renderYear(){
   }).join('');
   $('ybars').querySelectorAll('.ycol').forEach(c => c.onclick = () => {
     viewMonth = +c.dataset.m; viewMode='month'; render();
-    window.scrollTo({top:0});
+    proScrollTop();
   });
 
   // отложено по месяцам
@@ -1875,7 +1892,7 @@ function renderYear(){
   }).join('');
   $('sbars').querySelectorAll('.ycol').forEach(c => c.onclick = () => {
     viewMonth = +c.dataset.m; viewMode='month'; render();
-    window.scrollTo({top:0});
+    proScrollTop();
   });
 
   const cats = Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
@@ -2505,11 +2522,11 @@ $('budgetSaveBtn').onclick = () => {
 };
 
 // ============ ВКЛАДКИ И МЕСЯЦЫ ============
-$('tabMonth').onclick = () => { proPage='home';viewMode='month';render();window.scrollTo(0,0); };
-$('tabHistory').onclick=()=>{proPage='ledger';viewMode='month';render();window.scrollTo(0,0);};
+$('tabMonth').onclick = () => { proPage='home';viewMode='month';render();proScrollTop(); };
+$('tabHistory').onclick=()=>{proPage='ledger';viewMode='month';render();proScrollTop();};
 $('tabYear').onclick  = () => { viewMode='year';  render(); };
-$('tabCap').onclick   = () => { viewMode='plan';render();window.scrollTo(0,0); };
-$('tabSet').onclick   = () => { viewMode='set';render();window.scrollTo(0,0); };
+$('tabCap').onclick   = () => { viewMode='plan';render();proScrollTop(); };
+$('tabSet').onclick   = () => { viewMode='set';render();proScrollTop(); };
 [['tabMonth','home','Главная'],['tabHistory','history','История'],['tabYear','chart','Аналитика'],['tabCap','chart','Планы'],['tabSet','more','Ещё']].forEach(([id,ico,label])=>{$(id).innerHTML=proIcon(ico)+label;});
 $('prevM').onclick = () => {
   if (viewMode==='year'){ viewYear--; }
@@ -3334,7 +3351,7 @@ function renderSettings(){
   $('proFont').onchange=()=>{DB.settings.proFont=$('proFont').value;save();render();};
   $('proPrivacy').onchange=()=>{DB.settings.proPrivacy=$('proPrivacy').checked;save();render();};
   [['proShowCats','category'],['proShowRecent','recent'],['proShowBudget','budget']].forEach(([id,k])=>{const w=DB.settings.proWidgets||(DB.settings.proWidgets={});$(id).checked=!w[k];$(id).onchange=()=>{w[k]=!$(id).checked;save();render();};});
-  $('proOpenCapital').onclick=()=>{viewMode='cap';render();window.scrollTo(0,0);};
+  $('proOpenCapital').onclick=()=>{viewMode='cap';render();proScrollTop();};
   $('proMode').checked=!!DB.settings.proSimple;
   $('proViewHome').onclick=()=>$('tabMonth').click();
   $('secChips').innerHTML=TOGGLABLE.map((item,i)=>'<div class="pro-settings-row"><label for="proSection'+i+'">'+esc(item.n)+'</label><input id="proSection'+i+'" type="checkbox" role="switch" data-k="'+esc(item.k)+'" '+(!DB.settings.hidden[item.k]?'checked':'')+'></div>').join('');
