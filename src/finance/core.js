@@ -50,5 +50,27 @@
       return s;
     },0);
   }
-  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta});
+  function validateBackup(input){
+    const data=Array.isArray(input)?{txs:input}:input;
+    const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+    const id=x=>typeof x==='string'&&x.trim().length>0;
+    if(!record(data)||!Array.isArray(data.txs))throw Error('Неверный формат резервной копии');
+    for(const k of ['accounts','plans','templates','rules'])if(data[k]!==undefined&&!Array.isArray(data[k]))throw Error('Неверный раздел: '+k);
+    for(const k of ['settings','budgets','customCats'])if(data[k]!==undefined&&!record(data[k]))throw Error('Неверный раздел: '+k);
+    const accounts=new Set(),ids=new Set();
+    for(const a of data.accounts||[]){
+      if(!record(a)||!id(a.id)||accounts.has(a.id)||!['cash','sav','inv'].includes(a.kind))throw Error('Неверный или повторный счёт');
+      accounts.add(a.id);
+    }
+    for(const t of data.txs){
+      if(!record(t)||!id(t.id)||ids.has(t.id)||!['inc','exp','save','take','invest','divest','move'].includes(t.type)||!Number.isFinite(t.sum)||t.sum<0)throw Error('Неверная или повторная операция');
+      const d=new Date(t.date+'T00:00:00Z');
+      if(typeof t.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(t.date)||!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==t.date)throw Error('Неверная дата операции');
+      ids.add(t.id);
+      for(const k of ['acc','to','src','dst'])if(t[k]&&!accounts.has(t[k]))throw Error('Не найден счёт операции');
+      if(t.type==='move'&&(!accounts.has(t.acc)||!accounts.has(t.to)||t.acc===t.to))throw Error('Неверный перевод');
+    }
+    return JSON.parse(JSON.stringify(data));
+  }
+  return Object.freeze({monthSummary,calculateLoan,walletFlow,accountDelta,validateBackup});
 });
