@@ -21,6 +21,10 @@ function testCore(core){
  check("widget order removes duplicates and unknown IDs",()=>{const r=core.normalizeWidgetOrder(["recent","fake","recent"],false);return r[0]==="recent"&&r.length===7&&new Set(r).size===7&&!r.includes("fake");});
  check("widget order appends missing widgets",()=>core.normalizeWidgetOrder(["payments"],true).join(",")==="payments,month,recent,categories,daily,trend,budget");
  check("widget order does not mutate preferences",()=>{const a=["recent","month"];core.normalizeWidgetOrder(a,false);return a.join(",")==="recent,month";});
+ check("history filters accounts on either side",()=>{const x=core.historyView([{id:"a",type:"move",acc:"one",to:"two",date:"2026-11-02",sum:50},{id:"b",type:"exp",src:"two",date:"2026-11-01",sum:20},{id:"c",type:"inc",dst:"three",date:"2026-11-03",sum:100}],{account:"two"});return x.count===2&&x.income===0&&x.expense===20&&x.groups[0].date==="2026-11-02";});
+ check("history search normalizes formatted amounts and notes",()=>{const rows=[{id:"a",type:"exp",date:"2026-11-01",sum:1250.5,note:"Продукты",cat:"Еда"}];return core.historyView(rows,{query:"1 250,5"}).count===1&&core.historyView(rows,{query:"ПРОДУКТЫ"}).count===1;});
+ check("history transfers excluded from income and expense",()=>{const x=core.historyView([{id:"a",type:"save",sum:100,date:"2026-11-01"},{id:"b",type:"inc",sum:200,date:"2026-11-01"}],{type:"transfer"});return x.count===1&&x.income===0&&x.expense===0;});
+ check("history chronological sort does not change original",()=>{const rows=[{id:"a",date:"2026-11-01",type:"exp",sum:3},{id:"b",date:"2026-11-02",type:"exp",sum:5}];const x=core.historyView(rows,{});return x.groups[0].date==="2026-11-02"&&rows[0].id==="a";});
  return results;
 }
 const {test}=require('node:test');
