@@ -1178,7 +1178,7 @@ body.pro-privacy .v3-compare-bars{visibility:hidden}
 <div class="sheet-wrap" id="bankWrap">
   <div class="sheet">
     <h3>⬇️ Выписка из банка</h3>
-    <p class="hint" style="text-align:left;margin:0 0 12px">Подходит <b>CSV</b> или <b>PDF</b> из банка (PDF — обычный, не скан/фото). Выписки из разных банков <b>складываются</b>: загружай хоть Сбер, хоть Т-Банк, хоть все сразу — операции дополняют друг друга, ничего не затирается. Повторная загрузка того же файла дублей не создаст. Файл обрабатывается на телефоне и никуда не отправляется.</p>
+    <p class="hint" style="text-align:left;margin:0 0 12px">Подходит <b>CSV</b> или <b>PDF</b> из банка (PDF — обычный, не скан/фото). Выписки из разных банков <b>складываются</b>: загружай хоть Сбер, хоть Т-Банк, хоть все сразу — операции дополняют друг друга, ничего не затирается. Точные совпадения исключаются; похожие записи требуют подтверждения. Файл обрабатывается на телефоне и никуда не отправляется.</p>
     <div class="field">
       <label>Из какого банка выписка</label>
       <div class="chips" id="bankChips"></div>
@@ -3438,7 +3438,7 @@ faqWrap.onclick = e => { if (e.target===faqWrap) faqWrap.classList.remove('open'
 // ============ ИМПОРТ ВЫПИСКИ ИЗ БАНКА ============
 const bankWrap = $('bankWrap');
 let bankPending = [];
-let proImportTarget=null;
+let proImportTarget=null,bankReadGeneration=0;
 const BANK_CATS = [
   [/пятерочк|пятёрочк|магнит|перекрест|лента|ашан|дикси|вкусвилл|окей|spar|метро|светофор|верный|продукт|супермарк|grocer/i, 'Еда'],
   [/кафе|ресторан|кофе|coffee|бар |бургер|burger|kfc|макдон|вкусно|шаурм|суши|пицц|pizza|додо|теремок|столов/i, 'Кафе'],
@@ -3616,6 +3616,7 @@ function parseBankCsv(text){
   const iDesc = find(/описание/, /назначение/, /категория/, /контрагент/, /детали/, /операция/, /description|merchant/);
   const iStatus = find(/статус|status/);
   const iDirection = find(/тип операции|направление|вид операции|^тип$|^direction$|^type$/);
+  const iRef=find(/^id операции$|^идентификатор операции$|^transaction[ _-]?id$|^operation[ _-]?id$/);
   if (iDate < 0 || iSum < 0) return {err: 'Не нашёл колонки «Дата» и «Сумма». Проверь, что это CSV-выписка с заголовками.'};
   const res = [];
   for (let k = hIdx+1; k < lines.length; k++){
@@ -3637,8 +3638,8 @@ function parseBankCsv(text){
     const type = /расход|списан|дебет|debit|outgoing/.test(direction)?'exp':/доход|зачислен|приход|credit|incoming/.test(direction)?'inc':val < 0 ? 'exp' : 'inc';
     res.push({
       date: iso, type, sum: Math.abs(val),
-      cat: type==='exp' ? autoCat(desc) : 'Другое',
-      note: desc
+      cat: type==='exp' ? (ruleFor(desc)||autoCat(desc)) : 'Другое',
+      note: desc,ref:iRef>=0?String(cells[iRef]||'').trim()||undefined:undefined
     });
   }
   return {rows: res};
@@ -3650,9 +3651,10 @@ function renderBankChips(){
   $('bankChips').innerHTML = BANKS.map(b =>
     `<button class="chip ${b===bankPick?'sel':''}" data-b="${b}">${b}</button>`).join('');
   $('bankChips').querySelectorAll('.chip').forEach(ch => ch.onclick = () => {
+    bankReadGeneration++;bankPending=[];proImportTarget=null;$('bankImportBtn').style.display='none';$('bankResult').textContent='Выбери выписку для этого банка.';
     bankPick = ch.dataset.b;
     const own = DB.accounts.filter(a=>a.kind==='cash' && a.bank===bankPick);
-    bankAccPick = own.length ? own[0].id : bankAccPick;
+    bankAccPick = own.length ? own[0].id : '';
     renderBankChips(); renderBankAccChips();
   });
   renderBankAccChips();
@@ -3670,6 +3672,7 @@ function renderBankAccChips(){
     `<button class="chip ${!bankAccPick?'sel':''}" data-a="">👛 Кошелёк</button>` +
     `<button class="chip add" id="bankAccNew">＋ новый счёт</button>`;
   $('bankAccChips').querySelectorAll('.chip[data-a]').forEach(ch => ch.onclick = () => {
+    bankReadGeneration++;bankPending=[];proImportTarget=null;$('bankImportBtn').style.display='none';$('bankResult').textContent='Выбери выписку для этого счёта.';
     bankAccPick = ch.dataset.a; renderBankAccChips();
   });
   $('bankAccNew').onclick = () => {
@@ -3688,6 +3691,7 @@ function bankStats(){
   return st;
 }
 $('bankBtn').onclick = () => {
+  bankReadGeneration++;proImportTarget=null;
   bankPending = [];
   bankAccPick = '';
   renderBankChips();
@@ -3700,8 +3704,9 @@ $('bankBtn').onclick = () => {
   $('bankImportBtn').style.display = 'none';
   bankWrap.classList.add('open');
 };
-$('bankCancelBtn').onclick = () => bankWrap.classList.remove('open');
-bankWrap.onclick = e => { if (e.target===bankWrap) bankWrap.classList.remove('open'); };
+function closeBankImport(){bankReadGeneration++;bankPending=[];proImportTarget=null;bankWrap.classList.remove('open');}
+$('bankCancelBtn').onclick=closeBankImport;
+bankWrap.onclick=e=>{if(e.target===bankWrap)closeBankImport();};
 $('bankPickBtn').onclick = () => $('bankFile').click();
 // подгружаем библиотеку чтения PDF по требованию
 const PDF_CDN = window.KassaAndroid ? './vendor/' : 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
@@ -3767,9 +3772,11 @@ function renderImportReview(found,duplicates,invalid){
 }
 $('bankFile').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
-  bankPending=[]; $("bankImportBtn").style.display="none";
-  const selectedBank=bankPick, selectedAccount=bankAccPick;
+  bankPending=[];proImportTarget=null; $("bankImportBtn").style.display="none";
+  const generation=++bankReadGeneration,selectedBank=bankPick, selectedAccount=bankAccPick;
+  const active=()=>generation===bankReadGeneration&&bankWrap.classList.contains('open');
   const handle = (text, isPdf) => {
+    if(!active())return;
     if(selectedBank!==bankPick||selectedAccount!==bankAccPick){$("bankResult").textContent="Банк или счёт изменился. Выбери файл заново.";return;}
     const p = isPdf ? parseBankText(text) : parseBankCsv(text);
     if (p.err){ $('bankResult').innerHTML = '<div class="plans-empty">⚠️ '+p.err+'</div>'; return; }
@@ -3784,6 +3791,7 @@ $('bankFile').onchange = e => {
     $('bankResult').innerHTML = '<div class="plans-empty">📄 Читаю PDF, подожди пару секунд…</div>';
     pdfToText(f)
       .then(txt => {
+        if(!active())return;
         if (!txt || txt.replace(/\s/g,'').length < 40){
           $('bankResult').innerHTML = '<div class="plans-empty">⚠️ В этом PDF нет текстового слоя — похоже, это скан или картинка. Такой файл прочитать нельзя. Выгрузи выписку в CSV (см. FAQ) или введи операции вручную.</div>';
           return;
@@ -3791,17 +3799,21 @@ $('bankFile').onchange = e => {
         handle(txt, true);
       })
       .catch(() => {
+        if(!active())return;
         $('bankResult').innerHTML = '<div class="plans-empty">⚠️ Не удалось открыть PDF. Для чтения PDF нужен интернет (первый раз загружается библиотека). Проверь связь и попробуй снова — или используй CSV.</div>';
       });
     e.target.value = '';
     return;
   }
   const r1 = new FileReader();
+  r1.onerror=()=>{if(active())$('bankResult').textContent='Не удалось прочитать файл.';};
   r1.onload = () => {
+    if(!active())return;
     const txt = r1.result;
     if (txt.includes('\uFFFD')){
       const r2 = new FileReader();
       r2.onload = () => handle(r2.result, false);
+      r2.onerror=r1.onerror;
       r2.readAsText(f, 'windows-1251');
     } else handle(txt, false);
   };
@@ -3812,13 +3824,13 @@ $('bankImportBtn').onclick = () => {
   if(!bankPending.length||!proImportTarget||proImportTarget.bank!==bankPick||proImportTarget.account!==bankAccPick){alert('Выбери выписку заново: банк или счёт изменился.');return;}
   const selected=bankPending.filter(r=>r.selected);if(!selected.length)return;
   if(!confirm('Добавить '+selected.length+' операций? Проверь суммы доходов и расходов перед импортом.'))return;
-  try{storage.safetyCopy('_before_bank_import',JSON.stringify(DB));}catch(e){alert('Не удалось создать страховочную копию. Импорт отменён.');return;}
+  const next=JSON.parse(JSON.stringify(DB));
   // если банк принёс категорию, которой нет в приложении — заводим её
   const known = new Set(getCats('exp').map(c=>c.n));
   const ICO = {'Наличные':'💵','Переводы':'↔️'};
   selected.forEach(r => {
     if (r.type==='exp' && !known.has(r.cat)){
-      DB.customCats.exp.push({n:r.cat, i:ICO[r.cat]||'🏷'});
+      next.customCats.exp.push({n:r.cat, i:ICO[r.cat]||'🏷'});
       known.add(r.cat);
     }
   });
@@ -3829,11 +3841,11 @@ $('bankImportBtn').onclick = () => {
       if (r.type==='exp') rec.src = bankAccPick;
       else rec.dst = bankAccPick;
     }
-    DB.txs.push(rec);
+    next.txs.push(rec);
   });
-  if($('v3ImportLearn')?.checked){const proposed=new Map();selected.filter(r=>r.type==='exp'&&r.changedCategory).forEach(r=>{const k=merchantKey(r.note);if(!k)return;if(!proposed.has(k))proposed.set(k,new Set());proposed.get(k).add(r.cat);});for(const [k,cats] of proposed)if(cats.size===1){DB.rules=DB.rules.filter(r=>r.key!==k);DB.rules.push({key:k,cat:[...cats][0]});}}
-  save();
-  bankWrap.classList.remove('open');
+  if($('v3ImportLearn')?.checked){const proposed=new Map();selected.filter(r=>r.type==='exp'&&r.changedCategory).forEach(r=>{const k=merchantKey(r.note);if(!k)return;if(!proposed.has(k))proposed.set(k,new Set());proposed.get(k).add(r.cat);});for(const [k,cats] of proposed)if(cats.size===1){next.rules=next.rules.filter(r=>r.key!==k);next.rules.push({key:k,cat:[...cats][0]});}}
+  try{storage.importBatch(next);}catch(e){alert('Импорт не сохранён. Исходные операции не изменены: '+e.message);return;}
+  DB=next;closeBankImport();
   bankPending = [];
   viewMode = 'month';
   render();

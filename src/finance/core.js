@@ -310,8 +310,12 @@
     const plain=(t,b,a)=>base(t,b,a)+'|'+JSON.stringify(norm(t.note));
     const ref=(t,b,a)=>base(t,b,a)+'|'+JSON.stringify(String(t.ref));
     const refs=new Set(),counts=new Map(),refPlain=new Set(),plainSeen=new Set(),used=new Map();
+    const bankAmounts=new Set(),unreferencedAmounts=new Set(),manualAmounts=new Set();
+    const amountKey=(t,a)=>JSON.stringify([a||'',t.date,t.type,t.sum]);
     for(const t of existing.flatMap(t=>Array.isArray(t.proOriginals)?t.proOriginals:[t])){
       const a=t.src||t.dst||'',k=plain(t,t.bank,a);
+      if(t.bank){bankAmounts.add(base(t,t.bank,a));if(!t.ref)unreferencedAmounts.add(base(t,t.bank,a));}
+      else manualAmounts.add(amountKey(t,a));
       if(t.ref){refs.add(ref(t,t.bank,a));refPlain.add(k);}
       else{counts.set(k,(counts.get(k)||0)+1);plainSeen.add(k);}
     }
@@ -320,8 +324,17 @@
       const date=t.date;
       if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date||!['inc','exp'].includes(t.type)||!Number.isFinite(t.sum)||t.sum<=0){invalid++;continue;}
       const k=plain(t,bank,account);
-      if(t.ref){const id=ref(t,bank,account);if(refs.has(id)){duplicates++;continue;}refs.add(id);pending.push({...t,bank,possibleDuplicate:plainSeen.has(k)});}
-      else{const n=used.get(k)||0;used.set(k,n+1);if(n<(counts.get(k)||0)){duplicates++;continue;}pending.push({...t,bank,possibleDuplicate:refPlain.has(k)});}
+      const manual=manualAmounts.has(amountKey(t,account));
+      if(t.ref){
+        const id=ref(t,bank,account);if(refs.has(id)){duplicates++;continue;}refs.add(id);
+        const possibleDuplicate=manual||plainSeen.has(k)||unreferencedAmounts.has(base(t,bank,account));
+        pending.push({...t,bank,possibleDuplicate});
+      }else{
+        const n=used.get(k)||0;used.set(k,n+1);if(n<(counts.get(k)||0)){duplicates++;continue;}
+        // Preserve additional identical purchases in a statement; ambiguous near matches require review.
+        const possibleDuplicate=manual||refPlain.has(k)||(bankAmounts.has(base(t,bank,account))&&!plainSeen.has(k));
+        pending.push({...t,bank,possibleDuplicate});
+      }
     }
     return {pending,duplicates,invalid};
   }
@@ -499,7 +512,19 @@
       if(typeof storage.transact==='function')return storage.transact(apply);
       apply(storage);
     }
-    return Object.freeze({read,checkpoint,save,replace,reset,safetyCopy});
+    function importBatch(db){
+      const next=JSON.stringify(validateBackup(db));
+      if(typeof storage.transact==='function')return storage.transact(draft=>{
+        const old=draft.getItem(key);
+        if(old!==null)draft.setItem(key+'_before_bank_import',old);
+        const copy=recoveryCheckpoint(old,next);
+        if(copy!==null)draft.setItem(key+'_last_good',copy);
+        draft.setItem(key,next);
+      });
+      safetyCopy('_before_bank_import',read());
+      return save(JSON.parse(next));
+    }
+    return Object.freeze({read,checkpoint,save,replace,reset,safetyCopy,importBatch});
   }
   function transactionIndex(rows,today){
     const months=new Map(),actual=[];
