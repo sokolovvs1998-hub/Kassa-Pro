@@ -69,6 +69,9 @@ function testCore(core){
  check("loan terms allow legacy balance-only debt and validate detailed terms",()=>{const a=core.loanDetails({name:"Кредит",balance:100000,annual:"",months:""}),b=core.loanDetails({name:"Кредит",balance:100000,annual:12,months:12});return a.annual===null&&a.months===null&&b.annual===12&&b.months===12;});
  check("loan payment reduces debt by actual principal not total payment",()=>{const a={name:"Кредит",balance:10000,annual:12,months:10};const b=core.recordLoanPayment(a,{date:"2026-11-30",total:1500,principal:1000},"2026-11-30");return a.balance===10000&&b.balance===9000&&b.payments[0].other===500&&b.months===10;});
  check("loan payment rejects excess principal and future dates",()=>{if(typeof core.recordLoanPayment!=="function")return false;let n=0;for(const p of [{date:"2026-11-30",total:1000,principal:1100},{date:"2026-12-01",total:100,principal:50},{date:"2026-11-30",total:20000,principal:11000}])try{core.recordLoanPayment({balance:10000},p,"2026-11-30");}catch(e){n++;}return n===3;});
+ check("credit reminders distinguish minimum payment and grace deadline",()=>{const r=core.creditReminders([{name:"Карта",used:5000,minimum:500,due:"2026-12-03",graceDue:"2026-12-05",graceAmount:4000}],"2026-11-30");return r.length===2&&r[0].kind==="minimum"&&r[0].days===3&&r[1].amount===4000;});
+ check("credit reminders do not warn on zero debt or distant deadlines",()=>core.creditReminders([{name:"A",used:0,minimum:100,due:"2026-11-29"},{name:"B",used:1000,minimum:100,due:"2027-01-01"}],"2026-11-30").length===0);
+ check("credit reminder flags overdue payment without modifying balance",()=>{const a={name:"A",used:1000,minimum:100,due:"2026-11-29"};const r=core.creditReminders([a],"2026-11-30");return r[0].days===-1&&a.used===1000;});
  return results;
 }
 const {test}=require('node:test');
