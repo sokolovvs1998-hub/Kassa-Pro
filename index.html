@@ -369,7 +369,7 @@ body.pro-tools[data-tool="cal"] #monthView>h2[data-tool="cal"],body.pro-tools[da
 body.pro-tools[data-tool="six"] #monthView>h2[data-tool="six"],body.pro-tools[data-tool="six"] #monthView>h2[data-tool="six"]+div{display:block!important}
 body.pro-tools[data-tool="advice"] #monthView>h2[data-tool="advice"],body.pro-tools[data-tool="advice"] #monthView>h2[data-tool="advice"]+div{display:block!important}
 body.pro-tools[data-tool="plans"] #dueBox{display:block}
-#moreMenu[hidden],#morePanelHeader[hidden],#toolPageHeader[hidden],.more-panel[hidden],#proPlanEmpty[hidden]{display:none!important}
+#moreMenu[hidden],#morePanelHeader[hidden],#toolPageHeader[hidden],.more-panel[hidden],#proPlanEmpty[hidden],#proDemoRefresh[hidden]{display:none!important}
 .plan-overview-hero{padding:18px;border-radius:22px;border:1px solid var(--line);background:var(--card);margin-bottom:14px}.plan-overview-hero h2{color:var(--ink);font-size:23px;margin:6px 0;letter-spacing:-.03em}.plan-overview-hero .pro-switch{width:100%;margin-top:12px}
 .plan-section-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0 18px}.plan-section-nav button{min-height:60px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink2);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;padding:8px 3px;font:inherit;font-size:12px;line-height:1.3}.plan-section-nav button[aria-pressed="true"]{color:var(--sav);background:var(--sav-bg);border-color:var(--sav);font-weight:600}.plan-section-nav svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8}.plan-section-title{margin:0 0 12px}.plan-section-title h2{color:var(--ink);font-size:21px;margin:0 0 4px}.plan-section-title p{margin:0}body[data-font="xl"] .plan-section-nav button{font-size:15px}
 .more-intro{padding:20px;background:var(--card);border:1px solid var(--line);border-radius:22px;margin-bottom:20px}
@@ -962,7 +962,7 @@ body.pro-privacy .v3-compare-bars{visibility:hidden}
     <div class="backup">
       <button id="faqBtn">Открыть справку</button>
     </div>
-<h2>Демонстрационный режим</h2><div class="card"><p class="pro-caption" id="proDemoText"></p><button class="pro-switch" id="proDemoToggle"></button></div></section>
+<h2>Демонстрационный режим</h2><div class="card"><p class="pro-caption" id="proDemoText"></p><button class="pro-switch" id="proDemoToggle"></button><button type="button" class="pro-switch" id="proDemoRefresh" hidden>Обновить демонстрационные данные</button></div></section>
 
   </div>
 </main>
@@ -4091,6 +4091,11 @@ function renderSettings(){
   $('proDemoText').textContent=DEMO_MODE?'Сейчас открыта отдельная база с вымышленными данными. Личные записи не изменяются.':'Открой отдельную базу с вымышленными операциями, счетами, кредитами и планами. Личные записи останутся на месте.';
   $('proDemoToggle').textContent=DEMO_MODE?'Вернуться к моим данным':'Открыть деморежим';
   $('proDemoToggle').onclick=()=>switchDemo(!DEMO_MODE);
+  $('proDemoRefresh').hidden=!DEMO_MODE;
+  $('proDemoRefresh').onclick=()=>{
+    if(!DEMO_MODE||!confirm('Заменить только демонстрационную историю свежим примером? Личные данные не изменятся.'))return;
+    try{const next=load(JSON.stringify(KassaFinance.demoDatabase(proISO(new Date()))));storage.replace(next);DB=next;storageDirty=false;$('storageWarning').hidden=true;applyTheme();applyAllSecs();const now=new Date();viewYear=now.getFullYear();viewMonth=now.getMonth();$('tabMonth').click();}catch(e){alert('Не удалось обновить демоданные: '+e.message);}
+  };
   const audit=$('proDataAudit'),monthCounts=new Map(),integrity=KassaFinance.dataAudit(DB,proISO(new Date()));
   for(const t of DB.txs){const month=t.date.slice(0,7);monthCounts.set(month,(monthCounts.get(month)||0)+1);}
   const months=[...monthCounts.keys()].sort().reverse();

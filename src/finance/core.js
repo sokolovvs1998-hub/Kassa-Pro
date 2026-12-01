@@ -253,6 +253,8 @@
     const add=(offset,day,type,sum,cat,note,other={})=>{const d=date(offset,day);if(d<=today)txs.push({id:'demo-t'+txs.length,date:d,type,sum,cat,note,...other});};
     for(let m=-3;m<=0;m++){
       add(m,1,'inc',105000+m*2000,'Зарплата','Демо: основное поступление',{dst:'demo-cash'});
+      add(m,1,'exp',1350,'Еда','Продукты',{src:'demo-cash'});
+      add(m,1,'exp',450,'Транспорт','Поездки',{src:'demo-cash'});
       add(m,16,'inc',25000,'Зарплата','Демо: аванс',{dst:'demo-cash'});
       add(m,5,'exp',26000,'Жильё','Аренда',{src:'demo-cash'});
       add(m,10,'exp',12000,'Другое','Кредит',{src:'demo-cash'});

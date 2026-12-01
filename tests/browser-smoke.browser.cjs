@@ -133,6 +133,12 @@ for(const [name,engine,width] of [['Chromium',chromium,390],['WebKit',webkit,360
   await page.locator('#bankResult').getByText('Нет новых операций для импорта.').waitFor();
   assert.equal(await page.locator('#bankImportBtn').isVisible(),false);
   await page.locator('#bankCancelBtn').click();
+  await page.locator('#tabSet').click();
+  await page.locator('button[data-more-panel="help"]').click();
+  await page.locator('#proDemoRefresh').click();
+  await page.locator('#proDashboard').waitFor();
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('kassa_pro_v2_demo')).txs.some(t=>t.ref==='synthetic-unique')),false);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('kassa_pro_v2')),raw);
   await page.locator('#proDemoBadge').click();
   await page.locator('#proDashboard').waitFor();
   assert.equal(await page.evaluate(()=>localStorage.getItem('kassa_pro_v2')),raw);
