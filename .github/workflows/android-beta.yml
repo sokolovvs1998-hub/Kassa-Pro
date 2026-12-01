@@ -2,14 +2,6 @@ name: Kassa PRO 3.0 Beta
 on:
   push:
     branches: [develop/v3]
-    paths:
-      - 'android/**'
-      - 'index.html'
-      - 'src/**'
-      - 'tests/**'
-      - 'scripts/verify-beta-signature.cjs'
-      - 'android/beta-signing-key.enc'
-      - '.github/workflows/android-beta.yml'
   workflow_dispatch:
 permissions:
   contents: read

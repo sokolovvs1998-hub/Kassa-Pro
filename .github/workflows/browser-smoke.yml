@@ -2,7 +2,6 @@ name: Browser smoke tests
 on:
   push:
     branches: [develop/v3]
-    paths: ['index.html','src/**','ui/**','scripts/build-react-preview.cjs','scripts/build-ios-preview.cjs','tests/browser-smoke.browser.cjs','.github/workflows/browser-smoke.yml']
   pull_request:
     branches: [develop/v3]
 permissions:

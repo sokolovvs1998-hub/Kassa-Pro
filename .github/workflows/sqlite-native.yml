@@ -2,7 +2,6 @@ name: Native SQLite instrumentation
 on:
   push:
     branches: [develop/v3]
-    paths: ['android/**','index.html','src/**','.github/workflows/sqlite-native.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -50,7 +49,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: cd android && gradle --no-daemon --offline connectedDebugAndroidTest
+          script: cd android && gradle --no-daemon connectedDebugAndroidTest
       - uses: actions/upload-artifact@v4
         if: always()
         with:

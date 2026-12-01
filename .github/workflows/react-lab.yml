@@ -2,7 +2,6 @@ name: React UI laboratory
 on:
   push:
     branches: [develop/v3]
-    paths: ['ui/**','scripts/build-react-preview.cjs','scripts/build-ios-preview.cjs','index.html','src/**','.github/workflows/react-lab.yml']
 permissions:
   contents: read
 jobs:
