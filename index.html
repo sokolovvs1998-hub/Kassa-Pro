@@ -1064,6 +1064,14 @@ body[data-font=xl] .pro-year-months button{grid-template-columns:minmax(0,1fr)}
 body[data-font=xl] .pro-year-months button strong{overflow-wrap:anywhere}
 @media(prefers-reduced-motion:no-preference){.annual-chart .ycol{transition:background-color .15s}.annual-chart .ycol:active{background:var(--sav-bg)}}
 
+
+/* Native backup receipt: no changes to ledger or widget storage. */
+#backupReminder[hidden],#backupReceiptStatus[hidden]{display:none!important}
+.backup-reminder{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin:12px 0}
+.backup-reminder>div{flex:1;min-width:0}.backup-reminder strong{font-size:15px}.backup-reminder .pro-caption{margin-top:4px}.backup-reminder button{flex:none}
+#backupReceiptStatus{margin:0 0 12px;padding:12px;border-radius:14px;background:var(--bg)}
+@media(max-width:350px){.backup-reminder{flex-wrap:wrap}.backup-reminder button{width:100%}}
+body[data-font=xl] .backup-reminder strong{font-size:18px}
 </style>
 </head>
 <body>
@@ -1097,6 +1105,7 @@ body[data-font=xl] .pro-year-months button strong{overflow-wrap:anywhere}
 <main>
   <div id="monthView">
     <section class="pro-panel" id="proDashboard" aria-label="Финансовый обзор"></section><div id="toolPageHeader" class="more-page-head" hidden><button type="button" id="toolBack">‹ Все разделы</button><h2 id="toolPageTitle"></h2></div>
+    <div id="backupReminder" class="backup-reminder" hidden><div><strong>Сохрани резервную копию</strong><p id="backupReminderText" class="pro-caption"></p></div><button type="button" class="pro-switch" id="backupReminderOpen">Сохранить</button></div>
     <div id="dueBox"></div>
 
     <h2 data-sec="tpl" data-tool="tpl">Быстрые траты <span class="h-btns"><button id="tplBtn">настроить</button></span></h2>
@@ -1190,7 +1199,7 @@ body[data-font=xl] .pro-year-months button strong{overflow-wrap:anywhere}
     </div>
     <p class="hint">Инструкция по импорту доступна в справочном центре.</p>
 <h2>Правила категорий</h2><div class="card" id="proCategoryRules"></div></section>
-<section class="more-panel" data-more-section="data" hidden><h2>Данные</h2>
+<section class="more-panel" data-more-section="data" hidden><h2>Данные</h2><p id="backupReceiptStatus" class="pro-caption" hidden></p>
     <div class="backup">
       <button id="exportBtn">↓ Создать резервную копию</button><button id="exportEncryptedBtn">Защищённая копия с паролем</button>
       <button id="importBtn">↑ Восстановить из копии</button><button id="restoreCheckpointBtn" hidden>Вернуть предыдущее состояние</button>
@@ -1742,6 +1751,7 @@ function render(){
   try{renderView();attachMiniHelp();}finally{activeTxIndex=null;}
 }
 function renderView(){
+  refreshBackupReceipt();
   document.body.classList.toggle('kassa-demo',DEMO_MODE);
   $("proModeTag").textContent=DB.settings.proSimple?"ПРОСТОЙ РЕЖИМ":"РАСШИРЕННЫЙ РЕЖИМ";
   document.body.dataset.font=DB.settings.proFont||'normal';
@@ -3545,9 +3555,29 @@ $('nextM').onclick = () => {
 };
 
 // ============ ДАННЫЕ ============
-function download(name, content, mime){
+function refreshBackupReceipt(){
+  const reminder=$('backupReminder'),status=$('backupReceiptStatus'),native=window.KassaAndroid;
+  reminder.hidden=true;status.hidden=true;
+  if(DEMO_MODE||typeof native?.lastBackupSavedAt!=='function')return;
+  let last=0;
+  try{if(!native.familyUpdatesAvailable())return;last=Number(native.lastBackupSavedAt());}catch(e){return;}
+  const now=Date.now(),valid=Number.isFinite(last)&&last>0&&last<=now;
+  const age=valid?Math.floor((now-last)/86400000):null;
+  status.hidden=false;
+  status.textContent=valid?'Последний подтверждённый экспорт: '+new Date(last).toLocaleDateString('ru-RU')+'. Проверь, что файл доступен вне приложения.':'Подтверждённых внешних копий пока нет. Локальные страховочные копии не заменяют файл.';
+  const hasData=DB.txs.length||DB.accounts.length||DB.plans.length||Number(DB.settings.handStart)!==0||proDebts().length||(DB.settings.proCreditLines||[]).length;
+  reminder.hidden=!(viewMode==='month'&&proPage==='home'&&hasData&&(!valid||age>=14));
+  $('backupReminderText').textContent=valid?'С последнего экспорта прошло '+age+' дн.':'Сохрани историю отдельным файлом на случай потери телефона.';
+  $('backupReminderOpen').onclick=()=>openMore('data');
+}
+window.proRefreshBackupReceipt=refreshBackupReceipt;
+function download(name, content, mime,fullBackup=false){
   if(typeof content!=='string')content=String(content);
-  if(window.KassaAndroid&&typeof window.KassaAndroid.exportText==='function'){window.KassaAndroid.exportText(name,content,mime);return;}
+  if(window.KassaAndroid&&typeof window.KassaAndroid.exportText==='function'){
+    if(fullBackup&&!DEMO_MODE&&typeof window.KassaAndroid.exportBackupText==='function')window.KassaAndroid.exportBackupText(name,content,mime);
+    else window.KassaAndroid.exportText(name,content,mime);
+    return;
+  }
   const blob = new Blob([content], {type:mime});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -3577,7 +3607,7 @@ $('exportEncryptedBtn').onclick=async()=>{
   if(!globalThis.crypto?.subtle){alert('Защищённая копия недоступна: нужен безопасный HTTPS-контекст.');return;}
   const password=await askBackupPassword(true);if(password===null)return;
   const btn=$('exportEncryptedBtn');btn.disabled=true;btn.textContent='Шифрование…';
-  try{const data=await KassaFinance.encryptBackup(DB,password);download('kassa-pro-protected-'+proISO(new Date())+'.kassa',JSON.stringify(data),'application/json');}catch(e){alert('Не удалось создать защищённую копию: '+e.message);}finally{btn.disabled=false;btn.textContent='Защищённая копия с паролем';}
+  try{const data=await KassaFinance.encryptBackup(DB,password);download('kassa-pro-protected-'+proISO(new Date())+'.kassa',JSON.stringify(data),'application/json',true);}catch(e){alert('Не удалось создать защищённую копию: '+e.message);}finally{btn.disabled=false;btn.textContent='Защищённая копия с паролем';}
 };
 $('restoreCheckpointBtn').onclick=()=>{
   try{const raw=storage.checkpoint();if(raw===null)throw Error('Предыдущее состояние недоступно');const next=load(raw);
@@ -3587,7 +3617,7 @@ $('restoreCheckpointBtn').onclick=()=>{
 };
 $('exportBtn').onclick = () =>
   download('kassa-pro-backup-'+new Date().toISOString().slice(0,10)+'.json',
-    JSON.stringify(DB,null,2), 'application/json');
+    JSON.stringify(DB,null,2), 'application/json',true);
 
 function exportTransactions(txs,filename){
   const types={inc:'Доход',exp:'Расход',save:'В накопления',take:'Из накоплений',invest:'В инвестиции',divest:'Из инвестиций',move:'Перевод'};

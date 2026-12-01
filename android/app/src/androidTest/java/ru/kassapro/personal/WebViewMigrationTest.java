@@ -44,6 +44,7 @@ public class WebViewMigrationTest {
         fixtureAllowed = true;
         context.deleteDatabase("kassa_finance.db");
         context.getSharedPreferences("kassa_security",Context.MODE_PRIVATE).edit().clear().commit();
+        context.getSharedPreferences("kassa_backup_receipt",Context.MODE_PRIVATE).edit().clear().commit();
     }
     @After public void cleanup() {
         if(fixtureAllowed) context.deleteDatabase("kassa_finance.db");
@@ -97,11 +98,31 @@ public class WebViewMigrationTest {
         }
         fail("MainActivity did not load finance UI");
     }
+    @Test public void receiptRequiresSuccessfulFullBackupClose() throws Exception {
+        android.content.SharedPreferences prefs=context.getSharedPreferences("kassa_backup_receipt",Context.MODE_PRIVATE);
+        java.io.ByteArrayOutputStream ok=new java.io.ByteArrayOutputStream();
+        BackupReceipt.write(ok,"копия",prefs,100);
+        assertEquals("копия",ok.toString("UTF-8"));
+        assertEquals(100L,prefs.getLong("last_saved_at",0));
+        BackupReceipt.write(new java.io.ByteArrayOutputStream(),"CSV",prefs,0);
+        assertEquals(100L,prefs.getLong("last_saved_at",0));
+        try{
+            BackupReceipt.write(new java.io.ByteArrayOutputStream(){
+                @Override public void close() throws java.io.IOException {throw new java.io.IOException("close failed");}
+            },"failed",prefs,200);
+            fail("Expected close failure");
+        }catch(java.io.IOException expected){}
+        assertEquals(100L,prefs.getLong("last_saved_at",0));
+    }
     @Test public void actualWebViewMigratesOnceAndRestartsWithoutDataLoss() throws Exception {
         seedWebView();
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
             ready(scenario);
             assertEquals("true",evaluate(scenario,"KassaAndroid.sqliteEnabled()"));
+            assertEquals("0",evaluate(scenario,"KassaAndroid.lastBackupSavedAt()"));
+            assertEquals("false",evaluate(scenario,"document.getElementById('backupReminder').hidden"));
+            assertEquals("true",evaluate(scenario,"(function(){document.getElementById('backupReminderOpen').click();return !document.getElementById('backupReceiptStatus').hidden;})()"));
+            assertEquals("true",evaluate(scenario,"(function(){document.getElementById('tabMonth').click();return !document.getElementById('backupReminder').hidden;})()"));
             assertEquals(ORIGINAL,new JSONTokener(evaluate(scenario,"localStorage.getItem("+JSONObject.quote(KEY)+")")).nextValue());
             try(FinanceSnapshotStore store=new FinanceSnapshotStore(context)){
                 JSONObject snapshot=new JSONObject(store.read(KEY));

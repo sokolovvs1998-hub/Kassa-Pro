@@ -50,6 +50,8 @@ public class MainActivity extends Activity {
     }
     private ValueCallback<Uri[]> chooser;
     private String pendingText;
+    private long pendingBackupAt;
+    private android.content.SharedPreferences backupReceipt(){return getSharedPreferences("kassa_backup_receipt",MODE_PRIVATE);}
     private static final String HOME="https://appassets.androidplatform.net/assets/index.html";
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
@@ -115,16 +117,41 @@ public class MainActivity extends Activity {
             @JavascriptInterface public boolean securityEnabled(){return security().getBoolean("enabled",false);}
             @JavascriptInterface public boolean securityAvailable(){return authAvailable();}
             @JavascriptInterface public void setSecurity(boolean enabled){runOnUiThread(()->authenticate(false,enabled));}
-            @JavascriptInterface public void exportText(String name,String text,String mime){
-                runOnUiThread(()->{if(pendingText!=null)return;pendingText=text;Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(mime.startsWith("text/csv")?"text/csv":"application/json");i.putExtra(Intent.EXTRA_TITLE,name);try{startActivityForResult(i,11);}catch(Exception e){pendingText=null;Toast.makeText(MainActivity.this,"Не удалось открыть сохранение",Toast.LENGTH_LONG).show();}});
-            }
+            @JavascriptInterface public long lastBackupSavedAt(){return sqliteBeta()?backupReceipt().getLong("last_saved_at",0):0;}
+            @JavascriptInterface public void exportBackupText(String name,String text,String mime){openExport(name,text,mime,sqliteBeta());}
+            @JavascriptInterface public void exportText(String name,String text,String mime){openExport(name,text,mime,false);}
         },"KassaAndroid");
         if(security().getBoolean("enabled",false))authenticate(true,true);else web.loadUrl(HOME);
+    }
+    private void openExport(String name,String text,String mime,boolean fullBackup){
+        runOnUiThread(()->{
+            if(pendingText!=null){Toast.makeText(this,"Завершите предыдущее сохранение",Toast.LENGTH_SHORT).show();return;}
+            pendingText=text;
+            pendingBackupAt=fullBackup?System.currentTimeMillis():0;
+            Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType(mime.startsWith("text/csv")?"text/csv":"application/json");
+            i.putExtra(Intent.EXTRA_TITLE,name);
+            try{startActivityForResult(i,11);}catch(Exception e){
+                pendingText=null;pendingBackupAt=0;
+                Toast.makeText(this,"Не удалось открыть сохранение",Toast.LENGTH_LONG).show();
+            }
+        });
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         if(request==10&&chooser!=null){chooser.onReceiveValue(result==RESULT_OK&&data!=null&&data.getData()!=null?new Uri[]{data.getData()}:null);chooser=null;}
-        if(request==11){String text=pendingText;pendingText=null;if(result==RESULT_OK&&data!=null&&data.getData()!=null&&text!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"w")){if(out==null)throw new Exception();out.write(text.getBytes(StandardCharsets.UTF_8));Toast.makeText(this,"Файл сохранён",Toast.LENGTH_SHORT).show();}catch(Exception e){Toast.makeText(this,"Ошибка сохранения файла",Toast.LENGTH_LONG).show();}}}
+        if(request==11){
+            String text=pendingText;long backupAt=pendingBackupAt;
+            pendingText=null;pendingBackupAt=0;
+            if(result==RESULT_OK&&data!=null&&data.getData()!=null&&text!=null){
+                try{
+                    BackupReceipt.write(getContentResolver().openOutputStream(data.getData(),"wt"),text,backupReceipt(),backupAt);
+                    Toast.makeText(this,"Файл сохранён",Toast.LENGTH_SHORT).show();
+                    if(web!=null)web.evaluateJavascript("window.proRefreshBackupReceipt && window.proRefreshBackupReceipt()",null);
+                }catch(Exception e){Toast.makeText(this,"Не удалось подтвердить сохранение файла",Toast.LENGTH_LONG).show();}
+            }
+        }
     }
     @Override protected void onDestroy(){
         if(web!=null){web.removeJavascriptInterface("KassaAndroid");web.stopLoading();web.destroy();web=null;}
