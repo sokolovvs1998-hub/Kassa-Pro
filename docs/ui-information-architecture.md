@@ -19,3 +19,6 @@ Widget settings use pointer-driven reorder on a grip, with a floating preview an
 
 ## Compact widgets and favorites
 Home cards can be collapsed individually with per-mode persisted preferences. The cash allocation separates current available cash, obligations, reserve and uncovered shortage, without adding future income. Favorite templates are pinnable, support income and expense, and prefill a transaction without writing until confirmation. Existing templates default to expense and unpinned.
+
+## Studio visual edition
+One visual system across the app: Kassa brand mark, screen-specific headings, a high-contrast portfolio hero, a quick privacy control, segmented flow tiles, unified spacing and surfaces, grouped ledger rows, planning/More directory, capital and analytics panels, redesigned sheets and navigation. All existing palettes are retained, Premium gets refreshed light/dark colors. No new storage keys or calculation changes. The CI captures actual mobile screens for visual review. Physical device review remains necessary.

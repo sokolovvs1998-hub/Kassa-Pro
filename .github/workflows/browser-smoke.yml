@@ -21,4 +21,10 @@ jobs:
       - run: npm --prefix ui install --no-audit --no-fund
       - run: npm --prefix ui run build
       - run: node scripts/build-react-preview.cjs
-      - run: KASSA_REACT_SMOKE=1 node --test tests/browser-smoke.browser.cjs
+      - run: KASSA_REACT_SMOKE=1 KASSA_STUDIO_SCREENSHOTS=1 node --test tests/browser-smoke.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-screen-review
+          path: artifacts/studio/
+          if-no-files-found: warn

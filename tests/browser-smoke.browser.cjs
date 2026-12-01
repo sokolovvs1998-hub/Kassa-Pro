@@ -357,3 +357,29 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
   assert.equal(await count(),before+1);
  }));
 }
+
+for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390]]){
+ test(name+' Studio visual edition fits all screens and retains controls',async()=>withPage(engine,width,async(page,base)=>{
+  await page.goto(base+'?demo=1');
+  const folder=path.join(root,'artifacts','studio');
+  if(process.env.KASSA_STUDIO_SCREENSHOTS==='1')await fs.mkdir(folder,{recursive:true});
+  for(const [tab,title] of [['tabMonth','Обзор'],['tabHistory','История'],['tabYear','Аналитика'],['tabCap','Планы'],['tabSet','Ещё']]){
+   await page.locator('#'+tab).click();
+   assert.equal(await page.locator('#screenTitle').innerText(),title);
+   const fit=await page.evaluate(()=>{const s=document.querySelector('#proScroll'),n=document.querySelector('.mode-tabs');return s.scrollWidth<=s.clientWidth+1&&s.getBoundingClientRect().bottom<=n.getBoundingClientRect().top+1;});
+   assert.ok(fit,tab+' width and navigation');
+   if(process.env.KASSA_STUDIO_SCREENSHOTS==='1')await page.screenshot({path:path.join(folder,name+'-'+tab+'.png'),animations:'disabled'});
+  }
+  await page.locator('#tabMonth').click();
+  await page.locator('#screenPrivacy').click();
+  assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('pro-privacy')),true);
+  await page.locator('#screenPrivacy').click();
+  await page.locator('#proAdd').click();
+  assert.equal(await page.locator('#amount').isVisible(),true);
+  if(process.env.KASSA_STUDIO_SCREENSHOTS==='1')await page.screenshot({path:path.join(folder,name+'-entry.png'),animations:'disabled'});
+  await page.locator('#cancelBtn').click();
+  await page.locator('#themeBtn').click();
+  assert.ok(['light','dark'].includes(await page.locator('html').getAttribute('data-scheme')));
+  if(process.env.KASSA_STUDIO_SCREENSHOTS==='1')await page.screenshot({path:path.join(folder,name+'-alternate-theme.png'),animations:'disabled'});
+ }));
+}
