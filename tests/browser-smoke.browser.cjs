@@ -100,12 +100,16 @@ for(const [name,engine,width] of [['Chromium',chromium,390],['WebKit',webkit,360
   }
   await page.locator('#tabSet').click();
   await page.locator('button[data-more-panel="widgets"]').click();
-  await page.locator('#widget-plans-credit').selectOption('off');
+  await page.locator('#widgetPlanShortcut').click();
+  await page.locator('#widget-plans-credit').uncheck();
+  await page.locator('#widgetDone').click();
   await page.locator('#tabCap').click();
   assert.equal(await page.locator('#proCreditCenter').isVisible(),false);
   await page.locator('#tabSet').click();
   await page.locator('button[data-more-panel="widgets"]').click();
-  await page.locator('#widget-plans-credit').selectOption('on');
+  await page.locator('#widgetPlanShortcut').click();
+  await page.locator('#widget-plans-credit').check();
+  await page.locator('#widgetDone').click();
   await page.locator('#tabCap').click();
   await page.locator('#proCreditCenter').waitFor();
   await page.locator('#tabSet').click();
@@ -234,7 +238,19 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
   }
   await page.locator('#tabMonth').click();
   await page.locator('#proDashboard .v3-widget-customize').click();
-  assert.equal(await page.locator('#proWidgetOrder').isVisible(),true);
+  assert.equal(await page.locator('#widgetWrap').isVisible(),true);
+  await page.locator('#widget-home-budget').uncheck();
+  assert.equal(await page.locator('#proBudget').isVisible(),false);
+  await page.locator('#widget-home-budget').check();
+  assert.equal(await page.locator('#proBudget').isVisible(),true);
+  await page.locator('#widgetDone').click();
+  await page.locator('#proBudget [data-help="proBudget"]').click();
+  assert.equal(await page.locator('#miniHelpWrap').isVisible(),true);
+  assert.ok((await page.locator('#miniHelpExample').innerText()).includes('20 000'));
+  await page.locator('#miniHelpFull').click();
+  assert.equal(await page.locator('#faqWrap').isVisible(),true);
+  assert.ok(await page.locator('#faqWrap details:visible').count()>0);
+  await page.locator('#faqCancelBtn').click();
   await page.locator('#tabSet').click();
   await page.locator('button[data-more-panel="help"]').click();
   await page.locator('#faqBtn').click();

@@ -7,3 +7,6 @@ Overview shows calendar, nearest payments and optional credit overview. Separate
 
 ## Web safe area and user manual
 Browser and Android use a scroll container and a separate bottom navigation row. On web the container follows dynamic/visual viewport height; the bottom bar reserves its own height and safe-area space. Browser regression tests check layout on every tab at three viewport heights. The in-app guide has 45 questions with topic filters, search and direct links. Actual iPhone in-app browser still needs device verification.
+
+## Context help and widget customization
+Widget visibility and ordering share a local modal opened from Home or Plans. More offers only shortcuts to the same modal. The UI has two-state switches; existing automatic defaults are retained internally until an explicit choice, and reset restores defaults. Planning reorder operates within the selected group. Context help uses a small question-mark action, a short explanation, worked example and a link into searchable full FAQ. No data migration is needed.
