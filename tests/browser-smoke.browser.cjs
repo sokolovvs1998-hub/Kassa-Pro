@@ -383,3 +383,18 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
   if(process.env.KASSA_STUDIO_SCREENSHOTS==='1')await page.screenshot({path:path.join(folder,name+'-alternate-theme.png'),animations:'disabled'});
  }));
 }
+
+for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390]]){
+ test(name+' annual analytics charts precede month list and allow keyboard drilldown',async()=>withPage(engine,width,async(page,base)=>{
+  await page.goto(base+'?demo=1');
+  await page.locator('#tabYear').click();
+  assert.equal(await page.locator('#ybars button.ycol').count(),12);
+  assert.equal(await page.locator('#sbars button.ycol').count(),12);
+  assert.ok(await page.evaluate(()=>Boolean(document.querySelector('#ybars').compareDocumentPosition(document.querySelector('#proYearMonths')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+  const before=await page.evaluate(()=>JSON.parse(localStorage.getItem('kassa_pro_v2_demo')).txs);
+  await page.locator('#ybars button').first().focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#screenTitle').innerText(),'Обзор');
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('kassa_pro_v2_demo')).txs),before);
+ }));
+}

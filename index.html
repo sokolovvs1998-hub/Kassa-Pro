@@ -1038,6 +1038,32 @@ body[data-font=xl] .pro-block h3,body[data-font=xl] .more-entry-text strong{font
 @media(min-width:700px){header{padding-inline:26px}main,body:not(.kassa-android) main{padding-inline:24px}.pro-block h3,body.pro-home #proDashboard .pro-block h3{font-size:19px}}
 @media(prefers-reduced-motion:no-preference){.more-entry,.favorite-tile,.plan-section-nav button,.tx,.widget-grip{transition:background-color .15s,border-color .15s,color .15s}.more-entry:active,.favorite-tile:active,.day-group .tx:active{background:var(--sav-bg)}}
 
+
+/* Studio: accessible annual overview, large text and clear category shares. */
+.annual-chart-hint{margin-bottom:14px}
+.annual-chart{position:relative;gap:3px;background:repeating-linear-gradient(to top,var(--line) 0,var(--line) 1px,transparent 1px,transparent 25%);border-bottom:1px solid var(--line)}
+.annual-chart .ycol{background:transparent;border:0;padding:0 1px;min-width:0;border-radius:6px;appearance:none;cursor:pointer}
+.annual-chart .ycol.cur{background:var(--sav-bg)}
+.annual-chart .ycol:focus-visible{outline:2px solid var(--sav);outline-offset:-2px}
+.annual-chart .ycol i{min-height:0;max-width:16px}
+.annual-labels{gap:3px}
+.annual-labels span{font-size:clamp(8px,2.4vw,11px);min-width:0;white-space:nowrap}
+.annual-category-list{display:grid;gap:14px}
+.annual-category{display:grid;gap:7px;min-width:0}
+.annual-category-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:14px}
+.annual-category-top strong{min-width:0;overflow-wrap:anywhere;font-weight:600}
+.annual-category-top b{font-variant-numeric:tabular-nums;font-weight:700;overflow-wrap:anywhere;max-width:100%}
+.annual-category-share{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.annual-category-track{height:8px;border-radius:6px;background:var(--bg);overflow:hidden;flex:1;min-width:0}
+.annual-category-track i{height:100%;display:block;background:var(--sav);border-radius:6px}
+.pro-privacy .annual-category-track{filter:blur(5px)}
+body[data-font=large] .annual-category-top,body[data-font=large] .pro-year-months small{font-size:15px}
+body[data-font=xl] .annual-category-top,body[data-font=xl] .pro-year-months small{font-size:17px}
+body[data-font=xl] .annual-category-share{font-size:15px}
+body[data-font=xl] .pro-year-months button{grid-template-columns:minmax(0,1fr)}
+body[data-font=xl] .pro-year-months button strong{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){.annual-chart .ycol{transition:background-color .15s}.annual-chart .ycol:active{background:var(--sav-bg)}}
+
 </style>
 </head>
 <body>
@@ -1121,20 +1147,20 @@ body[data-font=xl] .pro-block h3,body[data-font=xl] .more-entry-text strong{font
 
   <div id="yearView" style="display:none">
     <section id="proYearSummary" class="pro-year-summary"></section>
-    <h2>Месяцы · подробно</h2><div id="proYearMonths" class="pro-year-months"></div><section id="proCompare" class="pro-block"></section>
     <h2>Доходы и расходы по месяцам</h2>
     <div class="card">
-      <div class="ybars" id="ybars"></div>
-      <div class="ylabels"><span>Я</span><span>Ф</span><span>М</span><span>А</span><span>М</span><span>И</span><span>И</span><span>А</span><span>С</span><span>О</span><span>Н</span><span>Д</span></div>
+      <p class="pro-caption annual-chart-hint">Нажми на столбик, чтобы открыть месяц.</p><div class="ybars annual-chart" id="ybars" aria-label="Доходы и расходы по месяцам"></div>
+      <div class="ylabels annual-labels" aria-hidden="true"><span>Янв</span><span>Фев</span><span>Мар</span><span>Апр</span><span>Май</span><span>Июн</span><span>Июл</span><span>Авг</span><span>Сен</span><span>Окт</span><span>Ноя</span><span>Дек</span></div>
       <div class="legend">
         <span><i style="background:var(--inc)"></i>Доходы</span>
         <span><i style="background:var(--exp)"></i>Расходы</span>
       </div>
     </div>
+    <h2>Месяцы · подробно</h2><div id="proYearMonths" class="pro-year-months"></div><section id="proCompare" class="pro-block"></section>
     <h2>Отложено по месяцам</h2>
     <div class="card">
-      <div class="ybars" id="sbars" style="height:110px"></div>
-      <div class="ylabels"><span>Я</span><span>Ф</span><span>М</span><span>А</span><span>М</span><span>И</span><span>И</span><span>А</span><span>С</span><span>О</span><span>Н</span><span>Д</span></div>
+      <p class="pro-caption annual-chart-hint">Суммы за каждый месяц; красный цвет — взято больше, чем отложено.</p><div class="ybars annual-chart" id="sbars" style="height:110px" aria-label="Накопления по месяцам"></div>
+      <div class="ylabels annual-labels" aria-hidden="true"><span>Янв</span><span>Фев</span><span>Мар</span><span>Апр</span><span>Май</span><span>Июн</span><span>Июл</span><span>Авг</span><span>Сен</span><span>Окт</span><span>Ноя</span><span>Дек</span></div>
       <div class="legend">
         <span><i style="background:var(--sav)"></i>Отложено в копилки и инвестиции</span>
         <span><i style="background:var(--exp)"></i>Взято больше, чем отложено</span>
@@ -2767,10 +2793,10 @@ function renderYear(){
   const now = new Date();
   $('ybars').innerHTML = mi.map((v,k)=>{
     const cur = viewYear===now.getFullYear() && k===now.getMonth();
-    return `<div class="ycol ${cur?'cur':''}" data-m="${k}" title="${MONTHS[k]}">
-      <i class="yi" style="height:${Math.round(v/max*100)}%"></i>
-      <i class="ye" style="height:${Math.round(me[k]/max*100)}%"></i>
-    </div>`;
+    return `<button type="button" class="ycol ${cur?'cur':''}" data-m="${k}" aria-label="${esc('Открыть месяц: '+MONTHS[k]+' '+viewYear)}">
+      <i class="yi" aria-hidden="true" style="height:${v/max*100}%;${v===0?'display:none':''}"></i>
+      <i class="ye" aria-hidden="true" style="height:${me[k]/max*100}%;${me[k]===0?'display:none':''}"></i>
+    </button>`;
   }).join('');
   $('ybars').querySelectorAll('.ycol').forEach(c => c.onclick = () => {
     viewMonth = +c.dataset.m; proPage='home'; viewMode='month'; render();
@@ -2781,9 +2807,9 @@ function renderYear(){
   const smax = Math.max(...mp.map(Math.abs), 1);
   $('sbars').innerHTML = mp.map((v,k)=>{
     const cur = viewYear===now.getFullYear() && k===now.getMonth();
-    return `<div class="ycol ${cur?'cur':''}" data-m="${k}" title="${MONTHS[k]}: ${signFmt(v)}">
-      <i class="ys" style="height:${Math.round(Math.abs(v)/smax*100)}%;background:${v>=0?'var(--sav)':'var(--exp)'}"></i>
-    </div>`;
+    return `<button type="button" class="ycol ${cur?'cur':''}" data-m="${k}" aria-label="${esc('Открыть месяц: '+MONTHS[k]+' '+viewYear)}">
+      <i class="ys" aria-hidden="true" style="height:${Math.abs(v)/smax*100}%;background:${v>=0?'var(--sav)':'var(--exp)'};${v===0?'display:none':''}"></i>
+    </button>`;
   }).join('');
   $('sbars').querySelectorAll('.ycol').forEach(c => c.onclick = () => {
     viewMonth = +c.dataset.m; proPage='home'; viewMode='month'; render();
@@ -2791,10 +2817,12 @@ function renderYear(){
   });
 
   const cats = Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
-  $('yearCats').innerHTML = cats.length
-    ? `<div class="yrows">` + cats.map(([c,s])=>
-        `<div class="yrow"><b>${esc(c)}</b><span class="num">${fmt(s)}</span></div>`).join('') + `</div>`
-    : `<div class="plans-empty">За этот год расходов нет.</div>`;
+  $('yearCats').innerHTML = yearExp>0
+    ? '<div class="annual-category-list">'+cats.filter(([,s])=>s>0).map(([c,s])=>{
+        const pct=s/yearExp*100;
+        return '<div class="annual-category"><div class="annual-category-top"><strong>'+esc(c)+'</strong><b class="num pro-sensitive">'+esc(fmt(s))+'</b></div><div class="annual-category-share"><div class="annual-category-track" aria-hidden="true"><i style="width:'+Math.min(100,pct)+'%"></i></div><span class="pro-sensitive">'+esc(new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(pct))+'%</span></div></div>';
+      }).join('')+'</div>'
+    : '<div class="plans-empty">За этот год расходов нет.</div>';
 
   const yTx = DB.txs.filter(t => new Date(t.date+'T00:00').getFullYear()===viewYear);
   const yInc = yTx.filter(t=>t.type==='inc').reduce((s,t)=>s+t.sum,0);

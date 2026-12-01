@@ -22,3 +22,6 @@ Home cards can be collapsed individually with per-mode persisted preferences. Th
 
 ## Studio visual edition
 One visual system across the app: Kassa brand mark, screen-specific headings, a high-contrast portfolio hero, a quick privacy control, segmented flow tiles, unified spacing and surfaces, grouped ledger rows, planning/More directory, capital and analytics panels, redesigned sheets and navigation. All existing palettes are retained, Premium gets refreshed light/dark colors. No new storage keys or calculation changes. The CI captures actual mobile screens for visual review. Physical device review remains necessary.
+
+## Studio analytics polish
+Annual flow chart is above the detailed month list; both annual charts use native keyboard-operable buttons, three-letter month labels and hide zero-value bars. Year categories show exact recorded totals with proportional share bars. Larger fonts retain wrapping and readable category values. Existing ledger calculations and storage keys are untouched. Browser tests cover drilldown and preservation of transactions.
