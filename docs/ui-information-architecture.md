@@ -4,3 +4,6 @@ More is a directory, not another dashboard. Group tools by money/planning, data,
 
 ## Planning workspace
 Overview shows calendar, nearest payments and optional credit overview. Separate forecast, goals, subscriptions and credit pages preserve the saved order within each section. Explicit navigation opens tools with automatic visibility even when no records exist; widgets switched off are respected. This does not change calculation, account data or saved transactions.
+
+## Web safe area and user manual
+Browser and Android use a scroll container and a separate bottom navigation row. On web the container follows dynamic/visual viewport height; the bottom bar reserves its own height and safe-area space. Browser regression tests check layout on every tab at three viewport heights. The in-app guide has 45 questions with topic filters, search and direct links. Actual iPhone in-app browser still needs device verification.

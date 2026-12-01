@@ -212,3 +212,39 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
   assert.equal(await page.locator('#proFont').isVisible(),false);
  }));
 }
+
+for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390]]){
+ test(name+' navigation never covers final controls at mobile viewport heights',async()=>withPage(engine,width,async(page,base)=>{
+  await page.goto(base+'?demo=1');
+  for(const height of [844,620,480]){
+    await page.setViewportSize({width,height});
+    for(const [tab,target] of [['tabMonth','#proDashboard .v3-widget-customize'],['tabHistory','#history'],['tabYear','#yearCats'],['tabCap','#proPlanning .v3-widget-customize'],['tabSet','#moreMenu [data-more-panel="diagnostics"]']]){
+      await page.locator('#'+tab).click();await page.locator(target).waitFor();
+      const bounds=await page.evaluate(selector=>{
+        const sc=document.querySelector('#proScroll'),nav=document.querySelector('.mode-tabs'),el=document.querySelector(selector);
+        sc.scrollTop=sc.scrollHeight;
+        const a=sc.getBoundingClientRect(),b=nav.getBoundingClientRect(),c=el.getBoundingClientRect();
+        return {contentBottom:a.bottom,navTop:b.top,navBottom:b.bottom,lastBottom:c.bottom,viewport:window.visualViewport?.height||innerHeight,scrollY:window.scrollY};
+      },target);
+      assert.ok(bounds.contentBottom<=bounds.navTop+1,JSON.stringify(bounds));
+      assert.ok(bounds.navBottom<=bounds.viewport+1,JSON.stringify(bounds));
+      assert.ok(bounds.lastBottom<=bounds.navTop+1,JSON.stringify(bounds));
+      assert.equal(bounds.scrollY,0);
+    }
+  }
+  await page.locator('#tabMonth').click();
+  await page.locator('#proDashboard .v3-widget-customize').click();
+  assert.equal(await page.locator('#proWidgetOrder').isVisible(),true);
+  await page.locator('#tabSet').click();
+  await page.locator('button[data-more-panel="help"]').click();
+  await page.locator('#faqBtn').click();
+  assert.ok(await page.locator('#faqWrap details').count()>=35);
+  await page.locator('#faqTopics button').filter({hasText:'Кредиты'}).click();
+  assert.equal(await page.locator('#faqWrap details:visible').count(),4);
+  await page.locator('#faqSearch').fill('досрочное');
+  assert.equal(await page.locator('#faqWrap details:visible').count(),1);
+  await page.locator('#faqWrap details:visible summary').click();
+  await page.locator('#faqWrap details:visible [data-faq-go="plan:credit"]').click();
+  assert.equal(await page.locator('#proLoanCalc').isVisible(),true);
+ }));
+}
