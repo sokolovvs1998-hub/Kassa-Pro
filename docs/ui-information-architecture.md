@@ -13,3 +13,6 @@ Widget visibility and ordering share a local modal opened from Home or Plans. Mo
 
 ## Daily workflow polish
 Home prioritizes two financial insights (warnings first), expandable additional hints, compact budget utilization and directly editable recent transactions. Transaction form keeps amount/type/account/category visible, with optional date/note/currency controls and a live summary. The edit uses a draft database and commits before closing; on failure the form stays open. Editing retains the originating screen and original record extension fields. No silent default account change.
+
+## Drag reorder
+Widget settings use pointer-driven reorder on a grip, with a floating preview and scrolling near the edge. A tap on the grip offers a position selector; keyboard arrows are also supported. Reordering a planning group changes only its existing slots. Cancelled gestures restore the prior order. Widget visibility is unchanged.

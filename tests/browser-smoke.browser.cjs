@@ -296,3 +296,36 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
   await page.locator('#cancelBtn').click();
  }));
 }
+
+for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390]]){
+ test(name+' widgets reorder by dragging and preserve order after reload',async()=>withPage(engine,width,async(page,base)=>{
+  await page.goto(base+'?demo=1');
+  await page.locator('#proDashboard .v3-widget-customize').click();
+  const rows=page.locator('#widgetRows [data-widget-row]');
+  const readOrder=()=>rows.evaluateAll(els=>els.map(el=>el.dataset.widgetRow));
+  const before=await readOrder();
+  const first=rows.first().locator('[data-widget-handle]'),third=rows.nth(2);
+  await first.scrollIntoViewIfNeeded();
+  const a=await first.boundingBox(),z=await third.boundingBox();
+  await page.mouse.move(a.x+a.width/2,a.y+a.height/2);
+  await page.mouse.down();
+  await page.mouse.move(z.x+20,z.y+z.height*.8,{steps:10});
+  await page.mouse.up();
+  const expected=[before[1],before[2],before[0],...before.slice(3)];
+  assert.deepEqual(await readOrder(),expected);
+  await page.locator('#widgetDone').click();
+  await page.reload();
+  await page.locator('#proDashboard .v3-widget-customize').click();
+  assert.deepEqual(await readOrder(),expected);
+  await rows.first().locator('[data-widget-handle]').focus();
+  await page.keyboard.press('ArrowDown');
+  assert.deepEqual(await readOrder(),[expected[1],expected[0],...expected.slice(2)]);
+  await rows.first().locator('[data-widget-handle]').click();
+  const select=rows.first().locator('[data-widget-position]');
+  assert.equal(await select.isVisible(),true);
+  await select.selectOption('2');
+  const now=await readOrder();
+  assert.equal(now[2],expected[1]);
+  await page.locator('#widgetDone').click();
+ }));
+}
