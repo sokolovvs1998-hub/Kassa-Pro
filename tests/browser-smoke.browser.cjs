@@ -91,14 +91,17 @@ for(const [name,engine,width] of [['Chromium',chromium,390],['WebKit',webkit,360
     assert.equal(await page.locator('#proHistoryFilters [data-filter="exp"]').getAttribute('aria-pressed'),'true');
   }
   await page.locator('#tabSet').click();
+  await page.locator('button[data-more-panel="widgets"]').click();
   await page.locator('#widget-plans-credit').selectOption('off');
   await page.locator('#tabCap').click();
   assert.equal(await page.locator('#proCreditCenter').isVisible(),false);
   await page.locator('#tabSet').click();
+  await page.locator('button[data-more-panel="widgets"]').click();
   await page.locator('#widget-plans-credit').selectOption('on');
   await page.locator('#tabCap').click();
   await page.locator('#proCreditCenter').waitFor();
   await page.locator('#tabSet').click();
+  await page.locator('button[data-more-panel="data"]').click();
   await page.locator('#exportEncryptedBtn').click();
   await page.locator('#backupPassword').fill('synthetic browser password');
   await page.locator('#backupPasswordRepeat').fill('synthetic browser password');
@@ -157,6 +160,7 @@ for(const [name,engine,width] of [['Chromium',chromium,390],['WebKit',webkit,360
   await other.goto(base);
   await other.locator('#proDashboard').waitFor();
   await other.locator('#tabSet').click();
+  await other.locator('button[data-more-panel="appearance"]').first().click();
   await other.locator('#proFont').selectOption('large');
   await page.locator('#storageWarning').waitFor();
   await page.locator('#storageRetry').click();
@@ -170,5 +174,27 @@ for(const [name,engine,width] of [['Chromium',chromium,390],['WebKit',webkit,360
   assert.equal(await page.locator('#storageWarning').isVisible(),false);
   assert.equal(await page.locator('body').getAttribute('data-font'),'large');
   await other.close();
+ }));
+}
+
+for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390]]){
+ test(name+' More directory and searchable help',async()=>withPage(engine,width,async(page,base)=>{
+  await page.goto(base+'?demo=1');
+  await page.locator('#tabSet').click();
+  assert.equal(await page.locator('#moreMenu').isVisible(),true);
+  assert.equal(await page.locator('#proFont').isVisible(),false);
+  await page.locator('button[data-more-tool="plans"]').click();
+  assert.equal(await page.locator('#plansList').isVisible(),true);
+  assert.equal(await page.locator('#sixForecast').isVisible(),false);
+  await page.locator('#toolBack').click();
+  await page.locator('button[data-more-panel="help"]').click();
+  await page.locator('#faqBtn').click();
+  await page.locator('#faqSearch').fill('заведомо отсутствующая фраза');
+  assert.equal(await page.locator('#faqEmpty').isVisible(),true);
+  await page.locator('#faqSearch').fill('импортировать выписку');
+  await page.locator('#faqWrap details:visible summary').first().click();
+  await page.locator('#faqWrap details:visible [data-faq-go="bank"]').click();
+  assert.equal(await page.locator('#bankBtn').isVisible(),true);
+  assert.equal(await page.locator('#proFont').isVisible(),false);
  }));
 }

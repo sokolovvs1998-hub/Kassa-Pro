@@ -359,7 +359,30 @@ body.pro-home #monthView>#dueBox{display:none}
 body.pro-ledger #proDashboard,body.pro-ledger #monthView>#dueBox{display:none}
 body.pro-ledger #monthView>h2:not([data-sec=proHistory]),body.pro-ledger #monthView>h2:not([data-sec=proHistory])+div{display:none!important}
 body.pro-ledger #monthView>h2[data-sec=proHistory],body.pro-ledger #monthView>h2[data-sec=proHistory]+div{display:block!important}
-body.pro-tools #proDashboard{display:none}
+body.pro-tools #proDashboard,body.pro-tools #dueBox{display:none}
+body.pro-tools #monthView>h2,body.pro-tools #monthView>h2+div{display:none!important}
+body.pro-tools[data-tool="plans"] #monthView>h2[data-tool="plans"],body.pro-tools[data-tool="plans"] #monthView>h2[data-tool="plans"]+div{display:block!important}
+body.pro-tools[data-tool="tpl"] #monthView>h2[data-tool="tpl"],body.pro-tools[data-tool="tpl"] #monthView>h2[data-tool="tpl"]+div{display:block!important}
+body.pro-tools[data-tool="subs"] #monthView>h2[data-tool="subs"],body.pro-tools[data-tool="subs"] #monthView>h2[data-tool="subs"]+div{display:block!important}
+body.pro-tools[data-tool="chart"] #monthView>h2[data-tool="chart"],body.pro-tools[data-tool="chart"] #monthView>h2[data-tool="chart"]+div{display:block!important}
+body.pro-tools[data-tool="cal"] #monthView>h2[data-tool="cal"],body.pro-tools[data-tool="cal"] #monthView>h2[data-tool="cal"]+div{display:block!important}
+body.pro-tools[data-tool="six"] #monthView>h2[data-tool="six"],body.pro-tools[data-tool="six"] #monthView>h2[data-tool="six"]+div{display:block!important}
+body.pro-tools[data-tool="advice"] #monthView>h2[data-tool="advice"],body.pro-tools[data-tool="advice"] #monthView>h2[data-tool="advice"]+div{display:block!important}
+body.pro-tools[data-tool="plans"] #dueBox{display:block}
+#moreMenu[hidden],#morePanelHeader[hidden],#toolPageHeader[hidden],.more-panel[hidden]{display:none!important}
+.more-intro{padding:20px;background:var(--card);border:1px solid var(--line);border-radius:22px;margin-bottom:20px}
+.more-intro h2{font-size:23px;margin:9px 0 6px;color:var(--ink);letter-spacing:-.03em}.more-intro p{font-size:14px;color:var(--ink2);line-height:1.55}
+.more-mode{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:16px;padding:8px 12px;border-radius:12px;background:var(--sav-bg);color:var(--sav);font-size:13px;font-weight:600}.more-mode button{border:0;background:none;color:inherit;font:inherit;min-height:44px}
+.more-group{margin:0 0 20px}.more-group h3{font-size:13px;color:var(--ink2);margin:0 0 9px;padding-left:4px;font-weight:600}
+.more-list{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.more-entry{appearance:none;display:flex;align-items:center;gap:12px;text-align:left;width:100%;min-height:76px;padding:12px;background:transparent;color:var(--ink);border:0;border-bottom:1px solid var(--line);font:inherit}
+.more-entry:last-child{border-bottom:0}.more-entry:active{background:var(--sav-bg)}.more-icon{width:42px;height:42px;flex:0 0 42px;border-radius:13px;background:var(--sav-bg);color:var(--sav);display:grid;place-items:center}
+.more-icon svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8}.more-entry-text{display:grid;gap:4px;flex:1;min-width:0}.more-entry-text strong{font-size:15px;line-height:1.35;overflow-wrap:anywhere}.more-entry-text small{font-size:12px;line-height:1.45;color:var(--ink2)}.more-chevron{color:var(--ink2);font-size:23px}
+.more-page-head{margin:0 0 16px}.more-page-head button{background:var(--card);color:var(--sav);border:1px solid var(--line);border-radius:12px;padding:8px 14px;min-height:44px;font:inherit;font-weight:600}.more-page-head h2{font-size:22px;color:var(--ink);margin:14px 0}
+body[data-font="large"] .more-entry-text strong{font-size:18px}body[data-font="xl"] .more-entry-text strong{font-size:20px}body[data-font="large"] .more-entry-text small,body[data-font="xl"] .more-entry-text small{font-size:15px}
+#faqWrap .faq-search{width:100%;min-height:48px;padding:12px;border-radius:12px;background:var(--bg);color:var(--ink);border:1px solid var(--line);font:inherit;margin:8px 0 14px;box-sizing:border-box}
+#faqWrap details{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}#faqWrap summary{font-weight:600;cursor:pointer;min-height:32px}
+#faqWrap details[hidden],#faqWrap .faq-group[hidden],#faqEmpty[hidden]{display:none!important}#faqWrap .faq-intro{color:var(--ink2);font-size:14px;line-height:1.5}#faqWrap details p{margin:8px 0;line-height:1.55;color:var(--ink2)}#faqWrap details button{min-height:44px}#faqWrap .faq-group{font-size:13px;color:var(--ink2);margin:16px 0 8px}
 body.pro-tools #monthView>h2[data-sec=proHistory],body.pro-tools #monthView>h2[data-sec=proHistory]+div{display:none!important}
 .pro-simple .pro-extra{display:none}
 /* PRO 2.3 settings and planning */
@@ -816,31 +839,31 @@ body.pro-privacy .v3-compare-bars{visibility:hidden}
 
 <main>
   <div id="monthView">
-    <section class="pro-panel" id="proDashboard" aria-label="Финансовый обзор"></section>
+    <section class="pro-panel" id="proDashboard" aria-label="Финансовый обзор"></section><div id="toolPageHeader" class="more-page-head" hidden><button type="button" id="toolBack">‹ Все разделы</button><h2 id="toolPageTitle"></h2></div>
     <div id="dueBox"></div>
 
-    <h2 data-sec="tpl">Быстрые траты <span class="h-btns"><button id="tplBtn">настроить</button></span></h2>
+    <h2 data-sec="tpl" data-tool="tpl">Быстрые траты <span class="h-btns"><button id="tplBtn">настроить</button></span></h2>
     <div class="chips" id="tplChips" style="padding:0 2px 2px"></div>
 
     <h2>Счета и копилки <span class="h-btns"><button id="addAccBtn">＋ счёт</button></span></h2>
     <div id="accList"></div>
 
-    <h2 data-sec="advice">Советы <span class="h-btns"><button id="aiBtn">🤖 Спросить у ИИ</button></span></h2>
+    <h2 data-sec="advice" data-tool="advice">Советы <span class="h-btns"><button id="aiBtn">🤖 Спросить у ИИ</button></span></h2>
     <div class="card" id="advice"></div>
 
-    <h2 data-sec="plans">План на месяц <span class="h-btns"><button id="addPlanBtn">＋ платёж</button></span></h2>
+    <h2 data-sec="plans" data-tool="plans">План на месяц <span class="h-btns"><button id="addPlanBtn">＋ платёж</button></span></h2>
     <div id="plansList"></div>
 
-    <h2 data-sec="six">Прогноз на 6 месяцев</h2>
+    <h2 data-sec="six" data-tool="six">Прогноз на 6 месяцев</h2>
     <div class="card" id="sixForecast"></div>
 
-    <h2 data-sec="cal">Календарь трат</h2>
+    <h2 data-sec="cal" data-tool="cal">Календарь трат</h2>
     <div class="card" id="calendar"></div>
 
-    <h2 data-sec="subs">Регулярные списания</h2>
+    <h2 data-sec="subs" data-tool="subs">Регулярные списания</h2>
     <div class="card" id="subs"></div>
 
-    <h2 data-sec="chart">Расходы по категориям <span class="h-btns"><button id="budgetBtn">Лимиты</button></span></h2>
+    <h2 data-sec="chart" data-tool="chart">Расходы по категориям <span class="h-btns"><button id="budgetBtn">Лимиты</button></span></h2>
     <div class="card" id="chart"><div class="plans-empty">В этом месяце расходов пока нет.</div></div>
 
     <h2 data-sec="proHistory">Операции</h2>
@@ -893,53 +916,52 @@ body.pro-privacy .v3-compare-bars{visibility:hidden}
   </div>
 
   <div id="setView" style="display:none">
-    <h2>Демонстрационный режим</h2><div class="card"><p class="pro-caption" id="proDemoText"></p><button class="pro-switch" id="proDemoToggle"></button></div><h2>Режим приложения</h2><div class="card"><div class="pro-settings-row"><label for="proMode">Простой режим</label><input type="checkbox" role="switch" id="proMode"></div><button id="proViewHome" class="pro-switch">Посмотреть главную</button><p class="hint">Простой режим оставляет баланс, доходы, расходы, счета, историю и платежи. Расширенные инструменты скрыты, данные сохраняются.</p></div>
-    <h2>Внешний вид и конфиденциальность</h2><div class="card" id="proSecurityCard" style="display:none"><div class="pro-settings-row"><label for="proBio">Защита входа (лицо, отпечаток или PIN)</label><input type="checkbox" role="switch" id="proBio"></div><p class="pro-caption" id="proBioHint">Проверка при новом запуске приложения средствами Android.</p></div><div class="card"><div class="pro-settings-row"><label for="proFont">Размер шрифта</label><select id="proFont"><option value="normal">Обычный</option><option value="large">Крупный</option><option value="xl">Очень крупный</option></select></div><div class="pro-settings-row"><label for="proPrivacy">Скрывать суммы главной</label><input type="checkbox" role="switch" id="proPrivacy"></div><button class="pro-switch" id="proOpenCapital">Все счета и капитал</button></div>
-    <h2 id="proWidgetSettingsTitle">Виджеты</h2><div class="card" id="proWidgetOrder"></div><h2>Виджеты раздела «Планы»</h2><div class="card" id="proPlanWidgetOrder"></div>
-    <h2>Оформление</h2>
+    <section id="moreMenu" aria-label="Каталог инструментов"></section>
+    <div id="morePanelHeader" class="more-page-head" hidden><button type="button" id="moreBack">‹ Все разделы</button><h2 id="morePanelTitle"></h2></div>
+    <section class="more-panel" data-more-section="appearance" hidden><h2>Режим приложения</h2><div class="card"><div class="pro-settings-row"><label for="proMode">Простой режим</label><input type="checkbox" role="switch" id="proMode"></div><button id="proViewHome" class="pro-switch">Посмотреть главную</button><p class="hint">Простой режим оставляет баланс, доходы, расходы, счета, историю и платежи. Расширенные инструменты скрыты, данные сохраняются.</p></div>
+<h2>Внешний вид и конфиденциальность</h2><div class="card" id="proSecurityCard" style="display:none"><div class="pro-settings-row"><label for="proBio">Защита входа (лицо, отпечаток или PIN)</label><input type="checkbox" role="switch" id="proBio"></div><p class="pro-caption" id="proBioHint">Проверка при новом запуске приложения средствами Android.</p></div><div class="card"><div class="pro-settings-row"><label for="proFont">Размер шрифта</label><select id="proFont"><option value="normal">Обычный</option><option value="large">Крупный</option><option value="xl">Очень крупный</option></select></div><div class="pro-settings-row"><label for="proPrivacy">Скрывать суммы главной</label><input type="checkbox" role="switch" id="proPrivacy"></div><button class="pro-switch" id="proOpenCapital">Все счета и капитал</button></div>
+<h2>Оформление</h2>
     <div class="backup">
       <button id="palBtn">🎨 Цветовая схема</button>
       <button id="baseCurBtn">💱 Основная валюта</button>
     </div>
-    <p class="hint">Светлая/тёмная тема — кнопкой 🌓 в самом верху.</p>
-
-    <h2>Разделы главного экрана</h2>
+    <p class="hint">Светлая/тёмная тема — кнопкой 🌓 в самом верху.</p></section>
+<section class="more-panel" data-more-section="widgets" hidden><h2 id="proWidgetSettingsTitle">Виджеты</h2><div class="card" id="proWidgetOrder"></div><h2>Виджеты раздела «Планы»</h2><div class="card" id="proPlanWidgetOrder"></div>
+<h2>Разделы главного экрана</h2>
     <div class="card">
       <p class="hint" style="text-align:left;margin:0 0 10px">Выключи то, чем не пользуешься — экран станет короче.</p>
       <div class="chips" id="secChips"></div>
-    </div>
-
-    <h2>Банк</h2>
+    </div></section>
+<section class="more-panel" data-more-section="bank" hidden><h2>Банк</h2>
     <div class="backup">
       <button id="bankBtn">⬇️ Загрузить выписку из банка</button>
     </div>
-    <p class="hint">Как выгрузить файл из своего банка — смотри в FAQ ниже.</p>
-
-    <h2>Данные</h2>
+    <p class="hint">Инструкция по импорту доступна в справочном центре.</p>
+<h2>Правила категорий</h2><div class="card" id="proCategoryRules"></div></section>
+<section class="more-panel" data-more-section="data" hidden><h2>Данные</h2>
     <div class="backup">
       <button id="exportBtn">↓ Создать резервную копию</button><button id="exportEncryptedBtn">Защищённая копия с паролем</button>
       <button id="importBtn">↑ Восстановить из копии</button><button id="restoreCheckpointBtn" hidden>Вернуть предыдущее состояние</button>
       <button id="csvBtn">Экспорт в Excel (CSV)</button>
     </div>
     <input type="file" id="importFile" accept=".json,.kassa,application/json" style="display:none"><p class="pro-caption" id="backupCheckpointStatus"></p><div id="proRecoveryCopies"></div><p class="pro-caption">Защищённая копия шифруется паролем. Без него восстановление невозможно. Обычная база и обычный JSON пока не зашифрованы.</p>
-    <p class="hint">Данные хранятся только на этом телефоне.<br>Время от времени делай бэкап в файл.</p>
-
-    <h2>Помощь</h2>
-    <div class="backup">
-      <button id="faqBtn">❓ FAQ — инструкция</button>
-    </div>
-
-    <h2>Правила категорий</h2><div class="card" id="proCategoryRules"></div><h2>Проверка истории</h2><div class="card" id="proDataAudit"></div><h2>Диагностика</h2>
+    <p class="hint">Данные хранятся только на этом телефоне.<br>Время от времени делай бэкап в файл.</p></section>
+<section class="more-panel" data-more-section="diagnostics" hidden><h2>Проверка истории</h2><div class="card" id="proDataAudit"></div><h2>Диагностика</h2>
     <div class="card" id="diag"></div>
     <div class="backup" style="margin-top:8px">
       <button id="diagCopyBtn">📋 Скопировать отчёт о сбоях</button>
     </div>
-
-    <h2>Опасная зона</h2>
+<h2>Опасная зона</h2>
     <div class="backup">
       <button id="resetBtn" style="border-color:var(--exp);color:var(--exp)">🗑 Начать заново</button>
     </div>
-    <p class="hint">Удаление данных. Перед этим лучше сделать бэкап.</p>
+    <p class="hint">Удаление данных. Перед этим лучше сделать бэкап.</p></section>
+<section class="more-panel" data-more-section="help" hidden><h2>Справочный центр</h2>
+    <div class="backup">
+      <button id="faqBtn">Открыть справку</button>
+    </div>
+<h2>Демонстрационный режим</h2><div class="card"><p class="pro-caption" id="proDemoText"></p><button class="pro-switch" id="proDemoToggle"></button></div></section>
+
   </div>
 </main>
 </div>
@@ -1071,109 +1093,7 @@ body.pro-privacy .v3-compare-bars{visibility:hidden}
 <!-- Модалка FAQ -->
 <div class="sheet-wrap" id="faqWrap">
   <div class="sheet">
-    <h3>❓ Как пользоваться «Кассой»</h3>
-    <style>
-      #faqWrap details{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px}
-      #faqWrap summary{font-weight:600;font-size:15px;cursor:pointer;padding:2px 0}
-      #faqWrap details div{font-size:14px;line-height:1.6;color:var(--ink2);padding-top:8px}
-      #faqWrap details div b{color:var(--ink)}
-      #faqWrap .sub details{margin-top:8px;background:var(--bg)}
-    </style>
-
-    <details><summary>🚀 Быстрый старт</summary><div>
-      1. Открой <b>⚙️ Настройки → 🏦</b> и своё текущее положение: тапни строку <b>«На руках · изменить»</b> на главном экране и введи, сколько у тебя сейчас денег в кошельке и на картах.<br>
-      2. Зайди в <b>«Счета и копилки»</b>, тапни по каждому счёту и укажи <b>остаток</b> — сколько там уже лежит.<br>
-      3. Добавь <b>плановые платежи</b> (зарплата, аренда, кредит) — появятся прогнозы.<br>
-      4. Дальше просто записывай траты кнопкой <b>«＋ Добавить»</b> или быстрыми шаблонами. Всё остальное приложение посчитает само.
-    </div></details>
-
-    <details><summary>➕ Как записывать операции</summary><div>
-      Кнопка <b>«＋ Добавить»</b> внизу. Три типа:<br>
-      <b>− Расход</b> — обычная трата. В поле «Откуда деньги» можно выбрать копилку — тогда спишется с неё, а не с рук.<br>
-      <b>＋ Доход</b> — поступление. «Куда положить» — на руки или сразу в копилку.<br>
-      <b>🏦 Копилка</b> — движение денег между своими местами: Отложить / Взять (копилки), Вложить / Вывести (инвестиции), Перевод (из копилки в копилку).<br>
-      Тап по любой записи в истории — <b>редактирование</b>. Удалил случайно — внизу появится кнопка <b>«Вернуть»</b>.
-    </div></details>
-
-    <details><summary>💳 Несколько банков и счетов — как вести</summary><div>
-      <b>Заведи каждый счёт отдельно:</b> «Счета и копилки» → <b>＋ счёт</b> → вид <b>💳 Счёт/карта</b> → название («Сбер зарплатная»), банк и текущий остаток. Так можно завести хоть 3 счёта в Сбере, 2 в Т-Банке и 1 в Альфе.<br><br>
-      <b>При загрузке выписки</b> выбираешь банк <i>и конкретный счёт</i> — операции лягут именно на него. Если счёта ещё нет, прямо там есть кнопка <b>＋ новый счёт</b>.<br><br>
-      <b>Ничего не перемешается:</b> каждая операция помнит свой счёт и банк. Повторы ловятся <i>внутри одного счёта</i> — одинаковые суммы в один день на разных счетах остаются разными тратами.<br><br>
-      <b>Где что видно:</b> в шапке «💳 На счетах» — общая сумма по картам, ниже в списке — каждый счёт со своим балансом. Во вкладке <b>Капитал</b> — всё вместе: кошелёк, карты, копилки, инвестиции.<br><br>
-      <b>👛 Кошелёк</b> — это деньги вне счетов (наличные). Если не хочешь возиться со счетами, можно грузить всё туда, как раньше.
-    </div></details>
-
-    <details><summary>🏦 Счета, копилки и валюта</summary><div>
-      <b>«＋ счёт»</b> в разделе «Счета и копилки». Виды: накопления (Отпуск, Подушка…) и инвестиции (Брокер, Вклад…).<br>
-      У счёта можно задать: <b>валюту</b> (₽/$/€), <b>остаток</b> (что уже лежит), <b>цель</b> (для копилок — появится прогресс) или <b>текущую стоимость</b> (для инвестиций — посчитается прибыль).<br>
-      Валютный счёт живёт в своей валюте, а в общие итоги пересчитывается по курсу — курс задаётся при валютных операциях и хранится в приложении.
-    </div></details>
-
-    <details><summary>📅 Планы, прогнозы, автозапись</summary><div>
-      <b>«План на месяц»</b> — регулярные платежи: название, сумма, число месяца. Если дата выпадает на выходной, можно включить перенос: <b>«на пятницу до»</b> (зарплата) или <b>«на понедельник после»</b> (списания).<br>
-      Когда дата наступает, вверху появляется карточка <b>«По плану — пора записать»</b>: ✓ — записать одним тапом, ✕ — пропустить месяц.<br>
-      <b>«Прогноз на 6 месяцев»</b> показывает, сколько будет на руках вперёд, если жить по плану.
-    </div></details>
-
-    <details><summary>🥧 Лимиты, советы и ИИ</summary><div>
-      <b>«Лимиты»</b> в разделе категорий — задай потолок трат («Еда — 15 000»), полоска покажет заполнение и предупредит о перерасходе.<br>
-      <b>«Советы»</b> — приложение само подмечает: тратишь больше, чем зарабатываешь; на сколько месяцев хватит подушки; какая категория выросла.<br>
-      <b>«🤖 Спросить у ИИ»</b> — собирает готовый отчёт по твоим финансам. Скопируй его и вставь в Claude или другой ИИ-чат — получишь персональный разбор.
-    </div></details>
-
-    <details><summary>💼 Вкладки «Год» и «Капитал»</summary><div>
-      <b>Год</b> — доходы/расходы по месяцам (тап по столбику открывает месяц), сколько отложено, анализ года.<br>
-      <b>Капитал</b> — всё состояние: на руках + копилки + инвестиции. Переключателями выбирай, что суммировать.
-    </div></details>
-
-    <details><summary>💾 Бэкап и перенос на другой телефон</summary><div>
-      Данные хранятся <b>только на этом телефоне</b> и никуда не отправляются. Поэтому:<br>
-      • Раз в месяц жми <b>⚙️ → «⬇ Бэкап»</b> — сохранится файл.<br>
-      • На новом телефоне (или у мамы) — <b>«⬆ Восстановить»</b> и выбери этот файл.<br>
-      • <b>«📊 В Excel»</b> — выгрузка всех операций таблицей для своих расчётов.<br>
-      Если почистить данные браузера — записи пропадут. Бэкап — твоя страховка.
-    </div></details>
-
-    <details><summary>🗑 Как начать заново</summary><div>
-      ⚙️ Настройки → внизу <b>«Начать заново»</b>. Два варианта:<br>
-      • <b>Только операции</b> — сотрёт историю трат, но оставит счета, копилки с остатками, планы, лимиты и оформление. Удобно, если хочешь переписать историю, не настраивая всё заново.<br>
-      • <b>Вообще всё</b> — приложение станет как при первом запуске.<br><br>
-      Перед удалением там же есть кнопка <b>сохранить бэкап</b> — файл можно будет загрузить обратно через «Восстановить». Без бэкапа данные не вернуть.
-    </div></details>
-
-    <details><summary>📲 Установка на телефон</summary><div>
-      <b>iPhone:</b> открой сайт в Safari → кнопка «Поделиться» → <b>«На экран „Домой“»</b>.<br>
-      <b>Android:</b> открой в Chrome → меню ⋮ → <b>«Установить приложение»</b>.<br>
-      После этого работает как обычное приложение, в том числе без интернета.
-    </div></details>
-
-    <details><summary>🏧 Как выгрузить выписку из банка</summary><div class="sub">
-      Общий принцип везде один: в банке найти <b>историю операций или выписку</b>, сохранить её <b>файлом CSV или Excel</b>, затем в «Кассе»: ⚙️ → <b>«⬇️ Загрузить выписку из банка»</b>. Если банк даёт только Excel (.xlsx) — открой его в Excel или Google Таблицах и пересохрани как CSV. Пункты меню в банках иногда переименовывают, но логика та же.
-      <details><summary>Сбербанк</summary><div>
-        Проще через сайт: зайди в <b>СберБанк Онлайн в браузере</b> (web.sberbank.ru) → выбери карту → <b>«Выписки и справки»</b> → «Выписка по счёту» → период → сохранить. Если скачался Excel или PDF: Excel пересохрани в CSV; из PDF данные придётся переносить руками — лучше выбирай Excel.
-      </div></details>
-      <details><summary>Т-Банк (Тинькофф)</summary><div>
-        Самый удобный: зайди на <b>tbank.ru в браузере</b> → карта → <b>«Выписка»</b> или история операций → период → скачать, среди форматов есть <b>CSV</b> — бери его. Файл подходит для загрузки как есть.
-      </div></details>
-      <details><summary>ВТБ</summary><div>
-        <b>ВТБ Онлайн в браузере</b> → счёт/карта → <b>«Выписка»</b> → период → скачать (Excel/CSV). Excel пересохрани как CSV.
-      </div></details>
-      <details><summary>Альфа-Банк</summary><div>
-        <b>Альфа-Клик в браузере</b> → счёт → <b>«Выписка по счёту»</b> → период → сохранить в Excel/CSV. Excel пересохрани как CSV.
-      </div></details>
-      <details><summary>Другой банк</summary><div>
-        Ищи слова «Выписка», «История операций», «Сохранить/Отправить/Экспорт». Годится любой файл-таблица, где есть колонки <b>дата</b>, <b>сумма</b> (расходы с минусом) и <b>описание</b>. «Касса» сама найдёт нужные колонки.
-      </div></details>
-      <details><summary>❗ У меня выгружается только PDF</summary><div>
-        <b>Ничего страшного — «Касса» читает и PDF.</b> Просто выбери PDF-файл в «Загрузить выписку из банка», приложение вытащит операции само.<br><br>
-        Два условия:<br>
-        • PDF должен быть <b>обычный, из банка</b> (в нём текст можно выделить пальцем). Если это <b>фотография или скан</b> — там нет текста, только картинка, прочитать не получится.<br>
-        • Для чтения PDF первый раз нужен <b>интернет</b> — подгружается небольшая библиотека, дальше работает и офлайн.<br><br>
-        <b>Но CSV всё же лучше</b> — он разбирается точнее. Хитрость: в мобильном приложении банка обычно только PDF, а вот в <b>веб-версии банка через браузер</b> в форматах почти всегда есть CSV или Excel. Загляни туда.<br><br>
-        Если после загрузки PDF какие-то операции легли не в ту категорию — просто тапни по записи и поправь, приложение запомнит твою правку для этой записи.
-      </div></details>
-    </div></details>
-
+    <h3>Справочный центр</h3><p class="faq-intro">Короткие ответы по текущей версии. Найди нужную тему или сразу открой соответствующий раздел.</p><input type="search" id="faqSearch" class="faq-search" placeholder="Например: выписка, кредит, копия" aria-label="Поиск по справке"><p id="faqEmpty" class="pro-caption" hidden>Ничего не найдено. Попробуй другое слово.</p><h4 class="faq-group">Начало работы</h4><section class="faq-items"><details><summary>Как начать вести учёт?</summary><div><p>В «Ещё → Счета и капитал» добавь карты, кошелёк и накопления. Укажи начальные остатки на дату начала учёта, а не текущие остатки, если импортируешь прошлые операции. Не учитывай одни деньги дважды. Затем записывай доходы и расходы на главной.</p><button class="pro-link" type="button" data-faq-go="capital">Открыть раздел →</button></div></details><details><summary>Простой или расширенный режим?</summary><div><p>В простом режиме остаются ежедневные операции, баланс, счета и платежи. Расширенный показывает дополнительные инструменты. Переключение не удаляет историю.</p><button class="pro-link" type="button" data-faq-go="appearance">Открыть раздел →</button></div></details><details><summary>Как записать и исправить операцию?</summary><div><p>На главной нажми «Записать операцию». Выбери тип, сумму, дату и счёт. В истории нажми запись, чтобы исправить её или удалить. Переводы между своими счетами записывай как перемещения, а не доход и расход.</p><button class="pro-link" type="button" data-faq-go="home">Открыть раздел →</button></div></details></section><h4 class="faq-group">Счета и планирование</h4><section class="faq-items"><details><summary>Как настроить регулярные платежи?</summary><div><p>В «Ещё → Регулярные платежи» добавь ожидаемый доход или расход с числом месяца. План не списывает деньги сам. В день платежа подтверди запись либо пропусти её.</p><button class="pro-link" type="button" data-faq-go="plans">Открыть раздел →</button></div></details><details><summary>Что показывает прогноз?</summary><div><p>В «Планах» доступны календарь, прогноз остатка на 30 дней и бюджет до поступления. Это оценка по внесённым обязательствам; незаписанные покупки в ней не учитываются. Симулятор покупки не меняет историю.</p><button class="pro-link" type="button" data-faq-go="planning">Открыть раздел →</button></div></details><details><summary>Как пользоваться накоплениями и инвестициями?</summary><div><p>В «Счета и капитал» создай счёт накоплений и укажи цель. Стоимость инвестиционного счёта обновляй вручную; взносы не равны прибыли. Сохранённые оценки капитала показывают изменение активов за вычетом долга.</p><button class="pro-link" type="button" data-faq-go="capital">Открыть раздел →</button></div></details><details><summary>Как учитывать кредиты и кредитные карты?</summary><div><p>В «Планах» есть кредитный центр и калькулятор досрочного погашения. Кредитный лимит не считается собственными деньгами. Минимальный платёж можно включить в прогноз, если он ещё не записан отдельным планом. Остатки обновляй по данным банка.</p><button class="pro-link" type="button" data-faq-go="planning">Открыть раздел →</button></div></details></section><h4 class="faq-group">Выписки и история</h4><section class="faq-items"><details><summary>Как импортировать выписку?</summary><div><p>Открой «Ещё → Импорт и категории», выбери банк и счёт, затем файл CSV или текстовый PDF. Проверь суммы, направление и категории до подтверждения. XLSX нужно пересохранить в CSV. Текстовый PDF поддерживается не во всех форматах; скан без текста не читается. В Android библиотека PDF входит в APK; в веб-версии для первой загрузки нужен интернет.</p><button class="pro-link" type="button" data-faq-go="bank">Открыть раздел →</button></div></details><details><summary>Как не задвоить операции?</summary><div><p>Повторный импорт точных совпадений отфильтровывается. Похожие операции не выбираются автоматически: проверь их вручную. Одинаковые покупки могут быть реальными. Перевод между собственными счетами можно объединить в истории, сохранив исходные записи.</p><button class="pro-link" type="button" data-faq-go="history">Открыть раздел →</button></div></details><details><summary>Как изменить категории и выгрузить операции?</summary><div><p>В истории выбери период, счёт, тип и категорию. Для нескольких записей раскрой «Массовое изменение категорий»: оно действует на все подходящие операции, а не только видимые. CSV выгружается по выбранным фильтрам. Правила для новых выписок редактируются в разделе импорта.</p><button class="pro-link" type="button" data-faq-go="history">Открыть раздел →</button></div></details></section><h4 class="faq-group">Безопасность и перенос</h4><section class="faq-items"><details><summary>Как сохранить или перенести данные?</summary><div><p>В «Ещё → Резервные копии и экспорт» создай JSON или защищённую копию с паролем. На новом устройстве выбери «Восстановить из копии». Это заменяет базу целиком: проверь число записей и сначала сохрани текущие данные. CSV предназначен для таблиц, а не для полного восстановления.</p><button class="pro-link" type="button" data-faq-go="data">Открыть раздел →</button></div></details><details><summary>Что делать, если данные не сохранились?</summary><div><p>Не закрывай приложение. Выгрузи черновик, если появилось предупреждение. При конфликте двух вкладок не перезаписывай новую базу. В разделе резервных копий доступны предыдущие состояния; восстановление заменяет всю историю.</p><button class="pro-link" type="button" data-faq-go="data">Открыть раздел →</button></div></details><details><summary>Где хранятся данные и есть ли встроенный ИИ?</summary><div><p>Данные хранятся локально. Android Beta использует SQLite, веб-версия — хранилище браузера. Обычная база и JSON не зашифрованы; защищённая копия шифруется паролем. Локальные финансовые подсказки не являются ИИ-чатом. Отдельный отчёт можно скопировать для внешнего ИИ только по своему желанию.</p><button class="pro-link" type="button" data-faq-go="help">Открыть раздел →</button></div></details><details><summary>Как установить и обновить приложение?</summary><div><p>Android Beta устанавливается отдельным подписанным APK. Не удаляй рабочую кассу; перед обновлением сделай резервную копию. На iPhone доступна веб-версия, когда она опубликована: Safari → Поделиться → На экран «Домой». Очистка данных браузера может удалить историю.</p><button class="pro-link" type="button" data-faq-go="help">Открыть раздел →</button></div></details></section>
     <button class="cancel-btn" id="faqCancelBtn" style="margin-top:8px">Закрыть</button>
   </div>
 </div>
@@ -1364,7 +1284,9 @@ let formType = 'exp', formCat = BASE_CATS.exp[0].n, formAcc = '';
 let planType = 'exp', editingId = null, editingAccId = null, accKind = 'sav';
 let searchQ = '';let proHistoryFilter='all';let proHistoryAccount='';let proHistoryCategory=null;
 let ledgerMode='month',ledgerFrom='',ledgerTo='',ledgerLimit=100,ledgerSignature='';
-let proPage='home';
+let proPage='home',moreSection='menu',toolSection='plans';
+const TOOL_TITLES={plans:'Регулярные платежи',tpl:'Шаблоны операций',subs:'Регулярные списания',chart:'Категории и лимиты',cal:'Календарь расходов',six:'Прогноз на полгода',advice:'Финансовые подсказки'};
+const MORE_TITLES={appearance:'Оформление и режим',widgets:'Настройка виджетов',bank:'Импорт и категории',data:'Резервные копии и экспорт',diagnostics:'Диагностика и управление данными',help:'Справка и деморежим'};
 let proEditingPlan=null;
 
 const CURRENCIES = ['₽','$','€'];
@@ -1573,7 +1495,7 @@ function renderView(){
   document.body.classList.toggle('pro-privacy',!!DB.settings.proPrivacy);
   document.body.classList.toggle('pro-home',viewMode==='month'&&proPage==='home');
   document.body.classList.toggle('pro-ledger',viewMode==='month'&&proPage==='ledger');
-  document.body.classList.toggle('pro-tools',viewMode==='month'&&proPage==='tools');
+  document.body.classList.toggle('pro-tools',viewMode==='month'&&proPage==='tools');document.body.dataset.tool=toolSection;$('toolPageHeader').hidden=!(viewMode==='month'&&proPage==='tools');$('toolPageTitle').textContent=TOOL_TITLES[toolSection]||'Инструменты';
   document.body.classList.toggle("pro-simple",!!DB.settings.proSimple);
   $("proMode").checked=!!DB.settings.proSimple;
   const isYear = viewMode==='year';
@@ -1589,7 +1511,7 @@ function renderView(){
   $('tabHistory').className = (!isYear && !isCap && !isSet && !isPlan && proPage==='ledger')?'on':'';
   $('tabYear').className  = isYear ? 'on' : '';
   $('tabCap').className   = (isCap||isPlan) ? 'on' : '';
-  $('tabSet').className   = isSet ? 'on' : '';
+  $('tabSet').className   = (isSet||(!isYear&&!isCap&&!isPlan&&proPage==='tools')) ? 'on' : '';
   document.querySelectorAll('.mode-tabs button').forEach(b=>{if(b.classList.contains('on'))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   $('monthName').textContent = isPlan ? 'Финансовый план' : isSet ? 'Настройки' : (isCap ? 'Мой капитал' : (isYear ? viewYear : MONTHS[viewMonth]+' '+viewYear));
   $('prevM').style.visibility = (isCap||isSet||isPlan) ? 'hidden' : 'visible';
@@ -1767,7 +1689,7 @@ function renderProPlanning(){
   }catch(e){$('loanLumpResult').textContent=e.message;}};
   for(const id of ['loanPrincipal','loanAnnual','loanMonths','loanLump'])$(id).addEventListener('input',()=>{$('loanLumpResult').textContent='';});
 
-  $('proEditPlans').onclick=()=>{proPage='tools';viewMode='month';DB.settings.hidden.plans=false;DB.settings.collapsed.plans=false;applyAllSecs();render();$('addPlanBtn').scrollIntoView({block:'center'});};
+  $('proEditPlans').onclick=()=>openTool('plans');
   $('proSaveReserve').onclick=()=>{const v=Number($('proReserve').value);if(!Number.isFinite(v)||v<0)return;DB.settings.proReserve=v;save();render();};
   const simulate=()=>{const v=Number($('proPurchase').value);if(!Number.isFinite(v)||v<0)return;const left=p.free-v;$('proPurchaseResult').innerHTML=row('После покупки и резерва',fmt(left))+row('На день после покупки',p.next?fmt(Math.max(0,left/p.days)):'—')+'<p class="pro-caption">'+(left<0?'Покупка превышает расчётный свободный остаток.':'Покупка помещается в записанный план. Неучтённые расходы могут изменить результат.')+'</p>';};
   $('proPurchase').oninput=simulate;simulate();
@@ -1848,7 +1770,7 @@ function renderProDashboard(inc,exp){
   const totalLimit=limit.reduce((sum,[k,v])=>sum+Number(v),0), used=scope.filter(t=>t.type==='exp'&&limit.some(([k])=>k===t.cat)).reduce((sum,t)=>sum+t.sum,0);
   const action=(id,icon,label)=>'<button id="'+id+'">'+proIcon(icon)+label+'</button>';
   $('proDashboard').innerHTML='<div class="pro-hero"><div class="pro-kicker">'+ (overview.showCapital?'Чистый капитал':balances.past?'Расчётный остаток на '+balances.cutoff.slice(8)+'.'+balances.cutoff.slice(5,7):balances.future?'Текущий остаток (не прогноз)':'Доступно сейчас')+'</div><div class="pro-big num">'+esc(fmt(overview.primary))+'</div><div class="pro-hero-foot"><div><div class="pro-kicker">'+(overview.showCapital?'Доступно сейчас':'Накопления')+'</div><strong>'+esc(fmt(overview.showCapital?liquid:saved))+'</strong></div><div class="pro-invest"><div class="pro-kicker">'+(overview.showCapital?'Общий долг':balances.past?'Инвестиции · учётная сумма':'Инвестиции')+'</div><strong>'+esc(fmt(overview.showCapital?overview.debt:invested))+'</strong></div></div>'+(balances.past?'<p class="pro-caption" style="color:#c5e0ea;margin-top:12px">По операциям до конца месяца. Начальные остатки без даты и текущие курсы могут влиять на расчёт.</p>':'')+'</div>'+
-  '<div class="pro-actions">'+action('proAdd','plus','Записать операцию')+action('proBank','bank','Выписка')+action('proAccounts','wallet','Счета')+action('proTools','more',DB.settings.proSimple?'Платежи':'Ещё')+'</div>'+
+  '<div class="pro-actions">'+action('proAdd','plus','Записать операцию')+action('proBank','bank','Выписка')+action('proAccounts','wallet','Счета')+action('proTools','more','Ещё')+'</div>'+
   '<div class="pro-block" id="proDaily"><h3>Свободно до поступления</h3><div class="pro-big pro-sensitive">'+esc(projection.next?fmt(projection.daily)+' / день':'—')+'</div><p class="pro-caption">'+(projection.next?'До дохода '+projection.next.date.slice(8)+'.'+projection.next.date.slice(5,7)+' · обязательства '+esc(fmt(projection.obligations)):'Добавь ожидаемый доход и обязательные платежи.')+'</p><button class="pro-link" id="proGoPlan">План и симулятор покупки →</button></div>'+
   '<div class="pro-block" id="proMonthFlow"><h3>Доходы и расходы · '+esc(MONTHS[viewMonth]+' '+viewYear)+'</h3><div class="pro-flow"><div><div class="pro-kicker">Доходы</div><strong style="color:var(--inc)">'+esc(fmt(inc))+'</strong></div><div><div class="pro-kicker">Расходы</div><strong style="color:var(--exp)">'+esc(fmt(exp))+'</strong></div></div><div class="pro-track">'+(inc+exp>0?'<i style="width:'+pct+'%;background:var(--inc)"></i><i style="width:'+(100-pct)+'%;background:var(--exp)"></i>':'')+'</div><div class="pro-row"><span>Разница доходов и расходов</span><strong>'+esc(signFmt(inc-exp))+'</strong></div></div>'+
   '<div class="pro-block" id="proCategories"><h3>Куда уходят деньги</h3></div>'+
@@ -1904,7 +1826,7 @@ function renderProDashboard(inc,exp){
   $('proAdd').onclick=()=>$('addBtn').click();
   $('proBank').onclick=()=>$('bankBtn').click();
   $('proAccounts').onclick=()=>{viewMode='cap';render();proScrollTop();};
-  $('proTools').onclick=()=>{if(DB.settings.proSimple){$('tabCap').click();return;}proPage='tools';viewMode='month';render();proScrollTop();};
+  $('proTools').onclick=()=>$('tabSet').click();
   $('proHistory').onclick=()=>$('tabHistory').click();
   $('proLimits').onclick=()=>$('budgetBtn').click();
 }
@@ -3226,7 +3148,8 @@ $('tabMonth').onclick = () => { proPage='home';viewMode='month';render();proScro
 $('tabHistory').onclick=()=>{proPage='ledger';viewMode='month';render();proScrollTop();};
 $('tabYear').onclick  = () => { viewMode='year';render();proScrollTop(); };
 $('tabCap').onclick   = () => { viewMode='plan';render();proScrollTop(); };
-$('tabSet').onclick   = () => { viewMode='set';render();proScrollTop(); };
+$('tabSet').onclick   = () => openMore();
+$('toolBack').onclick=()=>$('tabSet').click();
 [['tabMonth','home','Главная'],['tabHistory','history','История'],['tabYear','chart','Аналитика'],['tabCap','calendar','Планы'],['tabSet','settings','Ещё']].forEach(([id,ico,label])=>{$(id).innerHTML=proIcon(ico)+label;});
 $('prevM').onclick = () => {
   if (viewMode==='year'){ viewYear--; }
@@ -3468,7 +3391,18 @@ $('resetGoBtn').onclick = () => {
 
 // ============ FAQ ============
 const faqWrap = $('faqWrap');
-$('faqBtn').onclick = () => faqWrap.classList.add('open');
+function filterFaq(){
+  const q=$('faqSearch').value.trim().toLocaleLowerCase('ru-RU');let total=0;
+  faqWrap.querySelectorAll('.faq-items').forEach(group=>{
+    let n=0;group.querySelectorAll('details').forEach(d=>{const show=!q||d.textContent.toLocaleLowerCase('ru-RU').includes(q);d.hidden=!show;if(show)n++;});group.previousElementSibling.hidden=!n;total+=n;
+  });$('faqEmpty').hidden=total>0;
+}
+$('faqBtn').onclick=()=>{$('faqSearch').value='';filterFaq();faqWrap.classList.add('open');};
+$('faqSearch').oninput=filterFaq;
+faqWrap.querySelectorAll('[data-faq-go]').forEach(b=>b.onclick=()=>{
+  faqWrap.classList.remove('open');const key=b.dataset.faqGo;
+  if(key==='home')$('tabMonth').click();else if(key==='history')$('tabHistory').click();else if(key==='planning')$('tabCap').click();else if(key==='capital'){viewMode='cap';render();proScrollTop();}else if(key==='plans')openTool('plans');else openMore(key);
+});
 $('faqCancelBtn').onclick = () => faqWrap.classList.remove('open');
 faqWrap.onclick = e => { if (e.target===faqWrap) faqWrap.classList.remove('open'); };
 
@@ -4026,7 +3960,7 @@ const WIDGET_META={
   home:{assistant:['Финансовый помощник','proAssistant'],daily:['Дневной бюджет','proDaily'],month:['Итоги месяца','proMonthFlow'],trend:['Динамика за полгода','proTrend'],payments:['Ближайшие платежи','proUpcomingV3'],categories:['Категории расходов','proCategories'],budget:['Контроль бюджета','proBudget'],recent:['Последние операции','proRecent']},
   plans:{goals:['Цели накоплений','proSavingsV3'],recurring:['Регулярные расходы','proRecurringV3'],credit:['Кредитный центр','proCreditCenter'],calendar:['Финансовый календарь','proCalendarV3'],fact:['План и факт','proPlanFact'],forecast:['Прогноз на 30 дней','proForecast30'],payments:['Ближайшие платежи','proPlanPayments'],daily:['Бюджет до поступления','proDailyPlan'],simulator:['Симулятор покупки','proSimulator'],debts:['Кредиты и займы','proDebtBlock'],loan:['Кредитный калькулятор','proLoanCalc'],lines:['Кредитные карты и линии','proCreditLines']}
 };
-function openWidgetSettings(){viewMode='set';render();$('proWidgetSettingsTitle').scrollIntoView({block:'start'});}
+function openWidgetSettings(){openMore('widgets');}
 function applyWidgetLayout(screen,containerId,context={}){
   const root=$(containerId);
   KassaFinance.widgetLayout(DB.settings,!!DB.settings.proSimple,screen,context).forEach(w=>{
@@ -4084,8 +4018,33 @@ function renderRecoveryCopies(){
     try{const next=load(r.raw);storage.replace(next);DB=next;applyTheme();applyAllSecs();render();}catch(e){alert('Восстановление не выполнено: '+e.message);}
   });
 }
+function openMore(key='menu'){moreSection=key;viewMode='set';render();proScrollTop();}
+function openTool(key){
+  if(!TOOL_TITLES[key])return;
+  toolSection=key;proPage='tools';viewMode='month';
+  DB.settings.hidden[key]=false;DB.settings.collapsed[key]=false;applyAllSecs();
+  render();proScrollTop();
+}
+function renderMoreNavigation(){
+  const menu=$('moreMenu'),simple=!!DB.settings.proSimple;
+  const entry=(id,icon,title,sub,kind='panel')=>'<button type="button" class="more-entry" data-more-'+kind+'="'+id+'"><span class="more-icon">'+proIcon(icon)+'</span><span class="more-entry-text"><strong>'+esc(title)+'</strong><small>'+esc(sub)+'</small></span><span class="more-chevron" aria-hidden="true">›</span></button>';
+  const group=(title,body)=>'<section class="more-group"><h3>'+esc(title)+'</h3><div class="more-list">'+body+'</div></section>';
+  menu.innerHTML='<div class="more-intro"><div class="pro-kicker">КАССА PRO · ТВОЁ ПРОСТРАНСТВО</div><h2>Управление финансами</h2><p>Все инструменты и настройки в одном месте.</p><div class="more-mode"><span>'+ (simple?'Простой режим':'Расширенный режим')+'</span><button type="button" data-more-panel="appearance">Настроить</button></div></div>'+
+    group('Деньги и планирование',entry('capital','wallet','Счета и капитал','Остатки, накопления, инвестиции','go')+entry('plans','calendar','Регулярные платежи','Зарплата, обязательства, расписание','tool')+entry('chart','chart','Категории и лимиты','Настройка бюджета','tool')+entry('tpl','plus','Быстрые операции','Шаблоны повседневных расходов','tool'))+
+    (simple?'':group('Дополнительные инструменты',entry('subs','calendar','Регулярные списания','Поиск повторяющихся расходов','tool')+entry('six','chart','Прогноз на полгода','План движения денег','tool')+entry('cal','calendar','Календарь расходов','История по дням','tool')+entry('advice','more','Финансовые подсказки','Локальный анализ, не ИИ-чат','tool')))+
+    group('Данные',entry('bank','bank','Импорт и категории','Выписки, правила категоризации')+entry('data','history','Резервные копии и экспорт','Сохранить, перенести, восстановить'))+
+    group('Приложение',entry('appearance','settings','Оформление и режим','Тема, валюта, размер текста, защита')+entry('widgets','settings','Виджеты','Порядок и видимость карточек')+entry('help','more','Справка и деморежим','Инструкции и безопасное знакомство')+entry('diagnostics','settings','Диагностика','Проверка базы и управление данными'));
+  menu.querySelectorAll('button[data-more-panel]').forEach(b=>b.onclick=()=>openMore(b.dataset.morePanel));
+  menu.querySelectorAll('button[data-more-tool]').forEach(b=>b.onclick=()=>openTool(b.dataset.moreTool));
+  menu.querySelectorAll('button[data-more-go]').forEach(b=>b.onclick=()=>{viewMode='cap';render();proScrollTop();});
+  menu.hidden=moreSection!=='menu';
+  $('morePanelHeader').hidden=moreSection==='menu';
+  $('morePanelTitle').textContent=MORE_TITLES[moreSection]||'';
+  document.querySelectorAll('#setView > [data-more-section]').forEach(el=>{el.hidden=el.dataset.moreSection!==moreSection;});
+  $('moreBack').onclick=()=>$('tabSet').click();
+}
 function renderSettings(){
-  renderCategoryRules();renderRecoveryCopies();
+  renderMoreNavigation();renderCategoryRules();renderRecoveryCopies();
   window.proRefreshSecurity();
   let checkpoint=null;try{const raw=storage.checkpoint();if(raw!==null)checkpoint=load(raw);}catch(e){}
   $('restoreCheckpointBtn').hidden=!checkpoint;$('backupCheckpointStatus').textContent=checkpoint?'Предыдущее корректное состояние доступно: '+checkpoint.txs.length+' операций. Это локальная копия, не замена внешнему бэкапу.':'Локальная копия предыдущего состояния пока недоступна.';
