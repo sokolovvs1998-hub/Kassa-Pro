@@ -93,6 +93,22 @@ public class MainActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new Object(){
+            // The updater never loads a remote site in the privileged WebView.
+            @JavascriptInterface public boolean familyUpdatesAvailable(){return sqliteBeta();}
+            @JavascriptInterface public String installedVersion(){
+                try {
+                    android.content.pm.PackageInfo p=getPackageManager().getPackageInfo(getPackageName(),0);
+                    long code=android.os.Build.VERSION.SDK_INT>=28?p.getLongVersionCode():p.versionCode;
+                    return p.versionName+" ("+code+")";
+                } catch(android.content.pm.PackageManager.NameNotFoundException e){return "Не удалось определить версию";}
+            }
+            @JavascriptInterface public void openFamilyReleases(){
+                if(!sqliteBeta())return;
+                runOnUiThread(()->{
+                    Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/sokolovvs1998-hub/Kassa-Pro/releases?q=family-beta"));
+                    try{startActivity(i);}catch(android.content.ActivityNotFoundException e){Toast.makeText(MainActivity.this,"Не найден браузер",Toast.LENGTH_LONG).show();}
+                });
+            }
             @JavascriptInterface public boolean sqliteEnabled(){return sqliteBeta();}
             @JavascriptInterface public String sqliteRead(String scope){String raw=finance().read(scope);return raw==null?"":raw;}
             @JavascriptInterface public boolean sqliteCompareAndSet(String scope,boolean hasExpected,String expected,String next){return finance().compareAndSet(scope,hasExpected?expected:null,next);}

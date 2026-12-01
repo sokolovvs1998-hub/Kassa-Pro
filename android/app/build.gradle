@@ -8,7 +8,7 @@ android {
         targetSdk 35
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         versionCode (100 + (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger())
-        versionName ('2.4.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0'))
+        versionName ('3.0.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0'))
     }
     buildTypes {
         debug {

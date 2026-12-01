@@ -1212,7 +1212,7 @@ body[data-font=xl] .pro-year-months button strong{overflow-wrap:anywhere}
     <div class="backup">
       <button id="faqBtn">Открыть справку</button>
     </div>
-<h2>Демонстрационный режим</h2><div class="card"><p class="pro-caption" id="proDemoText"></p><button class="pro-switch" id="proDemoToggle"></button><button type="button" class="pro-switch" id="proDemoRefresh" hidden>Обновить демонстрационные данные</button></div></section>
+<div id="familyUpdatePanel" hidden><h2>Версия и обновления</h2><div class="card"><div class="pro-row"><span>Установленная версия</span><strong id="familyInstalledVersion">—</strong></div><p class="pro-caption">Обновления этой отдельной версии устанавливаются поверх неё. Не удаляй приложение и не очищай его данные. Перед установкой сохрани копию.</p><button type="button" class="pro-switch" id="familyBackup">Резервная копия →</button><button type="button" class="pro-switch" id="familyUpdateOpen">Открыть выпуски Beta в браузере ↗</button><p class="pro-caption">Выбирай только выпуск family-beta и файл Kassa-Pro-3-Beta.apk. Если выпусков ещё нет, обновление пока не опубликовано. Приложение не скачивает и не устанавливает APK автоматически.</p></div></div><h2>Демонстрационный режим</h2><div class="card"><p class="pro-caption" id="proDemoText"></p><button class="pro-switch" id="proDemoToggle"></button><button type="button" class="pro-switch" id="proDemoRefresh" hidden>Обновить демонстрационные данные</button></div></section>
 
   </div>
 </main>
@@ -4539,6 +4539,12 @@ function renderMoreNavigation(){
 function renderSettings(){
   renderMoreNavigation();renderCategoryRules();renderRecoveryCopies();
   window.proRefreshSecurity();
+  const native=window.KassaAndroid;
+  let familyUpdates=false;
+  try{familyUpdates=!!native?.familyUpdatesAvailable?.();if(familyUpdates)$('familyInstalledVersion').textContent=String(native.installedVersion());}catch(e){familyUpdates=false;}
+  $('familyUpdatePanel').hidden=!familyUpdates;
+  $('familyBackup').onclick=()=>openMore('data');
+  $('familyUpdateOpen').onclick=()=>{if(familyUpdates)native.openFamilyReleases();};
   let checkpoint=null;try{const raw=storage.checkpoint();if(raw!==null)checkpoint=load(raw);}catch(e){}
   $('restoreCheckpointBtn').hidden=!checkpoint;$('backupCheckpointStatus').textContent=checkpoint?'Предыдущее корректное состояние доступно: '+checkpoint.txs.length+' операций. Это локальная копия, не замена внешнему бэкапу.':'Локальная копия предыдущего состояния пока недоступна.';
   $('proDemoText').textContent=DEMO_MODE?'Сейчас открыта отдельная база с вымышленными данными. Личные записи не изменяются.':'Открой отдельную базу с вымышленными операциями, счетами, кредитами и планами. Личные записи останутся на месте.';

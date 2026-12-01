@@ -398,3 +398,11 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('kassa_pro_v2_demo')).txs),before);
  }));
 }
+
+test('web preview does not expose Android-only release controls',async()=>withPage(chromium,390,async(page,base)=>{
+  await page.goto(base+'?demo=1');
+  await page.locator('#tabSet').click();
+  await page.locator('[data-more-panel="help"]').click();
+  assert.equal(await page.locator('#familyUpdatePanel').isVisible(),false);
+  assert.equal(await page.locator('#proDemoToggle').isVisible(),true);
+}));

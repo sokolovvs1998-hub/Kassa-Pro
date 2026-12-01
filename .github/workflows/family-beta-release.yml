@@ -1,0 +1,54 @@
+name: Publish explicitly approved family beta
+on:
+  push:
+    tags:
+      - 'family-beta-*'
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: family-beta-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Require exact tested development commit and signed artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin refs/heads/develop/v3:refs/remotes/origin/develop/v3
+          commit="$(git rev-parse HEAD)"
+          git merge-base --is-ancestor "$commit" origin/develop/v3
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$commit&branch=develop%2Fv3&per_page=100" > runs.json
+          for name in 'Finance regression tests' 'Browser smoke tests' 'React UI laboratory' 'Native SQLite instrumentation' 'Kassa PRO 3.0 Beta'; do
+            result="$(jq -er --arg name "$name" '[.workflow_runs[] | select(.name==$name)] | sort_by(.created_at) | last | .conclusion // "pending"' runs.json)"
+            test "$result" = success || { echo "Release blocked: $name ($result)"; exit 1; }
+          done
+          run="$(jq -er '[.workflow_runs[] | select(.name=="Kassa PRO 3.0 Beta")] | sort_by(.created_at) | last | .id' runs.json)"
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n Kassa-Pro-3-Beta -D dist
+          (cd dist && sha256sum --strict -c SHA256SUMS.txt)
+          signer="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          "$signer" verify --verbose --print-certs dist/Kassa-Pro-3-Beta.apk | tee actual-signature.txt
+          node scripts/verify-beta-signature.cjs android/beta-signing-cert.sha256 actual-signature.txt
+          "$aapt" dump badging dist/Kassa-Pro-3-Beta.apk > actual-package.txt
+          grep -F "package: name='ru.kassapro.personal.beta'" actual-package.txt
+          if grep -Fq application-debuggable actual-package.txt; then exit 1; fi
+          code="$(sed -n "s/^package:.*versionCode='\([0-9][0-9]*\)'.*/\1/p" actual-package.txt)"
+          test -n "$code"
+          test "$GITHUB_REF_NAME" = "family-beta-$code"
+          # The tag is the operator's explicit approval. Publish exactly the tested APK,
+          # never rebuild it, never replace an existing release or change stable latest.
+          gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false \
+            --title "Kassa PRO 3.0 · Beta $code" \
+            --notes "Отдельная семейная бета. Перед обновлением сделайте резервную копию. Установка поверх прежней подписанной Beta, без удаления старой Кассы. Commit: $commit." \
+            dist/Kassa-Pro-3-Beta.apk dist/SHA256SUMS.txt
