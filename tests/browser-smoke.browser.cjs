@@ -329,3 +329,31 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
   await page.locator('#widgetDone').click();
  }));
 }
+
+for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390]]){
+ test(name+' compact card persistence and favorite confirmation',async()=>withPage(engine,width,async(page,base)=>{
+  await page.goto(base+'?demo=1');
+  const budget=page.locator('#proBudget');
+  await budget.locator('.home-density-toggle').click();
+  assert.equal(await budget.getAttribute('data-compact'),'true');
+  await page.reload();
+  assert.equal(await budget.getAttribute('data-compact'),'true');
+  await budget.locator('.home-density-toggle').click();
+  assert.equal(await budget.getAttribute('data-compact'),'false');
+  assert.equal(await page.locator('#proDaily .home-allocation').isVisible(),true);
+  await page.locator('#favoriteManage').click();
+  await page.locator('#tplName').fill('Избранное тест');
+  await page.locator('#tplSum').fill('150');
+  await page.locator('#tplSaveBtn').click();
+  await page.locator('#tplList [data-pin]').last().click();
+  await page.locator('#tplCancelBtn').click();
+  const count=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('kassa_pro_v2_demo')).txs.length);
+  const before=await count();
+  await page.locator('#proFavorites [data-favorite]').filter({hasText:'Избранное тест'}).click();
+  assert.equal(await page.locator('#amount').inputValue(),'150');
+  assert.equal(await count(),before);
+  await page.locator('#saveBtn').click();
+  await page.locator('#sheetWrap').waitFor({state:'hidden'});
+  assert.equal(await count(),before+1);
+ }));
+}

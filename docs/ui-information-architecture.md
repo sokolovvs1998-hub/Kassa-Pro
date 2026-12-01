@@ -16,3 +16,6 @@ Home prioritizes two financial insights (warnings first), expandable additional 
 
 ## Drag reorder
 Widget settings use pointer-driven reorder on a grip, with a floating preview and scrolling near the edge. A tap on the grip offers a position selector; keyboard arrows are also supported. Reordering a planning group changes only its existing slots. Cancelled gestures restore the prior order. Widget visibility is unchanged.
+
+## Compact widgets and favorites
+Home cards can be collapsed individually with per-mode persisted preferences. The cash allocation separates current available cash, obligations, reserve and uncovered shortage, without adding future income. Favorite templates are pinnable, support income and expense, and prefill a transaction without writing until confirmation. Existing templates default to expense and unpinned.
