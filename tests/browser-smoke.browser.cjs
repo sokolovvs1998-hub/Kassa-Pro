@@ -75,6 +75,14 @@ for(const [name,engine,width] of [['Chromium',chromium,390],['WebKit',webkit,360
   await page.locator('#proCalendarV3').waitFor();
   await page.locator('#proCalendarV3 [data-day="2"]').click();
   assert.equal(await page.locator('#proCalendarV3 [data-day="2"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#proLoanCalc').isVisible(),false);
+  await page.locator('[data-plan-section="forecast"]').click();
+  assert.equal(await page.locator('#proForecast30').isVisible(),true);
+  assert.equal(await page.locator('#proCalendarV3').isVisible(),false);
+  await page.locator('[data-plan-section="goals"]').click();
+  assert.equal(await page.locator('#proSavingsV3').isVisible(),true);
+  await page.locator('[data-plan-section="credit"]').click();
+  assert.equal(await page.locator('#proLoanCalc').isVisible(),true);
   await page.locator('#tabYear').click();
   await page.locator('#proCompare').waitFor();
   await page.locator('#proCompare [data-range="month"]').click();

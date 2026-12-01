@@ -369,7 +369,9 @@ body.pro-tools[data-tool="cal"] #monthView>h2[data-tool="cal"],body.pro-tools[da
 body.pro-tools[data-tool="six"] #monthView>h2[data-tool="six"],body.pro-tools[data-tool="six"] #monthView>h2[data-tool="six"]+div{display:block!important}
 body.pro-tools[data-tool="advice"] #monthView>h2[data-tool="advice"],body.pro-tools[data-tool="advice"] #monthView>h2[data-tool="advice"]+div{display:block!important}
 body.pro-tools[data-tool="plans"] #dueBox{display:block}
-#moreMenu[hidden],#morePanelHeader[hidden],#toolPageHeader[hidden],.more-panel[hidden]{display:none!important}
+#moreMenu[hidden],#morePanelHeader[hidden],#toolPageHeader[hidden],.more-panel[hidden],#proPlanEmpty[hidden]{display:none!important}
+.plan-overview-hero{padding:18px;border-radius:22px;border:1px solid var(--line);background:var(--card);margin-bottom:14px}.plan-overview-hero h2{color:var(--ink);font-size:23px;margin:6px 0;letter-spacing:-.03em}.plan-overview-hero .pro-switch{width:100%;margin-top:12px}
+.plan-section-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0 18px}.plan-section-nav button{min-height:60px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink2);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;padding:8px 3px;font:inherit;font-size:12px;line-height:1.3}.plan-section-nav button[aria-pressed="true"]{color:var(--sav);background:var(--sav-bg);border-color:var(--sav);font-weight:600}.plan-section-nav svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8}.plan-section-title{margin:0 0 12px}.plan-section-title h2{color:var(--ink);font-size:21px;margin:0 0 4px}.plan-section-title p{margin:0}body[data-font="xl"] .plan-section-nav button{font-size:15px}
 .more-intro{padding:20px;background:var(--card);border:1px solid var(--line);border-radius:22px;margin-bottom:20px}
 .more-intro h2{font-size:23px;margin:9px 0 6px;color:var(--ink);letter-spacing:-.03em}.more-intro p{font-size:14px;color:var(--ink2);line-height:1.55}
 .more-mode{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:16px;padding:8px 12px;border-radius:12px;background:var(--sav-bg);color:var(--sav);font-size:13px;font-weight:600}.more-mode button{border:0;background:none;color:inherit;font:inherit;min-height:44px}
@@ -874,7 +876,7 @@ body.pro-privacy .v3-compare-bars{visibility:hidden}
     <div id="proHistoryFilters" class="pro-history-filters"></div><div class="v3-history-account"><label for="proHistoryAccount">Счёт</label><select id="proHistoryAccount"></select></div><div class="v3-history-account"><label for="proHistoryCategory">Категория</label><select id="proHistoryCategory"></select></div><div class="v3-history-account"><label for="ledgerMode">Период</label><select id="ledgerMode"><option value="month">Выбранный месяц</option><option value="year">Выбранный год</option><option value="all">Всё время</option><option value="custom">Свои даты</option></select></div><div id="ledgerDates" class="v3-compare-inputs" hidden><label>С<input id="ledgerFrom" type="date"></label><label>По<input id="ledgerTo" type="date"></label><button type="button" class="pro-switch" id="ledgerApply">Применить</button></div><p class="pro-caption" id="ledgerDateError" role="status"></p><div id="proHistoryMeta" class="pro-history-meta"></div><div class="v3-ledger-actions"><button type="button" class="pro-switch" id="ledgerExport">↓ CSV по фильтрам</button><button type="button" class="pro-switch" id="ledgerClear">Сбросить фильтры</button></div><div id="proHistorySummary" class="v3-history-summary"></div><details id="ledgerBulk" class="pro-block" hidden></details><div class="pro-block" id="proTransferReview"></div><button class="pro-switch" id="proHistoryAdd" style="width:100%;margin:8px 0">＋ Записать операцию</button><div id="history"></div>
   </div>
 
-  <div id="proPlanView" style="display:none"><section id="proPlanning" class="pro-plans"></section></div>
+  <div id="proPlanView" style="display:none"><section id="proPlanNav" aria-label="Разделы финансового плана"></section><section id="proPlanning" class="pro-plans"></section></div>
   <div id="capView" style="display:none">
     <h2>Состав капитала</h2>
     <div class="chips" id="mixChips" style="padding:0 2px 4px"></div>
@@ -1284,7 +1286,7 @@ let formType = 'exp', formCat = BASE_CATS.exp[0].n, formAcc = '';
 let planType = 'exp', editingId = null, editingAccId = null, accKind = 'sav';
 let searchQ = '';let proHistoryFilter='all';let proHistoryAccount='';let proHistoryCategory=null;
 let ledgerMode='month',ledgerFrom='',ledgerTo='',ledgerLimit=100,ledgerSignature='';
-let proPage='home',moreSection='menu',toolSection='plans';
+let proPage='home',moreSection='menu',toolSection='plans',planSection='overview';
 const TOOL_TITLES={plans:'Регулярные платежи',tpl:'Шаблоны операций',subs:'Регулярные списания',chart:'Категории и лимиты',cal:'Календарь расходов',six:'Прогноз на полгода',advice:'Финансовые подсказки'};
 const MORE_TITLES={appearance:'Оформление и режим',widgets:'Настройка виджетов',bank:'Импорт и категории',data:'Резервные копии и экспорт',diagnostics:'Диагностика и управление данными',help:'Справка и деморежим'};
 let proEditingPlan=null;
@@ -1513,7 +1515,7 @@ function renderView(){
   $('tabCap').className   = (isCap||isPlan) ? 'on' : '';
   $('tabSet').className   = (isSet||(!isYear&&!isCap&&!isPlan&&proPage==='tools')) ? 'on' : '';
   document.querySelectorAll('.mode-tabs button').forEach(b=>{if(b.classList.contains('on'))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
-  $('monthName').textContent = isPlan ? 'Финансовый план' : isSet ? 'Настройки' : (isCap ? 'Мой капитал' : (isYear ? viewYear : MONTHS[viewMonth]+' '+viewYear));
+  $('monthName').textContent = isPlan ? 'Финансовый план' : isSet ? 'Ещё' : (isCap ? 'Мой капитал' : (isYear ? viewYear : MONTHS[viewMonth]+' '+viewYear));
   $('prevM').style.visibility = (isCap||isSet||isPlan) ? 'hidden' : 'visible';
   $('nextM').style.visibility = (isCap||isSet||isPlan) ? 'hidden' : 'visible';
   if (isSet){ safe('настройки', renderSettings); safe('диагностика', renderDiag); return; }
@@ -1633,6 +1635,39 @@ function renderLoanManager(box,debts){
   box.querySelectorAll('[data-loan-calc]').forEach(b=>b.onclick=()=>{const d=debts[Number(b.dataset.loanCalc)];$('proLoanCalc').hidden=false;$('loanPrincipal').value=d.balance;$('loanAnnual').value=d.annual;$('loanMonths').value=d.months;$('loanExtra').value=0;$('loanLump').value=0;$('loanLumpResult').textContent='';$('loanRun').click();$('proLoanCalc').scrollIntoView({block:'start',behavior:'smooth'});});
   box.querySelectorAll('[data-loan-payment]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.loanPayment),form=b.closest('.pro-form');try{const total=form.querySelector('[data-payment-total]').value,principal=form.querySelector('[data-payment-principal]').value;if(!total.trim()||!principal.trim())throw Error('Введи обе суммы, включая ноль, если основной долг не погашался');const d=KassaFinance.recordLoanPayment(debts[i],{date:form.querySelector('[data-payment-date]').value,total:Number(total),principal:Number(principal)},today);if(!confirm('Сохранить погашение? Остаток долга: '+fmt(d.balance)+'. Денежная операция не создаётся.'))return;DB.settings.proDebts=debts.map((x,j)=>i===j?d:x);save();render();}catch(e){alert(e.message);}});
 }
+const PLAN_SECTIONS={
+  overview:{name:'Обзор',icon:'calendar',keys:['calendar','payments','credit'],description:'Ближайшие поступления и обязательства'},
+  forecast:{name:'Прогноз',icon:'chart',keys:['fact','forecast','daily','simulator'],description:'План, резерв и проверка будущих покупок'},
+  goals:{name:'Цели',icon:'wallet',keys:['goals'],description:'Накопления и движение к цели'},
+  recurring:{name:'Подписки',icon:'history',keys:['recurring'],description:'Повторяющиеся расходы'},
+  credit:{name:'Кредиты',icon:'bank',keys:['credit','debts','lines','loan'],description:'Долги, карты и досрочное погашение'}
+};
+function applyPlanSection(){
+  const section=PLAN_SECTIONS[planSection]||PLAN_SECTIONS.overview,overview=planSection==='overview';
+  const layout=KassaFinance.widgetLayout(DB.settings,!!DB.settings.proSimple,'plans');
+  let visible=0;
+  for(const w of layout){
+    const el=$(WIDGET_META.plans[w.key][1]);if(!el)continue;
+    const show=section.keys.includes(w.key)&&(overview?w.visible:w.choice!=='off');
+    el.hidden=!show;if(show)visible++;
+  }
+  $('proPlanNav').querySelectorAll('[data-plan-section]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.planSection===planSection)));
+  $('proPlanSectionTitle').textContent=section.name;
+  $('proPlanSectionDesc').textContent=section.description;
+  $('proPlanEmpty').hidden=visible>0;
+  $('proCreditCenter')?.querySelectorAll('[data-jump]').forEach(b=>{
+    const w=layout.find(x=>WIDGET_META.plans[x.key][1]===b.dataset.jump);b.hidden=!w||w.choice==='off';
+  });
+}
+function renderPlanNavigation(projection){
+  const nav=$('proPlanNav');
+  const next=projection.next;
+  nav.innerHTML='<div class="plan-overview-hero"><div class="pro-kicker">ПЛАНИРОВАНИЕ</div><h2>Деньги под контролем</h2><p class="pro-caption">'+(next?'Следующее поступление · '+esc(next.date.slice(8)+'.'+next.date.slice(5,7)):'Добавь ожидаемое поступление в регулярные платежи')+'</p><button type="button" class="pro-switch" id="planManage">Управлять платежами</button></div><div class="plan-section-nav" role="group" aria-label="Инструменты планирования">'+Object.entries(PLAN_SECTIONS).map(([key,v])=>'<button type="button" data-plan-section="'+key+'" aria-pressed="false">'+proIcon(v.icon)+'<span>'+esc(v.name)+'</span></button>').join('')+'</div><div class="plan-section-title"><h2 id="proPlanSectionTitle"></h2><p id="proPlanSectionDesc" class="pro-caption"></p></div><div class="pro-block" id="proPlanEmpty" hidden><p>Все карточки раздела выключены в настройках.</p><button type="button" class="pro-switch" id="planEnableWidgets">Настроить виджеты</button></div>';
+  $('planManage').onclick=()=>openTool('plans');
+  $('planEnableWidgets').onclick=openWidgetSettings;
+  nav.querySelectorAll('[data-plan-section]').forEach(b=>b.onclick=()=>{planSection=b.dataset.planSection;applyPlanSection();});
+  applyPlanSection();
+}
 function renderProPlanning(){
   const p=proProjection(), debts=proDebts();
   const now=new Date(),pf=proPlanFact(now.getFullYear(),now.getMonth());
@@ -1697,7 +1732,12 @@ function renderProPlanning(){
   const goals=document.createElement('section');goals.id='proSavingsV3';goals.className='pro-block';$('proPlanning').appendChild(goals);renderSavingsGoals(goals);
   const recurring=document.createElement('section');recurring.id='proRecurringV3';recurring.className='pro-block';$('proPlanning').appendChild(recurring);renderRecurringV3(recurring);
   applyWidgetLayout('plans','proPlanning');
-  creditCenter.querySelectorAll('[data-jump]').forEach(b=>{b.hidden=!!$(b.dataset.jump).hidden;});
+  renderPlanNavigation(p);
+  creditCenter.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{
+    planSection='credit';applyPlanSection();const target=$(b.dataset.jump);
+    if(target&&!target.hidden)target.scrollIntoView({block:'start',behavior:'smooth'});
+  });
+
 }
 function proMonthBalances(year,month,now=new Date()){
   const chosen=year*12+month,current=now.getFullYear()*12+now.getMonth();
@@ -3147,7 +3187,7 @@ $('budgetSaveBtn').onclick = () => {
 $('tabMonth').onclick = () => { proPage='home';viewMode='month';render();proScrollTop(); };
 $('tabHistory').onclick=()=>{proPage='ledger';viewMode='month';render();proScrollTop();};
 $('tabYear').onclick  = () => { viewMode='year';render();proScrollTop(); };
-$('tabCap').onclick   = () => { viewMode='plan';render();proScrollTop(); };
+$('tabCap').onclick   = () => { planSection='overview';viewMode='plan';render();proScrollTop(); };
 $('tabSet').onclick   = () => openMore();
 $('toolBack').onclick=()=>$('tabSet').click();
 [['tabMonth','home','Главная'],['tabHistory','history','История'],['tabYear','chart','Аналитика'],['tabCap','calendar','Планы'],['tabSet','settings','Ещё']].forEach(([id,ico,label])=>{$(id).innerHTML=proIcon(ico)+label;});
@@ -4022,7 +4062,7 @@ function openMore(key='menu'){moreSection=key;viewMode='set';render();proScrollT
 function openTool(key){
   if(!TOOL_TITLES[key])return;
   toolSection=key;proPage='tools';viewMode='month';
-  DB.settings.hidden[key]=false;DB.settings.collapsed[key]=false;applyAllSecs();
+  applyAllSecs();
   render();proScrollTop();
 }
 function renderMoreNavigation(){

@@ -1,3 +1,6 @@
 # Information architecture refresh
 
 More is a directory, not another dashboard. Group tools by money/planning, data, and app settings. No amounts in the directory. Separate settings pages have back navigation. Each legacy tool opens a focused workspace. Simple mode hides advanced shortcuts, not data. Help is searchable and links to real sections. Next: planning workspace grouping, analytics overview/detail, visual hierarchy, accessible touch targets and larger font. No changes to stable or Kassa1.
+
+## Planning workspace
+Overview shows calendar, nearest payments and optional credit overview. Separate forecast, goals, subscriptions and credit pages preserve the saved order within each section. Explicit navigation opens tools with automatic visibility even when no records exist; widgets switched off are respected. This does not change calculation, account data or saved transactions.
