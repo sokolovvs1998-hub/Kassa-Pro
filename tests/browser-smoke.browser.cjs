@@ -264,3 +264,35 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
   assert.equal(await page.locator('#proLoanCalc').isVisible(),true);
  }));
 }
+
+for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390]]){
+ test(name+' compact entry validates amount, preserves edits and returns to origin',async()=>withPage(engine,width,async(page,base)=>{
+  await page.goto(base+'?demo=1');
+  await page.locator('#proAdd').click();
+  assert.equal(await page.locator('#txExtras').getAttribute('open'),null);
+  await page.locator('#amount').fill('12abc');
+  await page.locator('#saveBtn').click();
+  assert.equal(await page.locator('#txFormError').isVisible(),true);
+  await page.locator('#amount').fill('123,45');
+  await page.locator('#txExtras summary').click();
+  await page.locator('#note').fill('Проверка быстрой записи');
+  await page.locator('#saveBtn').click();
+  await page.locator('#sheetWrap').waitFor({state:'hidden'});
+  const rec=await page.evaluate(()=>JSON.parse(localStorage.getItem('kassa_pro_v2_demo')).txs.find(t=>t.note==='Проверка быстрой записи'));
+  assert.equal(rec.sum,123.45);
+  await page.locator('#tabHistory').click();
+  await page.locator('#searchIn').fill('Проверка быстрой записи');
+  await page.locator('#history .tx').first().click();
+  assert.ok(await page.locator('#txExtras').evaluate(el=>el.open));
+  await page.locator('#amount').fill('124,50');
+  await page.locator('#saveBtn').click();
+  await page.locator('#sheetWrap').waitFor({state:'hidden'});
+  assert.equal(await page.locator('#tabHistory').getAttribute('aria-current'),'page');
+  assert.equal(await page.evaluate(id=>JSON.parse(localStorage.getItem('kassa_pro_v2_demo')).txs.find(t=>t.id===id).sum,rec.id),124.5);
+  await page.locator('#tabMonth').click();
+  const recent=page.locator('#proRecent [data-recent]').first();
+  await recent.click();
+  assert.equal(await page.locator('#txTitle').innerText(),'Изменить запись');
+  await page.locator('#cancelBtn').click();
+ }));
+}

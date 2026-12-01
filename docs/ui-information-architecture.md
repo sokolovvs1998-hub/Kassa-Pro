@@ -10,3 +10,6 @@ Browser and Android use a scroll container and a separate bottom navigation row.
 
 ## Context help and widget customization
 Widget visibility and ordering share a local modal opened from Home or Plans. More offers only shortcuts to the same modal. The UI has two-state switches; existing automatic defaults are retained internally until an explicit choice, and reset restores defaults. Planning reorder operates within the selected group. Context help uses a small question-mark action, a short explanation, worked example and a link into searchable full FAQ. No data migration is needed.
+
+## Daily workflow polish
+Home prioritizes two financial insights (warnings first), expandable additional hints, compact budget utilization and directly editable recent transactions. Transaction form keeps amount/type/account/category visible, with optional date/note/currency controls and a live summary. The edit uses a draft database and commits before closing; on failure the form stays open. Editing retains the originating screen and original record extension fields. No silent default account change.
