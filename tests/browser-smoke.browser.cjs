@@ -531,3 +531,35 @@ for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]]){
   assert.match(await page.locator('#ledgerTo').inputValue(),/-12-31$/);
  }));
 }
+
+for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]]){
+ test(name+' navigator covers all horizons and never modifies financial history',async()=>withPage(engine,360,async(page,base)=>{
+  await page.goto(base+'?demo=1');
+  const before=await page.evaluate(()=>localStorage.getItem('kassa_pro_v2_demo'));
+  await page.locator('#tabCap').click();
+  await page.locator('[data-plan-section="forecast"]').click();
+  for(const days of [7,30,60,90]){
+   await page.locator('[data-horizon="'+days+'"]').click();
+   assert.equal(await page.locator('#navigatorDay').getAttribute('max'),String(days));
+   await page.locator('#navigatorDay').fill(String(days));
+   assert.ok((await page.locator('#navigatorDetail').innerText()).includes('Остаток к концу дня'));
+  }
+  assert.equal(await page.evaluate(()=>localStorage.getItem('kassa_pro_v2_demo')),before);
+  assert.ok(await page.locator('#proForecast30').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+ }));
+}
+
+test('Chromium navigator on 1000, 10000 and 50000 records preserves its source',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ for(const count of [1000,10000,50000]){
+  const result=await page.evaluate(count=>{
+   DB.txs=Array.from({length:count},(_,i)=>({id:'perf-'+i,type:i%3?'exp':'inc',sum:i%100+1,date:'2026-'+String(i%12+1).padStart(2,'0')+'-01',cat:'Еда'}));
+   const source=JSON.stringify(DB.txs),start=performance.now();
+   viewMode='plan';render();navigatorHorizon=90;renderNavigator();
+   const elapsed=performance.now()-start;
+   return {elapsed,unchanged:JSON.stringify(DB.txs)===source,days:$('navigatorDay').max};
+  },count);
+  assert.equal(result.unchanged,true);assert.equal(result.days,'90');
+  console.log('navigator operations='+count+' renderMs='+result.elapsed.toFixed(1));
+ }
+}));

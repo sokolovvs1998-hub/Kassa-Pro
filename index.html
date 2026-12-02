@@ -1131,7 +1131,7 @@ body.pro-simple #sheetWrap .chip{min-height:44px}
     <h2>Счета и копилки <span class="h-btns"><button id="addAccBtn">＋ счёт</button></span></h2>
     <div id="accList"></div>
 
-    <h2 data-sec="advice" data-tool="advice">Советы <span class="h-btns"><button id="aiBtn">🤖 Спросить у ИИ</button></span></h2>
+    <h2 data-sec="advice" data-tool="advice">Советы <span class="h-btns"><button id="aiBtn">Финансовая сводка</button></span></h2>
     <div class="card" id="advice"></div>
 
     <h2 data-sec="plans" data-tool="plans">План на месяц <span class="h-btns"><button id="addPlanBtn">＋ платёж</button></span></h2>
@@ -1423,8 +1423,8 @@ body.pro-simple #sheetWrap .chip{min-height:44px}
 <!-- Модалка ИИ-отчёта -->
 <div class="sheet-wrap" id="aiWrap">
   <div class="sheet">
-    <h3>🤖 Консультация с ИИ</h3>
-    <p class="hint" style="text-align:left;margin:0 0 12px">Приложение собрало отчёт по твоим финансам. Скопируй его и вставь в Claude (или любой другой ИИ-чат) — получишь разбор и советы по своим реальным цифрам. Данные никуда не отправляются, пока ты сам их не вставишь в чат.</p>
+    <h3>Финансовая сводка</h3>
+    <p class="hint" style="text-align:left;margin:0 0 12px">Сводка рассчитана по записям на этом устройстве. Её можно скопировать для личного архива.</p>
     <textarea id="aiReport" readonly style="width:100%;height:180px;border:2px solid var(--line);border-radius:14px;padding:12px;font-size:13px;font-family:inherit;background:var(--bg);color:var(--ink);resize:none"></textarea>
     <button class="save-btn" id="aiCopyBtn">📋 Скопировать отчёт</button>
     <button class="cancel-btn" id="aiCancelBtn">Закрыть</button>
@@ -1877,14 +1877,19 @@ function proActualFutureEvents(today,horizon){
   return DB.txs.filter(t=>t.date>cutoff).map(t=>{
     const d=new Date(t.date+'T00:00:00');
     const day=Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(today.getFullYear(),today.getMonth(),today.getDate()))/86400000);
-    const cash=t.type==='move'?((accById(t.to)?.kind==='cash'?t.sum:0)-(accById(t.acc)?.kind==='cash'?t.sum:0)):flow(t)+(t.type==='inc'&&accById(t.dst)?.kind==='cash'?t.sum:0)-(t.type==='exp'&&accById(t.src)?.kind==='cash'?t.sum:0);
+    const cashValue=id=>{
+      const account=accById(id);
+      return account?.kind==='cash'?Math.round(t.sum*rateOf(account.cur||DB.settings.cur)*100)/100:0;
+    };
+    const cash=flow(t)+cashValue(t.to)-cashValue(t.acc)*(t.type==='move'?1:0)+
+      (t.type==='inc'?cashValue(t.dst):0)-(t.type==='exp'?cashValue(t.src):0);
     return {day,date:t.date,name:(t.cat||'Операция')+' · уже записано',type:cash<0?'exp':'inc',sum:Math.abs(cash),recorded:true};
   }).filter(e=>e.day<=horizon&&e.sum>0);
 }
 function proProjection(horizon=30){
   const today=new Date();today.setHours(0,0,0,0);
   const events=[];
-  for(let m=-1;m<=2;m++){
+  for(let m=-1;m<=Math.ceil(horizon/28)+1;m++){
     const base=new Date(today.getFullYear(),today.getMonth()+m,1);
     const ym=proISO(base).slice(0,7);
     DB.plans.forEach(p=>{
@@ -1907,9 +1912,8 @@ function proProjection(horizon=30){
   const obligations=events.filter(e=>e.type==='exp'&&e.day<=days).reduce((s,e)=>s+e.sum,0);
   const reserve=Math.max(0,Number(DB.settings.proReserve)||0);
   const available=handTotal(), free=available-obligations-reserve;
-  let balance=available;const points=[{day:0,balance}];
-  for(let day=0;day<=horizon;day++){events.filter(e=>e.day===day).forEach(e=>balance+=e.type==='inc'?e.sum:-e.sum);points.push({day,balance});}
-  return {events,next,days,obligations,reserve,available,free,daily:Math.max(0,free/days),points};
+  const points=[{day:0,balance:available},...KassaFinance.forecastCalendar(proISO(today),available,events,horizon)];
+  return {events,next,days,obligations,reserve,available,free,daily:KassaFinance.cashNavigator(proISO(today),available,events,reserve,Math.min(90,days)).daily,points};
 }
 function proDebts(){return Array.isArray(DB.settings.proDebts)?DB.settings.proDebts:[];}
 function proNetCapital(){return handTotal()+kindTotal('sav')+DB.accounts.filter(a=>a.kind==='inv').reduce((s,a)=>s+(KassaFinance.hasInvestmentValue(a)?a.value*rateOf(a.cur||DB.settings.cur):accBalanceBase(a)),0)-proDebts().reduce((s,d)=>s+Number(d.balance||0),0)-(Array.isArray(DB.settings.proCreditLines)?DB.settings.proCreditLines:[]).reduce((s,l)=>s+Number(l.used||0),0);}
@@ -1963,13 +1967,45 @@ function renderPlanNavigation(projection){
   nav.querySelectorAll('[data-plan-section]').forEach(b=>b.onclick=()=>{planSection=b.dataset.planSection;applyPlanSection();});
   applyPlanSection();
 }
+function renderNavigator(){
+  const box=$('proForecast30'),projection=proProjection(navigatorHorizon);
+  const model=KassaFinance.cashNavigator(proISO(new Date()),projection.available,projection.events,projection.reserve,navigatorHorizon);
+  const labels=day=>day.date.slice(8)+'.'+day.date.slice(5,7);
+  const minimum=Math.min(0,model.minimum),maximum=Math.max(1,model.reserve,...model.rows.map(day=>day.balance));
+  const y=value=>110-(value-minimum)/(maximum-minimum)*94;
+  const points=model.rows.map(day=>(12+day.day/navigatorHorizon*296)+','+y(day.balance)).join(' ');
+  box.innerHTML='<h3>Финансовый навигатор</h3><div class="v3-ledger-actions" role="group" aria-label="Горизонт прогноза">'+[7,30,60,90].map(days=>'<button type="button" class="pro-switch" data-horizon="'+days+'" aria-pressed="'+(days===navigatorHorizon)+'">'+days+' дней</button>').join('')+
+    '<div class="pro-row"><span>На дополнительные расходы в день</span><strong class="pro-sensitive">'+esc(fmt(model.daily))+'</strong></div>'+
+    '<p class="pro-caption">Лимит сохраняет резерв каждый день выбранного периода. Учитываются доступные деньги, записанные доходы и обязательства. Расходы дня учитываются до поступлений. Незапланированные покупки нужно укладывать в лимит.</p>'+
+    '<svg class="pro-chart" viewBox="0 0 320 132" role="img" aria-label="Прогноз остатков по дням"><path d="M12 '+y(model.reserve)+'H308" stroke="var(--ink2)" stroke-dasharray="4 4"/><polyline points="'+points+'" fill="none" stroke="var(--sav)" stroke-width="2.5"/><circle id="navigatorPoint" r="4" fill="var(--sav)"/><text x="12" y="130">Сегодня</text><text x="254" y="130">'+navigatorHorizon+' дней</text></svg>'+
+    '<label for="navigatorDay">День прогноза</label><input id="navigatorDay" type="range" min="0" max="'+navigatorHorizon+'" value="0" style="width:100%;min-height:44px">'+
+    '<div id="navigatorDetail" aria-live="polite"></div>'+
+    '<p class="pro-caption">'+(model.gap?'Возможный кассовый разрыв '+labels(model.gap)+'.':model.reserveBreach?'Резерв будет затронут '+labels(model.reserveBreach)+'.':'По записанным событиям резерв сохраняется.')+' Ограничивающий день для лимита — '+labels(model.rows[model.limitingDay])+'.</p>'+
+    '<details><summary>Как рассчитан прогноз</summary><p class="pro-caption">Начальный остаток — кошелёк и денежные счета. Кредитные лимиты, накопления и инвестиции доступны в своих разделах. В прогноз включены регулярные платежи, будущие операции и включённые минимальные платежи по картам. Фактические суммы могут отличаться. Изменить резерв можно в карточке «Бюджет до поступления».</p><div class="v3-loan-schedule"><table><thead><tr><th>Дата</th><th>Доходы</th><th>Расходы</th><th>Остаток</th></tr></thead><tbody>'+model.rows.map(day=>'<tr><th scope="row">'+labels(day)+'</th>'+[day.income,day.expense,day.balance].map(value=>'<td class="pro-sensitive">'+esc(fmt(value))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></details>';
+  function selectDay(value){
+    const day=model.rows[Number(value)];
+    $('navigatorPoint').setAttribute('cx',12+day.day/navigatorHorizon*296);
+    $('navigatorPoint').setAttribute('cy',y(day.balance));
+    $('navigatorDay').setAttribute('aria-valuetext',labels(day));
+    $('navigatorDetail').innerHTML='<h4>'+labels(day)+'</h4><div class="pro-row"><span>Остаток к концу дня</span><strong class="pro-sensitive">'+esc(fmt(day.balance))+'</strong></div>'+
+      '<div class="pro-row"><span>Минимум внутри дня</span><strong class="pro-sensitive">'+esc(fmt(day.low))+'</strong></div>'+
+      (day.events.length?day.events.map(event=>'<div class="pro-row"><span>'+esc(event.name||'Операция')+'</span><strong class="pro-sensitive">'+(event.type==='inc'?'+':'−')+esc(fmt(event.sum))+'</strong></div>').join(''):'<p class="pro-caption">На этот день записанных платежей нет.</p>');
+  }
+  $('navigatorDay').oninput=event=>selectDay(event.target.value);
+  box.querySelectorAll('[data-horizon]').forEach(button=>button.onclick=()=>{
+    navigatorHorizon=Number(button.dataset.horizon);renderNavigator();
+    box.querySelector('[data-horizon="'+navigatorHorizon+'"]').focus({preventScroll:true});
+  });
+  selectDay(0);
+}
+
+let navigatorHorizon=30;
 function renderProPlanning(){
   const p=proProjection(), debts=proDebts();
   const now=new Date(),pf=proPlanFact(now.getFullYear(),now.getMonth());
-  const min=Math.min(0,...p.points.map(x=>x.balance)),max=Math.max(1,...p.points.map(x=>x.balance)),span=max-min||1;
-  const coords=p.points.map((x,i)=>(12+x.day/30*296).toFixed(1)+','+(112-(x.balance-min)/span*96).toFixed(1)).join(' ');
   const row=(k,v)=>'<div class="pro-row"><span>'+esc(k)+'</span><strong class="pro-sensitive">'+esc(v)+'</strong></div>';
-  $('proPlanning').innerHTML='<div class="pro-block" id="proPlanFact"><h3>План и факт · '+esc(MONTHS[now.getMonth()])+'</h3>'+row('Доходы по плану',fmt(pf.plannedIncome))+row('Получено',fmt(pf.income))+row('Расходы по плану',fmt(pf.plannedExpense))+row('Потрачено',fmt(pf.expense))+row('Разница расходов с планом',signFmt(pf.plannedExpense-pf.expense))+'<p class="pro-caption">План — сумма регулярных платежей. Факт — все записанные операции текущего месяца, поэтому незапланированные покупки тоже учитываются.</p></div>'+'<div class="pro-block" id="proForecast30"><h3>План на ближайшие 30 дней</h3><div class="pro-kicker">Остаток по записанным планам</div><svg class="pro-chart" viewBox="0 0 320 132" role="img" aria-label="Прогноз остатка на 30 дней"><path d="M12 112H308" stroke="currentColor" opacity=".2"/><polyline points="'+coords+'" fill="none" stroke="#569bd9" stroke-width="2.5"/><text x="12" y="128">Сегодня</text><text x="260" y="128">30 дней</text></svg>'+row('Прогноз через 30 дней',fmt(p.points.at(-1).balance))+'<p class="pro-caption">Записанные планы, будущие операции и включённые минимальные платежи по картам. Без незапланированных расходов.</p></div>'+
+  $('proPlanning').innerHTML='<div class="pro-block" id="proPlanFact"><h3>План и факт · '+esc(MONTHS[now.getMonth()])+'</h3>'+row('Доходы по плану',fmt(pf.plannedIncome))+row('Получено',fmt(pf.income))+row('Расходы по плану',fmt(pf.plannedExpense))+row('Потрачено',fmt(pf.expense))+row('Разница расходов с планом',signFmt(pf.plannedExpense-pf.expense))+'<p class="pro-caption">План — сумма регулярных платежей. Факт — все записанные операции текущего месяца, поэтому незапланированные покупки тоже учитываются.</p></div>'+'<div class="pro-block" id="proForecast30"></div>'+
+
   '<div class="pro-block" id="proPlanPayments"><h3>Ближайшие платежи</h3>'+(p.events.length?p.events.slice(0,15).map(e=>row(e.date.slice(8)+'.'+e.date.slice(5,7)+' · '+e.name,(e.type==='inc'?'+':'−')+fmt(e.sum))).join(''):'<p class="pro-empty">Добавь зарплату и обязательные платежи.</p>')+'<button class="pro-switch" id="proEditPlans">Управлять платежами</button></div>'+
   '<div class="pro-block" id="proDailyPlan"><h3>Бюджет до поступления</h3>'+row('Доступно',fmt(p.available))+row('Обязательные расходы',fmt(p.obligations))+row('Неснижаемый резерв',fmt(p.reserve))+row('Расчёт на день',p.next?fmt(p.daily):'Укажи доход')+'<div class="pro-form"><label for="proReserve">Резерв, который нельзя тратить</label><input id="proReserve" type="number" min="0" step="0.01" value="'+p.reserve+'"><button class="pro-switch" id="proSaveReserve">Сохранить резерв</button></div></div>'+
   '<div class="pro-block" id="proSimulator"><h3>Симулятор покупки</h3><div class="pro-form"><label for="proPurchase">Стоимость покупки</label><input id="proPurchase" type="number" min="0" step="0.01" placeholder="0"><div id="proPurchaseResult" aria-live="polite"></div></div><p class="pro-caption">Расчёт не создаёт операцию. Учитывает записанные обязательства и резерв.</p></div>'+
@@ -1987,6 +2023,7 @@ function renderProPlanning(){
   $('proPlanning').prepend(creditCenter);
   creditCenter.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>$(b.dataset.jump).scrollIntoView({block:'start',behavior:'smooth'}));
   const calendar=document.createElement('section');calendar.id='proCalendarV3';calendar.className='pro-block';
+  renderNavigator();
   const calendarDays=KassaFinance.forecastCalendar(proISO(now),p.available,p.events,30);
   const dateLabel=d=>d.slice(8)+'.'+d.slice(5,7);
   const weekday=d=>new Intl.DateTimeFormat('ru-RU',{weekday:'short',timeZone:'UTC'}).format(new Date(d+'T00:00:00Z'));
@@ -2020,7 +2057,13 @@ function renderProPlanning(){
   for(const id of ['loanPrincipal','loanAnnual','loanMonths','loanLump'])$(id).addEventListener('input',()=>{$('loanLumpResult').textContent='';});
 
   $('proEditPlans').onclick=()=>openTool('plans');
-  $('proSaveReserve').onclick=()=>{const v=Number($('proReserve').value);if(!Number.isFinite(v)||v<0)return;DB.settings.proReserve=v;save();render();};
+  $('proSaveReserve').onclick=()=>{
+    const v=Number($('proReserve').value);
+    if(!Number.isFinite(v)||v<0){alert('Проверь сумму резерва');return;}
+    const next={...DB,settings:{...DB.settings,proReserve:v}};
+    try{storage.save(next);DB=next;render();}
+    catch(error){if(error.code==='STALE_STORAGE')storageWarning(error);alert('Резерв не сохранён. '+error.message);}
+  };
   const simulate=()=>{const v=Number($('proPurchase').value);if(!Number.isFinite(v)||v<0)return;const left=p.free-v;$('proPurchaseResult').innerHTML=row('После покупки и резерва',fmt(left))+row('На день после покупки',p.next?fmt(Math.max(0,left/p.days)):'—')+'<p class="pro-caption">'+(left<0?'Покупка превышает расчётный свободный остаток.':'Покупка помещается в записанный план. Неучтённые расходы могут изменить результат.')+'</p>';};
   $('proPurchase').oninput=simulate;simulate();
   renderLoanManager($('proDebtBlock'),debts);
@@ -3755,7 +3798,7 @@ function buildAiReport(){
   const now = new Date();
   const cur = DB.settings.cur;
   const L = [];
-  L.push('Проанализируй мои личные финансы и дай советы: где я могу оптимизировать траты, достаточно ли откладываю, что улучшить. Вот данные за последние месяцы (валюта: '+cur+').');
+  L.push('Финансовая сводка за последние месяцы. Валюта: '+cur+').');
   L.push('');
   // 3 месяца динамики
   let y = now.getFullYear(), m = now.getMonth();
@@ -3806,7 +3849,7 @@ $('aiCancelBtn').onclick = () => aiWrap.classList.remove('open');
 aiWrap.onclick = e => { if (e.target===aiWrap) aiWrap.classList.remove('open'); };
 $('aiCopyBtn').onclick = () => {
   const txt = $('aiReport').value;
-  const done = () => { $('aiCopyBtn').textContent = '✅ Скопировано — вставь в чат с ИИ'; setTimeout(()=>$('aiCopyBtn').textContent='📋 Скопировать отчёт', 2500); };
+  const done = () => { $('aiCopyBtn').textContent = 'Сводка скопирована'; setTimeout(()=>$('aiCopyBtn').textContent='📋 Скопировать отчёт', 2500); };
   if (navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(txt).then(done).catch(()=>{ $('aiReport').select(); document.execCommand('copy'); done(); });
   } else { $('aiReport').select(); document.execCommand('copy'); done(); }
@@ -4474,7 +4517,7 @@ window.proRefreshSecurity=function(){
 };
 const WIDGET_META={
   home:{assistant:['Финансовый помощник','proAssistant'],daily:['Дневной бюджет','proDaily'],month:['Итоги месяца','proMonthFlow'],trend:['Динамика за полгода','proTrend'],payments:['Ближайшие платежи','proUpcomingV3'],categories:['Категории расходов','proCategories'],budget:['Контроль бюджета','proBudget'],recent:['Последние операции','proRecent'],favorites:['Избранные операции','proFavorites']},
-  plans:{goals:['Цели накоплений','proSavingsV3'],recurring:['Регулярные расходы','proRecurringV3'],credit:['Кредитный центр','proCreditCenter'],calendar:['Финансовый календарь','proCalendarV3'],fact:['План и факт','proPlanFact'],forecast:['Прогноз на 30 дней','proForecast30'],payments:['Ближайшие платежи','proPlanPayments'],daily:['Бюджет до поступления','proDailyPlan'],simulator:['Симулятор покупки','proSimulator'],debts:['Кредиты и займы','proDebtBlock'],loan:['Кредитный калькулятор','proLoanCalc'],lines:['Кредитные карты и линии','proCreditLines']}
+  plans:{goals:['Цели накоплений','proSavingsV3'],recurring:['Регулярные расходы','proRecurringV3'],credit:['Кредитный центр','proCreditCenter'],calendar:['Финансовый календарь','proCalendarV3'],fact:['План и факт','proPlanFact'],forecast:['Финансовый навигатор','proForecast30'],payments:['Ближайшие платежи','proPlanPayments'],daily:['Бюджет до поступления','proDailyPlan'],simulator:['Симулятор покупки','proSimulator'],debts:['Кредиты и займы','proDebtBlock'],loan:['Кредитный калькулятор','proLoanCalc'],lines:['Кредитные карты и линии','proCreditLines']}
 };
 let widgetScreen='home',widgetSection='overview',widgetReturnFocus=null,widgetDragCancel=null;
 function openWidgetSettings(screen=viewMode==='plan'?'plans':'home',section=planSection){
@@ -4703,7 +4746,7 @@ function renderSettings(){
 
 }
 
-const MINI_HELP={"proDaily":["Свободно до поступления","Из доступных денег вычитаются обязательные платежи до ближайшего дохода и резерв. Остаток делится на дни до поступления.","30 000 ₽ − 10 000 ₽ платежей − 5 000 ₽ резерва = 15 000 ₽. На 5 дней это 3 000 ₽ в день.","дневной бюджет"],"proDailyPlan":["Бюджет до поступления","Укажи будущий доход и резерв. Дневной бюджет рассчитывается после обязательных расходов. Если свободных денег нет, ориентир равен нулю.","Резерв 5 000 ₽ — деньги, которые ты не планируешь тратить.","дневной бюджет"],"proBudget":["Контроль бюджета","Лимиты сравниваются с расходами по соответствующим категориям. Остаток лимитов не равен остатку на счёте.","Лимит на продукты 20 000 ₽, потрачено 12 000 ₽: осталось 8 000 ₽.","лимиты расходов"],"proTrend":["Динамика за полгода","График показывает доходы и расходы по месяцам. Выбери месяц, чтобы увидеть его итоги и перейти к операциям.","Рост доходов не означает автоматического роста капитала: учитывай расходы и долги.","аналитикой и сравнениями"],"proCategories":["Куда уходят деньги","Диаграмма распределяет расходы выбранного месяца по категориям. Нажми категорию для просмотра соответствующих операций.","Если продукты — 10 000 ₽ из 40 000 ₽ расходов, их доля составляет 25%.","фильтрами истории"],"proAssistant":["Финансовый помощник","Локальные подсказки основаны на внесённых данных, лимитах и прогнозе. Это не ИИ-чат и не банковская рекомендация.","Если обязательные расходы больше доступного остатка, приложение предупредит о возможном дефиците.","встроенный ИИ"],"proCalendarV3":["Финансовый календарь","Выбери день: отобразятся ожидаемые поступления, платежи и расчётный остаток. Красная отметка означает риск дефицита.","Платёж 12-го числа появится в календаре после добавления регулярного плана.","финансовый календарь"],"proForecast30":["Прогноз на 30 дней","График учитывает внесённые планы, будущие операции и включённые минимальные платежи по картам. Неучтённые покупки не входят в расчёт.","Сегодня 40 000 ₽, планируется расход 10 000 ₽: после него прогноз — 30 000 ₽, если других событий нет.","прогноз на 30 дней"],"proPlanFact":["План и факт","План — регулярные доходы и расходы месяца. Факт — записанные операции, включая незапланированные покупки.","Запланировано 25 000 ₽ расходов, записано 30 000 ₽: разница −5 000 ₽.","план и факт"],"proSimulator":["Симулятор покупки","Введи стоимость покупки, чтобы проверить свободный остаток с учётом обязательств и резерва. Расчёт не создаёт операцию.","Если свободно 20 000 ₽, покупка за 8 000 ₽ оставит 12 000 ₽.","позволить себе покупку"],"proSavingsV3":["Цели накоплений","Укажи сумму и дату цели в копилке. Приложение покажет прогресс и ориентир ежемесячных взносов.","Цель 120 000 ₽, накоплено 60 000 ₽: прогресс 50%. За 6 месяцев нужно отложить ещё по 10 000 ₽.","цель накопления"],"proGoals":["Цели накоплений","Укажи сумму и срок цели. Взносы в копилку записываются переводами, а не автоматически.","Цель 100 000 ₽, накоплено 40 000 ₽: осталось 60 000 ₽.","цель накопления"],"proRecurringV3":["Регулярные расходы","Приложение ищет похожие ежемесячные расходы за три месяца. Подтверди реальные подписки и добавь их в план.","900 ₽ за интернет каждый месяц — возможный регулярный платёж; похожая покупка не обязательно подписка.","распознаются подписки"],"proCreditCenter":["Кредитный центр","Здесь собраны остатки основного долга и задолженность по кредитным картам. Лимиты карт не являются собственными деньгами.","Кредит 100 000 ₽ и долг по карте 20 000 ₽: общая задолженность 120 000 ₽.","добавить кредит"],"proDebtBlock":["Кредиты и займы","Указывай основной долг по банку. При погашении отдельно внеси общую сумму платежа и часть, погасившую основной долг. Денежный расход записывается отдельно, если его ещё нет.","Платёж 10 000 ₽, основной долг уменьшился на 7 000 ₽: долг снижается именно на 7 000 ₽.","погашение кредита"],"proCreditLines":["Кредитные карты","Внеси лимит, долг и минимальный платёж. Включай платёж в прогноз только если он не учтён отдельным планом. Льготный период уточняй в банке.","Лимит 100 000 ₽, долг 20 000 ₽: доступный кредит 80 000 ₽, но это не собственные деньги.","кредитную карту"],"proLoanCalc":["Досрочное погашение","Укажи остаток долга, ставку и срок. Сравни дополнительный взнос, сокращение срока и уменьшение платежа. Расчёт приблизительный, не списывает деньги.","При прочих равных сокращение срока обычно экономит больше процентов, а уменьшение платежа снижает ежемесячную нагрузку.","досрочное погашение"],"proCapitalHistory":["Чистый капитал","Сложи доступные деньги, накопления и оценку инвестиций, затем вычти учтённые долги. Сохраняй оценку, чтобы видеть динамику.","Активы 300 000 ₽, долги 80 000 ₽: чистый капитал 220 000 ₽.","сохранять чистый капитал"],"proInvestmentV3":["Инвестиции","Пополнения и выводы — движения денег, а рыночную стоимость обновляй по данным брокера. Старая оценка может не учитывать новые взносы.","Вложено 100 000 ₽, текущая оценка 110 000 ₽: разница 10 000 ₽, если все движения учтены.","оценивать инвестиции"],"proCompare":["Сравнение периодов","Сравни доходы, расходы и категории за два периода. Режим средних за день помогает сравнивать периоды разной длины.","30 000 ₽ за 30 дней и 31 000 ₽ за 31 день — одинаково по 1 000 ₽ в день.","аналитикой и сравнениями"],"proTransferReview":["Возможные переводы","Подтверди пару только если обе операции — один реальный перевод между своими счетами. Исходные банковские записи сохраняются.","−5 000 ₽ на карте А и +5 000 ₽ на карте Б могут быть одним внутренним переводом.","объединить банковские переводы"],"proCategoryRules":["Правила категорий","Правило применяется к будущим импортируемым расходам по описанию продавца. Старые операции не изменяются.","Установи для магазина категорию «Еда», чтобы не выбирать её при каждом импорте.","автоматические правила категорий"],"proRecoveryCopies":["Страховочные копии","Это полные предыдущие состояния базы. Восстановление заменяет всю историю. Сначала выгрузи текущую копию.","Возврат к состоянию до импорта может убрать и операции, добавленные позже.","страховочные копии"],"proDataAudit":["Диагностика данных","Проверка отмечает возможные проблемы, но ничего не исправляет автоматически. Будущая операция или валютный счёт могут быть нормальными.","Повторяющийся банковский идентификатор — повод проверить историю, а не удалить запись автоматически.","проверить историю"],"dashboardHero":["Остаток и капитал","Доступно — деньги в кошельке и на денежных счетах. Чистый капитал также включает накопления и инвестиции за вычетом учтённых долгов.","Доступно 20 000 ₽, накопления 30 000 ₽, долг 10 000 ₽: чистый капитал 40 000 ₽.","суммы на главной"]};
+const MINI_HELP={"proForecast30":["Финансовый навигатор","Выбери 7, 30, 60 или 90 дней. Ползунок показывает остаток и платежи каждого дня. Дневной лимит сохраняет заданный резерв по всему прогнозу.","Если платёж наступит раньше зарплаты, лимит учитывает этот промежуток.","прогноз"],"proDaily":["Свободно до поступления","Лимит учитывает доступные деньги, резерв и порядок платежей по дням до поступления. Расходы дня учитываются до доходов.","30 000 ₽ − 10 000 ₽ платежей − 5 000 ₽ резерва = 15 000 ₽. На 5 дней это 3 000 ₽ в день.","дневной бюджет"],"proDailyPlan":["Бюджет до поступления","Укажи будущий доход и резерв. Дневной бюджет рассчитывается после обязательных расходов. Если свободных денег нет, ориентир равен нулю.","Резерв 5 000 ₽ — деньги, которые ты не планируешь тратить.","дневной бюджет"],"proBudget":["Контроль бюджета","Лимиты сравниваются с расходами по соответствующим категориям. Остаток лимитов не равен остатку на счёте.","Лимит на продукты 20 000 ₽, потрачено 12 000 ₽: осталось 8 000 ₽.","лимиты расходов"],"proTrend":["Динамика за полгода","График показывает доходы и расходы по месяцам. Выбери месяц, чтобы увидеть его итоги и перейти к операциям.","Рост доходов не означает автоматического роста капитала: учитывай расходы и долги.","аналитикой и сравнениями"],"proCategories":["Куда уходят деньги","Диаграмма распределяет расходы выбранного месяца по категориям. Нажми категорию для просмотра соответствующих операций.","Если продукты — 10 000 ₽ из 40 000 ₽ расходов, их доля составляет 25%.","фильтрами истории"],"proAssistant":["Финансовый помощник","Локальные подсказки основаны на внесённых данных, лимитах и прогнозе. Это не ИИ-чат и не банковская рекомендация.","Если обязательные расходы больше доступного остатка, приложение предупредит о возможном дефиците.","встроенный ИИ"],"proCalendarV3":["Финансовый календарь","Выбери день: отобразятся ожидаемые поступления, платежи и расчётный остаток. Красная отметка означает риск дефицита.","Платёж 12-го числа появится в календаре после добавления регулярного плана.","финансовый календарь"],"proForecast30":["Прогноз на 30 дней","График учитывает внесённые планы, будущие операции и включённые минимальные платежи по картам. Неучтённые покупки не входят в расчёт.","Сегодня 40 000 ₽, планируется расход 10 000 ₽: после него прогноз — 30 000 ₽, если других событий нет.","прогноз на 30 дней"],"proPlanFact":["План и факт","План — регулярные доходы и расходы месяца. Факт — записанные операции, включая незапланированные покупки.","Запланировано 25 000 ₽ расходов, записано 30 000 ₽: разница −5 000 ₽.","план и факт"],"proSimulator":["Симулятор покупки","Введи стоимость покупки, чтобы проверить свободный остаток с учётом обязательств и резерва. Расчёт не создаёт операцию.","Если свободно 20 000 ₽, покупка за 8 000 ₽ оставит 12 000 ₽.","позволить себе покупку"],"proSavingsV3":["Цели накоплений","Укажи сумму и дату цели в копилке. Приложение покажет прогресс и ориентир ежемесячных взносов.","Цель 120 000 ₽, накоплено 60 000 ₽: прогресс 50%. За 6 месяцев нужно отложить ещё по 10 000 ₽.","цель накопления"],"proGoals":["Цели накоплений","Укажи сумму и срок цели. Взносы в копилку записываются переводами, а не автоматически.","Цель 100 000 ₽, накоплено 40 000 ₽: осталось 60 000 ₽.","цель накопления"],"proRecurringV3":["Регулярные расходы","Приложение ищет похожие ежемесячные расходы за три месяца. Подтверди реальные подписки и добавь их в план.","900 ₽ за интернет каждый месяц — возможный регулярный платёж; похожая покупка не обязательно подписка.","распознаются подписки"],"proCreditCenter":["Кредитный центр","Здесь собраны остатки основного долга и задолженность по кредитным картам. Лимиты карт не являются собственными деньгами.","Кредит 100 000 ₽ и долг по карте 20 000 ₽: общая задолженность 120 000 ₽.","добавить кредит"],"proDebtBlock":["Кредиты и займы","Указывай основной долг по банку. При погашении отдельно внеси общую сумму платежа и часть, погасившую основной долг. Денежный расход записывается отдельно, если его ещё нет.","Платёж 10 000 ₽, основной долг уменьшился на 7 000 ₽: долг снижается именно на 7 000 ₽.","погашение кредита"],"proCreditLines":["Кредитные карты","Внеси лимит, долг и минимальный платёж. Включай платёж в прогноз только если он не учтён отдельным планом. Льготный период уточняй в банке.","Лимит 100 000 ₽, долг 20 000 ₽: доступный кредит 80 000 ₽, но это не собственные деньги.","кредитную карту"],"proLoanCalc":["Досрочное погашение","Укажи остаток долга, ставку и срок. Сравни дополнительный взнос, сокращение срока и уменьшение платежа. Расчёт приблизительный, не списывает деньги.","При прочих равных сокращение срока обычно экономит больше процентов, а уменьшение платежа снижает ежемесячную нагрузку.","досрочное погашение"],"proCapitalHistory":["Чистый капитал","Сложи доступные деньги, накопления и оценку инвестиций, затем вычти учтённые долги. Сохраняй оценку, чтобы видеть динамику.","Активы 300 000 ₽, долги 80 000 ₽: чистый капитал 220 000 ₽.","сохранять чистый капитал"],"proInvestmentV3":["Инвестиции","Пополнения и выводы — движения денег, а рыночную стоимость обновляй по данным брокера. Старая оценка может не учитывать новые взносы.","Вложено 100 000 ₽, текущая оценка 110 000 ₽: разница 10 000 ₽, если все движения учтены.","оценивать инвестиции"],"proCompare":["Сравнение периодов","Сравни доходы, расходы и категории за два периода. Режим средних за день помогает сравнивать периоды разной длины.","30 000 ₽ за 30 дней и 31 000 ₽ за 31 день — одинаково по 1 000 ₽ в день.","аналитикой и сравнениями"],"proTransferReview":["Возможные переводы","Подтверди пару только если обе операции — один реальный перевод между своими счетами. Исходные банковские записи сохраняются.","−5 000 ₽ на карте А и +5 000 ₽ на карте Б могут быть одним внутренним переводом.","объединить банковские переводы"],"proCategoryRules":["Правила категорий","Правило применяется к будущим импортируемым расходам по описанию продавца. Старые операции не изменяются.","Установи для магазина категорию «Еда», чтобы не выбирать её при каждом импорте.","автоматические правила категорий"],"proRecoveryCopies":["Страховочные копии","Это полные предыдущие состояния базы. Восстановление заменяет всю историю. Сначала выгрузи текущую копию.","Возврат к состоянию до импорта может убрать и операции, добавленные позже.","страховочные копии"],"proDataAudit":["Диагностика данных","Проверка отмечает возможные проблемы, но ничего не исправляет автоматически. Будущая операция или валютный счёт могут быть нормальными.","Повторяющийся банковский идентификатор — повод проверить историю, а не удалить запись автоматически.","проверить историю"],"dashboardHero":["Остаток и капитал","Доступно — деньги в кошельке и на денежных счетах. Чистый капитал также включает накопления и инвестиции за вычетом учтённых долгов.","Доступно 20 000 ₽, накопления 30 000 ₽, долг 10 000 ₽: чистый капитал 40 000 ₽.","суммы на главной"]};
 let miniHelpFocus=null,miniHelpKey=null;
 function attachMiniHelp(){
   for(const [id,info] of Object.entries(MINI_HELP)){

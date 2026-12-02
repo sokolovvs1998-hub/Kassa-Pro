@@ -20,6 +20,10 @@ function runFinanceTests(html,core){
   test('Internal transfer does not change assets',()=>equal(calc.handTotal()+calc.kindTotal('sav'),4200));
   test('Month boundaries',()=>{equal(calc.monthTx(2026,9).length,1);equal(calc.monthTx(2026,10).length,3);equal(calc.monthTx(2026,11).length,1);equal(calc.monthTx(2027,0).length,0);});
   test('Future expense in forecast not actual',()=>{const p=calc.proProjection();equal(p.obligations,400);equal(p.free,3000);});
+  test('Ninety-day projection includes the third following month',()=>{
+    const result=calc.proProjection(90);
+    if(!result.events.some(event=>event.name==='Salary'&&event.date==='2027-02-05'))throw Error('Missing February salary');
+  });
   test('Zero interest extra payment',()=>{const p=calc.proLoanCalculate(120000,0,12,10000);equal(p.payment,10000);equal(p.months,6);equal(p.saved,0);});
   test('Annuity payment',()=>near(calc.proLoanCalculate(100000,12,12,0).payment,8884.8789));
   test('Early repayment reduces interest and term',()=>{const p=calc.proLoanCalculate(100000,12,12,5000);equal(p.months,8);near(p.saved,2299.377);});

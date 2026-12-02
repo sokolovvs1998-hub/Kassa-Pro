@@ -233,16 +233,41 @@
     return rows;
   }
   function forecastCalendar(today,available,events,horizon=30){
-    const base=new Date(today+'T00:00:00Z'),rows=[];
+    const base=new Date(today+'T00:00:00Z'),rows=[],byDay=new Map();
+    for(const event of events){
+      if(!byDay.has(event.day))byDay.set(event.day,[]);
+      byDay.get(event.day).push(event);
+    }
     let balance=available;
     for(let day=0;day<=horizon;day++){
       const date=new Date(base.getTime()+day*86400000).toISOString().slice(0,10);
-      const items=events.filter(e=>e.day===day).sort((a,b)=>(a.type==='exp'?0:1)-(b.type==='exp'?0:1));
+      const items=(byDay.get(day)||[]).slice().sort((a,b)=>(a.type==='exp'?0:1)-(b.type==='exp'?0:1));
       const income=items.filter(e=>e.type==='inc').reduce((n,e)=>n+e.sum,0),expense=items.filter(e=>e.type==='exp').reduce((n,e)=>n+e.sum,0);
       const low=balance-expense;balance=low+income;
       rows.push({day,date,income,expense,low,balance,events:items});
     }
     return rows;
+  }
+  function cashNavigator(today,available,events,reserve=0,horizon=30){
+    if(!validISODate(today)||!Number.isFinite(available)||!Number.isFinite(reserve)||reserve<0||
+       !Number.isInteger(horizon)||horizon<1||horizon>90)throw Error('Проверь условия прогноза');
+    for(const event of events){
+      if(!Number.isInteger(event.day)||event.day<0||!['inc','exp'].includes(event.type)||
+         !Number.isFinite(event.sum)||event.sum<0)throw Error('Проверь сумму и дату платежа');
+    }
+    const rows=forecastCalendar(today,available,events,horizon);
+    // Daily purchases occur before today's income. Every prefix must preserve the reserve.
+    let daily=Math.max(0,available-reserve),limitingDay=0;
+    for(const row of rows){
+      const limit=Math.max(0,(row.low-reserve)/(row.day+1));
+      if(limit<daily){daily=limit;limitingDay=row.day;}
+    }
+    daily=Math.floor(daily*100)/100;
+    return {rows,daily,limitingDay,reserve,available,horizon,
+      gap:rows.find(row=>row.low<0)||null,
+      reserveBreach:rows.find(row=>row.low<reserve)||null,
+      end:rows.at(-1).balance,
+      minimum:Math.min(available,...rows.map(row=>row.low))};
   }
   function creditOverview(debts,lines){
     const amount=x=>Math.max(0,Number(x)||0);
@@ -694,5 +719,5 @@
     for(const t of rows){const key=t.date.slice(0,7);if(!months.has(key))months.set(key,[]);months.get(key).push(t);if(t.date<=today)actual.push(t);}
     return {actual,month(year,month){return months.get(String(year).padStart(4,'0')+'-'+String(month+1).padStart(2,'0'))||[];}};
   }
-  return Object.freeze({monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,parseAccountAmount,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,csvRecords,detectBankCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,creditOverview,comparePeriods,periodReport,storageKey,demoDatabase,widgetLayout,reorderWidgetGroup,cashAllocation,favoriteTemplates,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,bulkCategory,updateCategoryRule,transferCandidates,mergeTransfer,splitTransfer,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,capitalSnapshot,capitalHistory,recordCapitalSnapshot,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,dataAudit,createStorageAdapter,transactionIndex});
+  return Object.freeze({monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,parseAccountAmount,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,csvRecords,detectBankCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,cashNavigator,creditOverview,comparePeriods,periodReport,storageKey,demoDatabase,widgetLayout,reorderWidgetGroup,cashAllocation,favoriteTemplates,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,bulkCategory,updateCategoryRule,transferCandidates,mergeTransfer,splitTransfer,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,capitalSnapshot,capitalHistory,recordCapitalSnapshot,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,dataAudit,createStorageAdapter,transactionIndex});
 });
