@@ -1089,6 +1089,8 @@ body.pro-simple .mode-tabs button{font-size:max(13px,.85em);min-height:48px}
 body.pro-simple #sheetWrap .chip{min-height:44px}
 .mode-tabs button:focus-visible,.pro-actions button:focus-visible{outline:2px solid var(--sav);outline-offset:-3px}
 @media(prefers-reduced-motion:no-preference){.mode-tabs button,.pro-actions button{transition:background-color .12s,color .12s}}
+#proForecast30 [data-horizon][aria-pressed="true"]{background:var(--sav-bg);color:var(--sav);border-color:var(--sav)}
+#proForecast30 .v3-loan-schedule{overflow-x:auto}
 </style>
 </head>
 <body>
@@ -1974,7 +1976,7 @@ function renderNavigator(){
   const minimum=Math.min(0,model.minimum),maximum=Math.max(1,model.reserve,...model.rows.map(day=>day.balance));
   const y=value=>110-(value-minimum)/(maximum-minimum)*94;
   const points=model.rows.map(day=>(12+day.day/navigatorHorizon*296)+','+y(day.balance)).join(' ');
-  box.innerHTML='<h3>Финансовый навигатор</h3><div class="v3-ledger-actions" role="group" aria-label="Горизонт прогноза">'+[7,30,60,90].map(days=>'<button type="button" class="pro-switch" data-horizon="'+days+'" aria-pressed="'+(days===navigatorHorizon)+'">'+days+' дней</button>').join('')+
+  box.innerHTML='<h3>Финансовый навигатор</h3><div class="v3-ledger-actions" role="group" aria-label="Горизонт прогноза">'+[7,30,60,90].map(days=>'<button type="button" class="pro-switch" data-horizon="'+days+'" aria-pressed="'+(days===navigatorHorizon)+'">'+days+' дней</button>').join('')+'</div>'+
     '<div class="pro-row"><span>На дополнительные расходы в день</span><strong class="pro-sensitive">'+esc(fmt(model.daily))+'</strong></div>'+
     '<p class="pro-caption">Лимит сохраняет резерв каждый день выбранного периода. Учитываются доступные деньги, записанные доходы и обязательства. Расходы дня учитываются до поступлений. Незапланированные покупки нужно укладывать в лимит.</p>'+
     '<svg class="pro-chart" viewBox="0 0 320 132" role="img" aria-label="Прогноз остатков по дням"><path d="M12 '+y(model.reserve)+'H308" stroke="var(--ink2)" stroke-dasharray="4 4"/><polyline points="'+points+'" fill="none" stroke="var(--sav)" stroke-width="2.5"/><circle id="navigatorPoint" r="4" fill="var(--sav)"/><text x="12" y="130">Сегодня</text><text x="254" y="130">'+navigatorHorizon+' дней</text></svg>'+
@@ -1997,6 +1999,7 @@ function renderNavigator(){
     box.querySelector('[data-horizon="'+navigatorHorizon+'"]').focus({preventScroll:true});
   });
   selectDay(0);
+  attachMiniHelp();
 }
 
 let navigatorHorizon=30;

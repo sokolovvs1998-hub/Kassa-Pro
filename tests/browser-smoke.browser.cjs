@@ -541,6 +541,8 @@ for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]]){
   for(const days of [7,30,60,90]){
    await page.locator('[data-horizon="'+days+'"]').click();
    assert.equal(await page.locator('#navigatorDay').getAttribute('max'),String(days));
+   assert.ok(await page.locator('#proForecast30 .pro-chart').evaluate(el=>el.getBoundingClientRect().width>250));
+   assert.equal(await page.locator('#proForecast30 .v3-ledger-actions').first().locator(':scope > button').count(),4);
    await page.locator('#navigatorDay').fill(String(days));
    assert.ok((await page.locator('#navigatorDetail').innerText()).includes('Остаток к концу дня'));
   }
