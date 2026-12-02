@@ -27,3 +27,11 @@ test('invalid input fails explicitly',()=>{
   assert.throws(()=>cashNavigator(...args));
  }
 });
+test('simulations change copies of future cash events only',()=>{
+ const {simulateCash}=require('../src/finance/core.js');
+ const events=[{day:5,type:'inc',sum:1000},{day:10,type:'exp',sum:400}],before=JSON.stringify(events);
+ const scenario=simulateCash(today,500,events,50,30,{purchase:100,incomeChange:10,expenseChange:-25});
+ assert.equal(scenario.end,1200);assert.equal(JSON.stringify(events),before);
+ assert.equal(cashNavigator(today,500,events,50,30).end,1100);
+ assert.throws(()=>simulateCash(today,500,events,50,30,{expenseChange:-101}));
+});

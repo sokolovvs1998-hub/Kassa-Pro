@@ -563,3 +563,20 @@ test('Chromium navigator on 1000, 10000 and 50000 records preserves its source',
   console.log('navigator operations='+count+' renderMs='+result.elapsed.toFixed(1));
  }
 }));
+
+test('Chromium compares isolated cash scenarios and clears them',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ const before=await page.evaluate(()=>localStorage.getItem('kassa_pro_v2_demo'));
+ await page.locator('#tabCap').click();
+ await page.locator('[data-plan-section="forecast"]').click();
+ await page.locator('#proPurchase').fill('1000');
+ await page.locator('#scenarioIncome').fill('-10');
+ await page.locator('#scenarioHorizon').selectOption('90');
+ await page.locator('#scenarioCompare').click();
+ await page.locator('#scenarioIncome').fill('20');
+ await page.locator('#scenarioCompare').click();
+ assert.equal(await page.locator('#scenarioComparison h4').count(),2);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('kassa_pro_v2_demo')),before);
+ await page.locator('#scenarioClear').click();
+ assert.equal(await page.locator('#scenarioComparison h4').count(),0);
+}));
