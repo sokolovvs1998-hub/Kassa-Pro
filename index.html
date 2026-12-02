@@ -1630,19 +1630,6 @@ function showStorageRecovery(error){
     reader.readAsText(file);input.value='';
   };
 }
-function parseAccountAmount(input,label='начальный остаток'){
-  if(input==null)return 0;
-  if(typeof input==='number'&&Number.isFinite(input))return input;
-  if(typeof input==='string'){
-    const text=input.trim();
-    if(!text)return 0;
-    if(/^[+-]?(?:(?:\d+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)(?:[.,]\d*)?|[.,]\d+)$/.test(text)){
-      const value=Number(text.replace(/\s/g,'').replace(',','.'));
-      if(Number.isFinite(value)&&Math.abs(value)<=Number.MAX_SAFE_INTEGER)return value;
-    }
-  }
-  throw Error('Проверь '+label+'. Пример суммы: 12 345,67.');
-}
 function migrate(db){
   let sav = db.accounts.find(a=>a.kind==='sav');
   if (!sav){ sav = {id:uid(), name:'Накопления', kind:'sav', goal: db._oldGoal||0, value:0}; db.accounts.push(sav); }
@@ -1654,9 +1641,9 @@ function migrate(db){
   const baseCur = (db.settings && db.settings.cur) || '₽';
   db.accounts.forEach(a => {
     if (!a.cur) a.cur = baseCur;
-    a.start=parseAccountAmount(a.start);
+    a.start=KassaFinance.parseAccountAmount(a.start);
   });
-  db.settings.handStart=parseAccountAmount(db.settings.handStart);
+  db.settings.handStart=KassaFinance.parseAccountAmount(db.settings.handStart);
   delete db._oldGoal; delete db._oldInvestValue;
 }
 function storageWarning(error){
@@ -3468,11 +3455,11 @@ $('accSaveBtn').onclick=()=>{
   if(!name){alert('Введи название счёта');return;}
   const existing=editingAccId?accById(editingAccId):null;
   try{
-    const account={...(existing||{id:uid(),kind:accKind,goal:0,value:0}),name,cur:accCurPick,start:parseAccountAmount($('accStart').value)};
+    const account={...(existing||{id:uid(),kind:accKind,goal:0,value:0}),name,cur:accCurPick,start:KassaFinance.parseAccountAmount($('accStart').value)};
     if(account.kind==='cash')account.bank=accBankPick||undefined;
     else{
       const raw=$('accExtra').value.trim();
-      const extra=parseAccountAmount(raw,account.kind==='sav'?'сумму цели':'стоимость инвестиций');
+      const extra=KassaFinance.parseAccountAmount(raw,account.kind==='sav'?'сумму цели':'стоимость инвестиций');
       if(extra<0)throw Error(account.kind==='sav'?'Сумма цели должна быть неотрицательной.':'Стоимость инвестиций должна быть неотрицательной.');
       if(account.kind==='sav'){
         account.goal=extra>0?extra:0;
@@ -3514,7 +3501,7 @@ $('handCancelBtn').onclick = () => handWrap.classList.remove('open');
 handWrap.onclick = e => { if (e.target===handWrap) handWrap.classList.remove('open'); };
 $('handSaveBtn').onclick = () => {
   try{
-    const handStart=parseAccountAmount($('handStart').value);
+    const handStart=KassaFinance.parseAccountAmount($('handStart').value);
     commitBalanceChange({...DB,settings:{...DB.settings,handStart}},handWrap);
   }catch(error){alert(error.message);}
 };

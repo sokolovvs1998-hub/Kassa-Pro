@@ -67,3 +67,15 @@ test('browser keeps existing or absent safety copy when a guarded write runs out
   }
  }
 });
+
+test('repairing an unreadable opening balance retains the last readable checkpoint',()=>{
+ const damaged=JSON.stringify({...db,settings:{cur:'₽',handStart:'15 рублей'}});
+ const m=new Map([[key,damaged],[key+'_last_good',initial]]);
+ const adapter=createStorageAdapter({
+  getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)
+ },key);
+ adapter.replace(updated);
+ assert.equal(adapter.checkpoint(),initial);
+ assert.equal(m.get(key+'_before_restore'),damaged);
+ assert.deepEqual(adapter.recoveryCopies().map(c=>c.suffix),['_last_good']);
+});
