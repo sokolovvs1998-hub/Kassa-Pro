@@ -406,3 +406,74 @@ test('web preview does not expose Android-only release controls',async()=>withPa
   assert.equal(await page.locator('#familyUpdatePanel').isVisible(),false);
   assert.equal(await page.locator('#proDemoToggle').isVisible(),true);
 }));
+
+for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390]]){
+ test(name+' compares a backup before restore, supports cancel and keeps a rollback copy',async()=>withPage(engine,width,async(page,base)=>{
+  await page.goto(base);
+  await page.locator('#tabSet').click();
+  await page.locator('[data-more-panel="data"]').click();
+  const raw=()=>page.evaluate(()=>localStorage.getItem('kassa_pro_v2'));
+  const initial=await raw();
+  const incoming={...JSON.parse(initial),txs:[
+   {id:'restore-2',type:'exp',sum:50,date:'2026-03-01'},
+   {id:'restore-1',type:'inc',sum:300,date:'2026-01-02'}
+  ],extension:{retain:true}};
+  const file={name:'Моя копия.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(incoming))};
+  const input=page.locator('#importFile'),review=page.locator('#restoreReview');
+  await input.setInputFiles(file);
+  await review.waitFor();
+  const operations=review.getByRole('row',{name:/Операции/});
+  assert.deepEqual(await operations.locator('td').allTextContents(),['0','2']);
+  assert.equal(await review.locator('#restoreReviewFile').innerText(),file.name);
+  assert.match(await review.innerText(),/2026-01 — 2026-03/);
+  assert.ok(await review.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  assert.equal(await raw(),initial);
+  if(process.env.KASSA_STUDIO_SCREENSHOTS==='1'){
+   const folder=path.join(root,'artifacts','studio');
+   await fs.mkdir(folder,{recursive:true});
+   await page.screenshot({path:path.join(folder,name+'-restore.png'),animations:'disabled'});
+  }
+  await review.getByRole('button',{name:'Отмена'}).click();
+  await review.waitFor({state:'hidden'});
+  await page.locator('#importBtn:enabled').waitFor();
+  assert.equal(await raw(),initial);
+
+  await input.setInputFiles({...file,buffer:Buffer.from('{"txs":[null]}')});
+  await page.getByText(/Восстановление не выполнено/).waitFor();
+  assert.equal(await raw(),initial);
+  await input.setInputFiles(file);
+  await review.getByRole('button',{name:'Заменить данные'}).click();
+  await page.getByText(/Копия восстановлена/).waitFor();
+  assert.deepEqual(JSON.parse(await raw()),incoming);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('kassa_pro_v2_before_restore')),initial);
+  await page.reload();
+  await page.locator('#proDashboard').waitFor();
+  assert.deepEqual(JSON.parse(await raw()).txs,incoming.txs);
+ }));
+}
+
+test('Chromium Android bridge exports the saved ledger and reports no full backup for unsaved edits',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.addInitScript(()=>{
+  window.backups=[];
+  window.KassaAndroid={
+   familyUpdatesAvailable:()=>true,installedVersion:()=>'test',lastBackupSavedAt:()=>0,
+   exportText:()=>{},exportBackupText:(name,text)=>window.backups.push(JSON.parse(text))
+  };
+ });
+ await page.goto(base);
+ assert.equal(await page.locator('#backupReminder').isVisible(),false);
+ await page.locator('#tabSet').click();
+ await page.locator('[data-more-panel="data"]').click();
+ await page.locator('#exportBtn').click();
+ assert.equal(await page.evaluate(()=>JSON.stringify(backups[0])===localStorage.getItem('kassa_pro_v2')),true);
+ await page.evaluate(()=>{
+  DB.txs.push({type:'inc',date:'invalid',sum:25});
+  if(save())throw Error('Invalid save accepted');
+ });
+ await page.locator('#exportBtn').evaluate(button=>button.click());
+ assert.equal(await page.evaluate(()=>backups.length),1);
+ assert.equal(await page.locator('#storageWarning').isVisible(),true);
+ // The draft remains available without affecting the full backup receipt.
+ await page.locator('#storageDraft').click();
+ assert.equal(await page.evaluate(()=>backups.length),1);
+}));

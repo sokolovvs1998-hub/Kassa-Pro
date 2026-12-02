@@ -11,6 +11,7 @@ function testBackup(core){
  check("missing account reference rejected",()=>{const x=valid();x.txs[0].dst="missing";return rejects(x);});
  check("negative amount rejected",()=>{const x=valid();x.txs[0].sum=-1;return rejects(x);});
  check("broken plans container rejected",()=>{const x=valid();x.plans={};return rejects(x);});
+ check("invalid records inside backup sections rejected",()=>['plans','templates','rules'].every(k=>rejects({...valid(),[k]:[null]})));
  check("unknown transaction type rejected",()=>{const x=valid();x.txs[0].type="unknown";return rejects(x);});
  check("empty ID rejected",()=>{const x=valid();x.txs[0].id="";return rejects(x);});
  return result;

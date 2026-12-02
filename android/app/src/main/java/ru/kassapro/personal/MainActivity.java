@@ -158,5 +158,5 @@ public class MainActivity extends Activity {
         if(financeStore!=null){financeStore.close();financeStore=null;}
         super.onDestroy();
     }
-    @Override public void onBackPressed(){web.evaluateJavascript("(function(){var x=document.querySelector('.sheet-wrap.open');if(x){x.classList.remove('open');return true;}return false;})()",r->{if(!"true".equals(r))new AlertDialog.Builder(this).setMessage("Закрыть Кассу PRO?").setNegativeButton("Отмена",null).setPositiveButton("Закрыть",(d,w)->finish()).show();});}
+    @Override public void onBackPressed(){web.evaluateJavascript("(function(){var dialog=document.querySelector('dialog[open]');if(dialog){dialog.close('cancel');return true;}var x=document.querySelector('.sheet-wrap.open');if(x){x.classList.remove('open');return true;}return false;})()",r->{if(!"true".equals(r))new AlertDialog.Builder(this).setMessage("Закрыть Кассу PRO?").setNegativeButton("Отмена",null).setPositiveButton("Закрыть",(d,w)->finish()).show();});}
 }

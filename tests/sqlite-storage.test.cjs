@@ -95,3 +95,14 @@ test('atomic reset removes recovery slots without reimporting legacy data',()=>{
   a.reset(db);assert.equal(s.getItem(key+'_last_good'),null);assert.equal(s.getItem(key+'_before_restore'),null);
   assert.equal(createStorage(f.legacy,f.native,key).getItem(key+'_last_good'),null);
 });
+
+test('listing recovery copies reads one snapshot without writing or mixing scopes',()=>{
+  const raw=JSON.stringify({txs:[]}),f=fixture({[key]:raw,[key+'_last_good']:raw});
+  const storage=createStorage(f.legacy,f.native,key),adapter=createStorageAdapter(storage,key);
+  let reads=0;
+  f.native.read=k=>{reads++;return f.db.get(k)??null;};
+  f.native.compareAndSet=()=>{throw Error('unexpected write');};
+  assert.deepEqual(adapter.recoveryCopies(),[{suffix:'_last_good',raw,count:0}]);
+  assert.equal(reads,1);
+  assert.throws(()=>storage.getItems([key+'_demo']));
+});

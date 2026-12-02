@@ -43,6 +43,10 @@
     }
     return Object.freeze({
       transact,
+      getItems(keys){
+        const data=parse(native.read(scope));
+        return keys.map(key=>{checkKey(key);return Object.hasOwn(data,key)?data[key]:null;});
+      },
       getItem(key){checkKey(key);const data=parse(native.read(scope));return Object.hasOwn(data,key)?data[key]:null;},
       setItem(key,value){change(key,value,false);},
       removeItem(key){change(key,null,true);}

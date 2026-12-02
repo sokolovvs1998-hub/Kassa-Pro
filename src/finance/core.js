@@ -50,13 +50,16 @@
       return s;
     },0);
   }
-  function validateBackup(input){
+  function checkBackup(input){
     const data=Array.isArray(input)?{txs:input}:input;
     const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
     const id=x=>typeof x==='string'&&x.trim().length>0;
     if(!record(data)||!Array.isArray(data.txs))throw Error('Неверный формат резервной копии');
     for(const k of ['accounts','plans','templates','rules'])if(data[k]!==undefined&&!Array.isArray(data[k]))throw Error('Неверный раздел: '+k);
     for(const k of ['settings','budgets','customCats'])if(data[k]!==undefined&&!record(data[k]))throw Error('Неверный раздел: '+k);
+    for(const k of ['plans','templates','rules']){
+      if(data[k]?.some(item=>!record(item)))throw Error('Некорректная запись в разделе '+k);
+    }
     const accounts=new Set(),ids=new Set();
     for(const a of data.accounts||[]){
       if(!record(a)||!id(a.id)||accounts.has(a.id)||!['cash','sav','inv'].includes(a.kind))throw Error('Неверный или повторный счёт');
@@ -70,7 +73,10 @@
       for(const k of ['acc','to','src','dst'])if(t[k]&&!accounts.has(t[k]))throw Error('Не найден счёт операции');
       if(t.type==='move'&&(!accounts.has(t.acc)||!accounts.has(t.to)||t.acc===t.to))throw Error('Неверный перевод');
     }
-    return JSON.parse(JSON.stringify(data));
+    return data;
+  }
+  function validateBackup(input){
+    return JSON.parse(JSON.stringify(checkBackup(input)));
   }
   function dashboardOverview(balances,simple,debts,creditLines,events){
     const showCapital=!simple&&!balances.past&&!balances.future;
@@ -591,7 +597,7 @@
   }
   function recoveryCheckpoint(previous,next){
     if(typeof previous!=='string'||previous===next)return null;
-    try{validateBackup(JSON.parse(previous));return previous;}catch(e){return null;}
+    try{checkBackup(JSON.parse(previous));return previous;}catch(e){return null;}
   }
   function createStorageAdapter(storage,key){
     const read=()=>storage.getItem(key),checkpoint=()=>storage.getItem(key+'_last_good');
@@ -605,6 +611,7 @@
       const apply=draft=>{
         const previous=draft.getItem(key);check(previous);
         if(previous===next)return {saved:true,changed:false,checkpointSaved:false};
+        checkBackup(JSON.parse(next));
         const copy=recoveryCheckpoint(previous,next);
         draft.setItem(key,next);
         let checkpointSaved=false;
@@ -618,7 +625,14 @@
       expected=next;return result;
     }
     function recoveryCopies(){
-      return ['_last_good','_before_restore','_before_transfer','_before_bank_import'].map(suffix=>{try{const raw=storage.getItem(key+suffix);if(raw===null)return null;const db=validateBackup(JSON.parse(raw));return {suffix,raw,count:db.txs.length};}catch(e){return null;}}).filter(Boolean);
+      const suffixes=['_last_good','_before_restore','_before_transfer','_before_bank_import'];
+      const keys=suffixes.map(suffix=>key+suffix);
+      const values=storage.getItems?storage.getItems(keys):keys.map(k=>storage.getItem(k));
+      return values.flatMap((raw,i)=>{
+        if(raw===null)return [];
+        try{return [{suffix:suffixes[i],raw,count:checkBackup(JSON.parse(raw)).txs.length}];}
+        catch(e){return [];}
+      });
     }
     function safetyCopy(suffix,raw){
       if(!['_before_restore','_before_transfer','_before_bank_import'].includes(suffix))throw Error('Недопустимый ключ копии');
@@ -637,10 +651,21 @@
       const next=JSON.stringify(validateBackup(db));
       const apply=draft=>{
         const old=draft.getItem(key);check(old);
-        if(old!==null)draft.setItem(key+suffix,old);
+        if(old===next)return;
+        const slot=key+suffix;
+        const previousCopy=draft===storage?draft.getItem(slot):null;
+        if(old!==null)draft.setItem(slot,old);
         const copy=recoveryCheckpoint(old,next);
         if(draft!==storage&&copy!==null)draft.setItem(key+'_last_good',copy);
-        draft.setItem(key,next);
+        try{draft.setItem(key,next);}
+        catch(error){
+          // A failed browser restore must not consume the copy it was restoring.
+          if(draft===storage&&old!==null&&draft.getItem(slot)===old){
+            if(previousCopy===null)draft.removeItem(slot);
+            else draft.setItem(slot,previousCopy);
+          }
+          throw error;
+        }
         if(draft===storage&&copy!==null){try{draft.setItem(key+'_last_good',copy);}catch(e){}}
       };
       if(typeof storage.transact==='function')storage.transact(apply);else apply(storage);
