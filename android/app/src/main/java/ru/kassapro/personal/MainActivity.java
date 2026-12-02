@@ -15,6 +15,10 @@ import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
     private WebView web;
+    private WebView reportWeb;
+    private String pendingReminderTime;
+    private String pendingAction;
+    private boolean pageReady;
     private FinanceSnapshotStore financeStore;
     private boolean sqliteBeta(){return getPackageName().endsWith(".beta");}
     private FinanceSnapshotStore finance(){if(financeStore==null)throw new IllegalStateException("SQLite unavailable");return financeStore;}
@@ -42,7 +46,7 @@ public class MainActivity extends Activity {
         prompt.authenticate(new android.os.CancellationSignal(),authExecutor,new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback(){
             @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult result){
                 authenticating=false;
-                if(startup){web.setVisibility(android.view.View.VISIBLE);web.loadUrl(HOME);}
+                if(startup){web.setVisibility(android.view.View.VISIBLE);if(pageReady)dispatchQuickAction();else web.loadUrl(HOME);}
                 else{security().edit().putBoolean("enabled",enable).apply();web.evaluateJavascript("window.proRefreshSecurity && window.proRefreshSecurity()",null);}
             }
             @Override public void onAuthenticationError(int code,CharSequence msg){authenticating=false;if(startup)finish();else web.evaluateJavascript("window.proRefreshSecurity && window.proRefreshSecurity()",null);}
@@ -55,8 +59,11 @@ public class MainActivity extends Activity {
     private static final String HOME="https://appassets.androidplatform.net/assets/index.html";
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
+        acceptAction(getIntent());
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         if(sqliteBeta())financeStore=new FinanceSnapshotStore(this);
+        PaymentReminders.channel(this);
+        try{PaymentReminders.schedule(this);}catch(RuntimeException error){android.util.Log.w("KassaReminders","Reminder reschedule unavailable");}
         web=new WebView(this);
         FrameLayout root=new FrameLayout(this);
         root.addView(web,new FrameLayout.LayoutParams(-1,-1));
@@ -79,6 +86,8 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         WebViewAssetLoader loader=new WebViewAssetLoader.Builder().addPathHandler("/assets/",new WebViewAssetLoader.AssetsPathHandler(this)).build();
         web.setWebViewClient(new WebViewClient(){
+            @Override public void onPageFinished(WebView view,String url){pageReady=true;dispatchQuickAction();}
+
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
                 WebResourceResponse res=loader.shouldInterceptRequest(req.getUrl());
                 if(res!=null)return res;
@@ -96,6 +105,25 @@ public class MainActivity extends Activity {
         });
         web.addJavascriptInterface(new Object(){
             // The updater never loads a remote site in the privileged WebView.
+            @JavascriptInterface public boolean remindersAvailable(){return sqliteBeta();}
+            @JavascriptInterface public String reminderStatus(){return PaymentReminders.status(MainActivity.this);}
+            @JavascriptInterface public void configureReminders(boolean enabled,String time){
+                if(!sqliteBeta())return;
+                runOnUiThread(()->{
+                    try{
+                        java.time.LocalTime.parse(time);
+                        if(enabled && android.os.Build.VERSION.SDK_INT>=33 &&
+                           checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+                            pendingReminderTime=time;
+                            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},7201);
+                            return;
+                        }
+                        PaymentReminders.configure(MainActivity.this,enabled,time);
+                    }catch(RuntimeException error){Toast.makeText(MainActivity.this,"Не удалось изменить напоминания",Toast.LENGTH_LONG).show();}
+                    refreshNativeSettings();
+                });
+            }
+            @JavascriptInterface public void printReport(String html){runOnUiThread(()->openReport(html));}
             @JavascriptInterface public boolean familyUpdatesAvailable(){return sqliteBeta();}
             @JavascriptInterface public String installedVersion(){
                 try {
@@ -122,6 +150,76 @@ public class MainActivity extends Activity {
             @JavascriptInterface public void exportText(String name,String text,String mime){openExport(name,text,mime,false);}
         },"KassaAndroid");
         if(security().getBoolean("enabled",false))authenticate(true,true);else web.loadUrl(HOME);
+    }
+    private void acceptAction(Intent intent){
+        String action=intent==null?null:intent.getAction();
+        pendingAction=("exp".equals(action)||"inc".equals(action)||"payments".equals(action))?action:null;
+    }
+    private void dispatchQuickAction(){
+        if(!pageReady||pendingAction==null||web==null)return;
+        String action=pendingAction;pendingAction=null;
+        web.evaluateJavascript("window.proHandleNativeAction && window.proHandleNativeAction("+org.json.JSONObject.quote(action)+")",null);
+    }
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);setIntent(intent);acceptAction(intent);
+        if(pendingAction==null)return;
+        if(security().getBoolean("enabled",false))authenticate(true,true);else dispatchQuickAction();
+    }
+    private void refreshNativeSettings(){
+        if(web!=null)web.evaluateJavascript("window.proRefreshReminders && window.proRefreshReminders()",null);
+    }
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(code,permissions,results);
+        if(code!=7201)return;
+        String time=pendingReminderTime;pendingReminderTime=null;
+        if(time!=null && results.length>0 && results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED){
+            try{PaymentReminders.configure(this,true,time);}
+            catch(RuntimeException error){Toast.makeText(this,"Настройка не сохранена",Toast.LENGTH_LONG).show();}
+        }
+        refreshNativeSettings();
+    }
+    @Override protected void onResume(){
+        super.onResume();
+        refreshNativeSettings();
+    }
+    private void openReport(String html){
+        if(reportWeb!=null){Toast.makeText(this,"Завершите сохранение предыдущего отчёта",Toast.LENGTH_SHORT).show();return;}
+        if(html==null || html.length()>2000000){Toast.makeText(this,"Отчёт слишком большой",Toast.LENGTH_LONG).show();return;}
+        WebView report=new WebView(this);reportWeb=report;
+        report.getSettings().setJavaScriptEnabled(false);
+        report.getSettings().setAllowFileAccess(false);
+        report.getSettings().setAllowContentAccess(false);
+        report.getSettings().setBlockNetworkLoads(true);
+        report.setWebViewClient(new WebViewClient(){
+            private boolean printing;
+            @Override public void onPageFinished(WebView view,String url){
+                if(printing || isFinishing())return;
+                printing=true;
+                android.print.PrintDocumentAdapter delegate=view.createPrintDocumentAdapter("Касса PRO — финансовый отчёт");
+                android.print.PrintDocumentAdapter adapter=new android.print.PrintDocumentAdapter(){
+                    @Override public void onStart(){delegate.onStart();}
+                    @Override public void onLayout(android.print.PrintAttributes oldAttributes,android.print.PrintAttributes newAttributes,
+                        android.os.CancellationSignal cancellation,LayoutResultCallback callback,Bundle extras){
+                        delegate.onLayout(oldAttributes,newAttributes,cancellation,callback,extras);
+                    }
+                    @Override public void onWrite(android.print.PageRange[] pages,android.os.ParcelFileDescriptor file,
+                        android.os.CancellationSignal cancellation,WriteResultCallback callback){
+                        delegate.onWrite(pages,file,cancellation,callback);
+                    }
+                    @Override public void onFinish(){
+                        delegate.onFinish();if(reportWeb==report){report.destroy();reportWeb=null;}
+                    }
+                };
+                try{
+                    getSystemService(android.print.PrintManager.class).print("Касса PRO — финансовый отчёт",adapter,
+                        new android.print.PrintAttributes.Builder().setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4).build());
+                }catch(RuntimeException error){
+                    report.destroy();reportWeb=null;
+                    Toast.makeText(MainActivity.this,"Не удалось открыть сохранение PDF",Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+        report.loadDataWithBaseURL(null,html,"text/html","UTF-8",null);
     }
     private void openExport(String name,String text,String mime,boolean fullBackup){
         runOnUiThread(()->{
@@ -155,6 +253,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onDestroy(){
         if(web!=null){web.removeJavascriptInterface("KassaAndroid");web.stopLoading();web.destroy();web=null;}
+        if(reportWeb!=null){reportWeb.destroy();reportWeb=null;}
         if(financeStore!=null){financeStore.close();financeStore=null;}
         super.onDestroy();
     }

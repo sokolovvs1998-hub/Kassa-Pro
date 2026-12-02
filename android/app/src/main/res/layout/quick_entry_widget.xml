@@ -1,0 +1,12 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="12dp" android:background="#172C36">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Касса PRO" android:textColor="#FFFFFF" android:textSize="16sp" android:textStyle="bold"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal">
+        <Button android:id="@+id/quick_expense" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="match_parent" android:minHeight="48dp" android:text="Расход" android:textAllCaps="false"/>
+        <Button android:id="@+id/quick_income" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="match_parent" android:minHeight="48dp" android:text="Доход" android:textAllCaps="false"/>
+    </LinearLayout>
+</LinearLayout>

@@ -582,3 +582,46 @@ test('Chromium compares isolated cash scenarios and clears them',async()=>withPa
  await page.locator('#scenarioClear').click();
  assert.equal(await page.locator('#scenarioComparison h4').count(),0);
 }));
+
+test('Chromium native reminder settings, quick entry and PDF preserve the ledger',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.addInitScript(()=>{
+  window.nativeCalls=[];
+  window.KassaAndroid={remindersAvailable:()=>true,
+   reminderStatus:()=>JSON.stringify({enabled:false,time:'09:00',permitted:true}),
+   configureReminders:(enabled,time)=>nativeCalls.push({enabled,time}),
+   printReport:html=>nativeCalls.push({html})};
+ });
+ await page.goto(base);
+ await page.locator('#proDashboard').waitFor();
+ const before=await page.evaluate(()=>localStorage.getItem('kassa_pro_v2'));
+ await page.evaluate(()=>openMore('appearance'));
+ assert.equal(await page.locator('#nativeReminders').isVisible(),true);
+ await page.locator('#remindersEnabled').check();await page.locator('#reminderTime').fill('18:30');
+ await page.locator('#reminderSave').click();
+ assert.deepEqual(await page.evaluate(()=>nativeCalls[0]),{enabled:true,time:'18:30'});
+ await page.evaluate(()=>window.proHandleNativeAction('inc'));
+ assert.equal(await page.locator('#segInc').getAttribute('aria-pressed'),'true');
+ await page.locator('#amount').fill('125');
+ await page.evaluate(()=>window.proHandleNativeAction('exp'));
+ assert.equal(await page.locator('#amount').inputValue(),'125');
+ assert.equal(await page.locator('#segInc').getAttribute('aria-pressed'),'true');
+ await page.evaluate(()=>closeTxSheet());
+ await page.evaluate(()=>openMore('data'));
+ await page.locator('#reportPdf').click();
+ assert.match(await page.evaluate(()=>nativeCalls.at(-1).html),/Итоги месяца/);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('kassa_pro_v2')),before);
+}));
+
+test('Chromium PDF web preview renders locally and does not change finance data',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ await page.locator('#proDemoBadge').waitFor();
+ const before=await page.evaluate(()=>localStorage.getItem('kassa_pro_v2_demo'));
+ await page.evaluate(()=>openMore('data'));
+ await page.locator('#reportPeriod').selectOption('year');
+ await page.locator('#reportPdf').click();
+ await page.frameLocator('#reportFrame').locator('h1').waitFor();
+ assert.equal(await page.frameLocator('#reportFrame').locator('h1').textContent(),'Итоги года');
+ await page.locator('#reportClose').click();
+ assert.equal(await page.locator('#reportPreview').isVisible(),false);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('kassa_pro_v2_demo')),before);
+}));
