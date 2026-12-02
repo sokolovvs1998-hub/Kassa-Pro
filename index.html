@@ -1084,6 +1084,11 @@ body[data-font=xl] .pro-year-months button strong{overflow-wrap:anywhere}
 #restoreFeedback:empty{display:none}
 @media(max-width:350px){.backup-reminder{flex-wrap:wrap}.backup-reminder button{width:100%}}
 body[data-font=xl] .backup-reminder strong{font-size:18px}
+button.annual-category{width:100%;text-align:left;color:var(--ink);background:var(--card);border:1px solid var(--line);font:inherit;cursor:pointer;min-height:44px}
+body.pro-simple .mode-tabs button{font-size:max(13px,.85em);min-height:48px}
+body.pro-simple #sheetWrap .chip{min-height:44px}
+.mode-tabs button:focus-visible,.pro-actions button:focus-visible{outline:2px solid var(--sav);outline-offset:-3px}
+@media(prefers-reduced-motion:no-preference){.mode-tabs button,.pro-actions button{transition:background-color .12s,color .12s}}
 </style>
 </head>
 <body>
@@ -1853,24 +1858,19 @@ function renderView(){
     safe('сравнение периодов', renderPeriodComparison);
   } else if(proPage==='ledger'){
     safe('история', () => renderHistory(scope));
+  } else if(proPage==='tools'){
+    const panels={plans:()=>{renderDue();renderPlans();},tpl:renderTemplates,subs:renderSubs,
+      chart:()=>renderChart(scope),cal:()=>renderCalendar(scope),six:renderSixMonths,advice:()=>renderAdvice(scope,inc,exp)};
+    safe(TOOL_TITLES[toolSection],panels[toolSection]);
+    safe('прогноз',()=>renderForecast(inc-exp));
   } else {
-    safe('финансовый обзор', () => renderProDashboard(inc, exp));
-    safe('прогноз', () => renderForecast(inc - exp));
-    safe('план к записи', renderDue);
-    safe('быстрые траты', renderTemplates);
-    safe('счета', renderAccounts);
-    safe('советы', () => renderAdvice(scope, inc, exp));
-    safe('прогноз 6 мес', renderSixMonths);
-    safe('планы', renderPlans);
-    safe('календарь', () => renderCalendar(scope));
-    safe('списания', renderSubs);
-    safe('категории', () => renderChart(scope));
-    safe('история', () => renderHistory(scope));
+    safe('финансовый обзор',()=>renderProDashboard(inc,exp));
+    safe('прогноз',()=>renderForecast(inc-exp));
   }
 }
 
 const proIcon=(name)=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+({plus:'<path d="M12 5v14M5 12h14"/>',bank:'<path d="M3 9l9-5 9 5M5 10v8m5-8v8m4-8v8m5-8v8M3 20h18"/>',wallet:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M16 11h5v4h-5z"/>',more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',home:'<path d="M3 11l9-8 9 8v10h-6v-7H9v7H3z"/>',history:'<path d="M4 6h16M4 12h16M4 18h16"/><path d="M7 3v6m10 0v6M8 15v6"/>',chart:'<path d="M4 20V10m5 10V4m5 16V13m5 7V7M2 20h20"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2 2m8.8 8.8 2 2m0-12.8-2 2m-8.8 8.8-2 2"/>'}[name]||'')+'</svg>';
-function proActualTxs(now=new Date()){const cutoff=proISO(now);return activeTxIndex&&cutoff===proISO(new Date())?activeTxIndex.actual.slice():DB.txs.filter(t=>t.date<=cutoff);}
+function proActualTxs(now=new Date()){const cutoff=proISO(now);return activeTxIndex&&cutoff===proISO(new Date())?activeTxIndex.actual:DB.txs.filter(t=>t.date<=cutoff);}
 function proISO(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function proActualFutureEvents(today,horizon){
   const cutoff=proISO(today);
@@ -2073,6 +2073,11 @@ function renderProTrend(){
   if(window.KassaReact?.mountTrend){try{window.KassaReact.mountTrend(box,{rows,currency:DB.settings.cur,initial:5,max,onOpen:i=>{viewYear=rows[i].year;viewMonth=rows[i].month;proPage='home';viewMode='month';render();proScrollTop();}});}catch(e){console.warn('React trend fallback',e);}}
   return box;
 }
+function openExpenseRange(range,category){
+    if(range.from>range.to)return;
+    ledgerMode='custom';ledgerFrom=range.from;ledgerTo=range.to;proHistoryFilter='exp';proHistoryAccount='';proHistoryCategory=category;searchQ='';
+    $('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();
+  }
 function openExpenseCategory(category){
   ledgerMode='month';proHistoryFilter='exp';proHistoryAccount='';proHistoryCategory=category;searchQ='';
   $('searchIn').value='';$('searchClear').style.display='none';
@@ -2708,7 +2713,7 @@ function renderSubs(){
 
 // ---- Категории: пирог + лимиты ----
 function renderChart(scope){
-  const byCat = {};
+  const byCat = Object.create(null);
   scope.filter(t=>t.type==='exp').forEach(t => byCat[t.cat]=(byCat[t.cat]||0)+t.sum);
   Object.keys(DB.budgets).forEach(c => { if (!(c in byCat)) byCat[c]=0; });
   const cats = Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
@@ -2769,11 +2774,6 @@ function renderPeriodComparison(){
   let report=null,mode='total',expanded=false;
   const pct=n=>n===null?'Нет базы сравнения':(n>0?'+':'')+n.toFixed(1)+'%';
   const money=n=>n===null?'—':fmt(n),delta=(a,b)=>a===null||b===null?'—':signFmt(a-b);
-  function openRange(range,category){
-    if(range.from>range.to)return;
-    ledgerMode='custom';ledgerFrom=range.from;ledgerTo=range.to;proHistoryFilter='exp';proHistoryAccount='';proHistoryCategory=category;searchQ='';
-    $('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();
-  }
   function show(){
     const target=$('compareResult');if(!report)return;
     const r=report,daily=mode==='daily',a=daily?r.daily.current:r.current,b=daily?r.daily.previous:r.previous;
@@ -2782,8 +2782,8 @@ function renderPeriodComparison(){
     const rows=r.categories.map(x=>({...x,a:daily?x.currentDaily:x.current,b:daily?x.previousDaily:x.previous})).sort((x,z)=>Math.abs((z.a??0)-(z.b??0))-Math.abs((x.a??0)-(x.b??0)));
     const max=Math.max(1,...rows.flatMap(x=>[x.a??0,x.b??0]));
     target.innerHTML='<div class="v3-compare-metrics">'+metric('Доходы',a.income,b.income,pct(daily?r.daily.incomeChange:r.incomeChange))+metric('Расходы',a.expense,b.expense,pct(daily?r.daily.expenseChange:r.expenseChange))+metric('Разница доходов и расходов',a.net,b.net,delta(a.net,b.net))+'</div><p class="pro-caption">'+r.current.days+' дн. против '+r.previous.days+' дн. '+(daily?'Средние за календарный день. ':r.current.days!==r.previous.days?'Периоды разной длины: сравни также средние за день. ':'')+'Будущие записи и внутренние переводы исключены.</p><h4>Изменения по категориям</h4>'+(rows.length?rows.slice(0,expanded?rows.length:8).map((x,i)=>'<div class="v3-compare-category"><div class="pro-row"><span>'+esc(x.category)+'</span><strong class="pro-sensitive" style="color:'+((x.a??0)>(x.b??0)?'var(--exp)':'var(--inc)')+'">'+esc(delta(x.a,x.b))+'</strong></div><div class="v3-compare-bars"><i style="width:'+100*(x.a??0)/max+'%;background:var(--sav)"></i><i style="width:'+100*(x.b??0)/max+'%;background:var(--ink2)"></i></div><small class="pro-sensitive">'+esc(money(x.a))+' / '+esc(money(x.b))+'</small><div class="v3-compare-presets"><button type="button" class="pro-link" data-current="'+i+'">Операции сейчас →</button><button type="button" class="pro-link" data-previous="'+i+'">Операции ранее →</button></div></div>').join(''):'<p class="pro-caption">Нет расходов в выбранных периодах.</p>')+(rows.length>8?'<button type="button" id="compareMore" class="pro-link" aria-expanded="'+expanded+'">'+(expanded?'Свернуть':'Все категории · '+rows.length)+'</button>':'')+'<p class="pro-caption">Цветные полосы — выбранный период, серые — предыдущий.</p>';
-    target.querySelectorAll('[data-current]').forEach(el=>el.onclick=()=>openRange(r.ranges.current,rows[Number(el.dataset.current)].category));
-    target.querySelectorAll('[data-previous]').forEach(el=>el.onclick=()=>openRange(r.ranges.previous,rows[Number(el.dataset.previous)].category));
+    target.querySelectorAll('[data-current]').forEach(el=>el.onclick=()=>openExpenseRange(r.ranges.current,rows[Number(el.dataset.current)].category));
+    target.querySelectorAll('[data-previous]').forEach(el=>el.onclick=()=>openExpenseRange(r.ranges.previous,rows[Number(el.dataset.previous)].category));
     const more=$('compareMore');if(more)more.onclick=()=>{expanded=!expanded;show();$('compareMore')?.focus();};
   }
   function calc(){
@@ -2812,11 +2812,10 @@ function renderPeriodComparison(){
 }
 function renderYear(){
   const mi = Array(12).fill(0), me = Array(12).fill(0), mp = Array(12).fill(0);
-  const byCat = {};
+  const byCat = Object.create(null);
   DB.txs.forEach(t => {
-    const d = new Date(t.date+'T00:00');
-    if (d.getFullYear()!==viewYear) return;
-    const m = d.getMonth();
+    if (!t.date.startsWith(viewYear+'-')) return;
+    const m = Number(t.date.slice(5,7))-1;
     if (t.type==='inc') mi[m] += t.sum;
     else if (t.type==='exp'){ me[m] += t.sum; byCat[t.cat]=(byCat[t.cat]||0)+t.sum; }
     else mp[m] += putOf([t]);
@@ -2829,7 +2828,7 @@ function renderYear(){
   const now = new Date();
   $('ybars').innerHTML = mi.map((v,k)=>{
     const cur = viewYear===now.getFullYear() && k===now.getMonth();
-    return `<button type="button" class="ycol ${cur?'cur':''}" data-m="${k}" aria-label="${esc('Открыть месяц: '+MONTHS[k]+' '+viewYear)}">
+    return `<button type="button" class="ycol ${cur?'cur':''}" data-m="${k}" title="${esc(DB.settings.proPrivacy?MONTHS[k]:'Доходы '+fmt(v)+', расходы '+fmt(me[k]))}" aria-label="${esc('Открыть месяц: '+MONTHS[k]+' '+viewYear+(DB.settings.proPrivacy?'':'. '+'Доходы '+fmt(v)+', расходы '+fmt(me[k])))}">
       <i class="yi" aria-hidden="true" style="height:${v/max*100}%;${v===0?'display:none':''}"></i>
       <i class="ye" aria-hidden="true" style="height:${me[k]/max*100}%;${me[k]===0?'display:none':''}"></i>
     </button>`;
@@ -2843,7 +2842,7 @@ function renderYear(){
   const smax = Math.max(...mp.map(Math.abs), 1);
   $('sbars').innerHTML = mp.map((v,k)=>{
     const cur = viewYear===now.getFullYear() && k===now.getMonth();
-    return `<button type="button" class="ycol ${cur?'cur':''}" data-m="${k}" aria-label="${esc('Открыть месяц: '+MONTHS[k]+' '+viewYear)}">
+    return `<button type="button" class="ycol ${cur?'cur':''}" data-m="${k}" title="${esc(DB.settings.proPrivacy?MONTHS[k]:'Отложено '+fmt(v))}" aria-label="${esc('Открыть месяц: '+MONTHS[k]+' '+viewYear+(DB.settings.proPrivacy?'':'. '+'Отложено '+fmt(v)))}">
       <i class="ys" aria-hidden="true" style="height:${Math.abs(v)/smax*100}%;background:${v>=0?'var(--sav)':'var(--exp)'};${v===0?'display:none':''}"></i>
     </button>`;
   }).join('');
@@ -2856,9 +2855,13 @@ function renderYear(){
   $('yearCats').innerHTML = yearExp>0
     ? '<div class="annual-category-list">'+cats.filter(([,s])=>s>0).map(([c,s])=>{
         const pct=s/yearExp*100;
-        return '<div class="annual-category"><div class="annual-category-top"><strong>'+esc(c)+'</strong><b class="num pro-sensitive">'+esc(fmt(s))+'</b></div><div class="annual-category-share"><div class="annual-category-track" aria-hidden="true"><i style="width:'+Math.min(100,pct)+'%"></i></div><span class="pro-sensitive">'+esc(new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(pct))+'%</span></div></div>';
+        return '<button type="button" class="annual-category" data-category="'+esc(c)+'"><div class="annual-category-top"><strong>'+esc(c)+'</strong><b class="num pro-sensitive">'+esc(fmt(s))+'</b></div><div class="annual-category-share"><div class="annual-category-track" aria-hidden="true"><i style="width:'+Math.min(100,pct)+'%"></i></div><span class="pro-sensitive">'+esc(new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(pct))+'%</span></div></button>';
       }).join('')+'</div>'
     : '<div class="plans-empty">За этот год расходов нет.</div>';
+  $('yearCats').querySelectorAll('[data-category]').forEach(button=>{
+    button.onclick=()=>openExpenseRange({from:viewYear+'-01-01',to:viewYear+'-12-31'},button.dataset.category);
+  });
+
 
   const yTx = DB.txs.filter(t => new Date(t.date+'T00:00').getFullYear()===viewYear);
   const yInc = yTx.filter(t=>t.type==='inc').reduce((s,t)=>s+t.sum,0);
@@ -3201,6 +3204,7 @@ function openTxSheet(t){
     formCat = BASE_CATS.exp[0].n; formAcc=''; setType('exp');
   }
   updateTxSummary();sheetWrap.classList.add('open');sheetWrap.querySelector('.sheet').scrollTop=0;
+  if(!t)$('amount').focus({preventScroll:true});
 }
 $('addBtn').onclick = () => openTxSheet(null);
 $('cancelBtn').onclick = closeTxSheet;

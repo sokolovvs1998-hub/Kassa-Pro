@@ -514,3 +514,20 @@ test('Chromium balance forms preserve drafts and allow one successful retry',asy
  await page.locator('#handSaveBtn').click();
  assert.equal(JSON.parse(await raw()).settings.handStart,-1200.5);
 }));
+
+for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]]){
+ test(name+' focuses new amounts and opens the selected annual expense category',async()=>withPage(engine,360,async(page,base)=>{
+  await page.goto(base+'?demo=1');
+  await page.locator('#proAdd').click();
+  assert.equal(await page.locator('#amount').evaluate(el=>el===document.activeElement),true);
+  await page.locator('#cancelBtn').click();
+  await page.locator('#tabYear').click();
+  const button=page.locator('#yearCats [data-category]').first();
+  const category=await button.getAttribute('data-category');
+  await button.click();
+  assert.equal(await page.locator('#ledgerMode').inputValue(),'custom');
+  assert.equal(await page.locator('#proHistoryCategory option:checked').innerText(),category);
+  assert.match(await page.locator('#ledgerFrom').inputValue(),/-01-01$/);
+  assert.match(await page.locator('#ledgerTo').inputValue(),/-12-31$/);
+ }));
+}
