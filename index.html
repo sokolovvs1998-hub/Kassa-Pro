@@ -2817,7 +2817,10 @@ function renderYear(){
     if (!t.date.startsWith(viewYear+'-')) return;
     const m = Number(t.date.slice(5,7))-1;
     if (t.type==='inc') mi[m] += t.sum;
-    else if (t.type==='exp'){ me[m] += t.sum; byCat[t.cat]=(byCat[t.cat]||0)+t.sum; }
+    else if (t.type==='exp'){
+      const category=t.cat||'Без категории';
+      me[m]+=t.sum;byCat[category]=(byCat[category]||0)+t.sum;
+    }
     else mp[m] += putOf([t]);
   });
   const max = Math.max(...mi, ...me, 1);
