@@ -30,6 +30,19 @@ function testBackupIntegration(html,core){
  check("loading keeps unknown root fields",()=>make(JSON.stringify({txs:[],extension:{key:42}})).extension?.key===42);
  check("corrupt local database refuses empty fallback",()=>{try{make("{invalid");return false;}catch(e){return true;}});
  check("valid empty installation starts normally",()=>make(null).txs.length===0);
+ const balances=(start,handStart)=>JSON.stringify({txs:[],accounts:[{id:'card',kind:'cash',start}],settings:{handStart}});
+ check("legacy text balances preserve signed amounts and cents",()=>{
+  const db=make(balances('12\u202f345,67','-1 200.50'));
+  return db.accounts[0].start===12345.67&&db.settings.handStart===-1200.5;
+ });
+ check("empty legacy balances default to zero",()=>{
+  const db=make(balances(null,' '));return db.accounts[0].start===0&&db.settings.handStart===0;
+ });
+ check("malformed opening balances reject the source instead of zeroing it",()=>{
+  return [balances('12.3.4',0),balances(0,'15 рублей'),balances({},0)].every(raw=>{
+   try{make(raw);return false;}catch(error){return /остаток/i.test(error.message);}
+  });
+ });
  return results;
 }
 const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');

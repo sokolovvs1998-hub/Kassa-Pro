@@ -1630,6 +1630,19 @@ function showStorageRecovery(error){
     reader.readAsText(file);input.value='';
   };
 }
+function parseAccountAmount(input,label='начальный остаток'){
+  if(input==null)return 0;
+  if(typeof input==='number'&&Number.isFinite(input))return input;
+  if(typeof input==='string'){
+    const text=input.trim();
+    if(!text)return 0;
+    if(/^[+-]?(?:(?:\d+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)(?:[.,]\d*)?|[.,]\d+)$/.test(text)){
+      const value=Number(text.replace(/\s/g,'').replace(',','.'));
+      if(Number.isFinite(value)&&Math.abs(value)<=Number.MAX_SAFE_INTEGER)return value;
+    }
+  }
+  throw Error('Проверь '+label+'. Пример суммы: 12 345,67.');
+}
 function migrate(db){
   let sav = db.accounts.find(a=>a.kind==='sav');
   if (!sav){ sav = {id:uid(), name:'Накопления', kind:'sav', goal: db._oldGoal||0, value:0}; db.accounts.push(sav); }
@@ -1641,8 +1654,9 @@ function migrate(db){
   const baseCur = (db.settings && db.settings.cur) || '₽';
   db.accounts.forEach(a => {
     if (!a.cur) a.cur = baseCur;
-    if (typeof a.start !== 'number') a.start = 0;
+    a.start=parseAccountAmount(a.start);
   });
+  db.settings.handStart=parseAccountAmount(db.settings.handStart);
   delete db._oldGoal; delete db._oldInvestValue;
 }
 function storageWarning(error){
@@ -3439,28 +3453,40 @@ $('addAccBtn').onclick = () => openAccSheet(null);
 $('accCancelBtn').onclick = () => accWrap.classList.remove('open');
 accWrap.onclick = e => { if (e.target===accWrap) accWrap.classList.remove('open'); };
 
-$('accSaveBtn').onclick = () => {
-  const name = $('accName').value.trim();
-  if (!name){ alert('Введи название счёта'); return; }
-  const extra = parseSum($('accExtra').value) || 0;
-  const start = parseSum($('accStart').value) || 0;
-  if (editingAccId){
-    const a = accById(editingAccId),oldCur=a.cur||DB.settings.cur;
-    if(a.kind==='inv'&&$('accExtra').value.trim()&&(!Number.isFinite(parseSum($('accExtra').value))||parseSum($('accExtra').value)<0)){alert('Проверь стоимость инвестиций');return;}
-    a.name = name;
-    a.cur = accCurPick;
-    a.start = start;
-    if (a.kind==='cash') a.bank = accBankPick || undefined;
-    if (a.kind==='sav'){a.goal=extra>0?extra:0;a.goalDue=a.goal>0?$('accGoalDue').value:'';}
-    else if(a.kind==='inv'){if(!$('accExtra').value.trim()){a.value=0;a.valueKnown=false;}else if(!KassaFinance.hasInvestmentValue(a)||a.value!==extra||oldCur!==a.cur){const today=proISO(new Date());Object.assign(a,KassaFinance.markInvestment(a,extra,today,today));}}
-  } else {
-    const a = {id:uid(), name, kind:accKind, goal:0, value:0, cur:accCurPick, start};
-    if (accKind==='cash') a.bank = accBankPick || undefined;
-    if (accKind==='sav'){a.goal=extra>0?extra:0;a.goalDue=a.goal>0?$('accGoalDue').value:'';}
-    else if(accKind==='inv'&&$('accExtra').value.trim()){if(!Number.isFinite(parseSum($('accExtra').value))||parseSum($('accExtra').value)<0){alert('Проверь стоимость инвестиций');return;}const today=proISO(new Date());Object.assign(a,KassaFinance.markInvestment(a,extra,today,today));}
-    DB.accounts.push(a);
+function commitBalanceChange(next,wrap){
+  try{storage.save(next);}
+  catch(error){
+    if(error.code==='STALE_STORAGE')storageWarning(error);
+    alert('Изменения не сохранены. '+error.message);
+    return;
   }
-  save(); accWrap.classList.remove('open'); render();
+  DB=next;storageDirty=false;$('storageWarning').hidden=true;
+  wrap.classList.remove('open');render();
+}
+$('accSaveBtn').onclick=()=>{
+  const name=$('accName').value.trim();
+  if(!name){alert('Введи название счёта');return;}
+  const existing=editingAccId?accById(editingAccId):null;
+  try{
+    const account={...(existing||{id:uid(),kind:accKind,goal:0,value:0}),name,cur:accCurPick,start:parseAccountAmount($('accStart').value)};
+    if(account.kind==='cash')account.bank=accBankPick||undefined;
+    else{
+      const raw=$('accExtra').value.trim();
+      const extra=parseAccountAmount(raw,account.kind==='sav'?'сумму цели':'стоимость инвестиций');
+      if(extra<0)throw Error(account.kind==='sav'?'Сумма цели должна быть неотрицательной.':'Стоимость инвестиций должна быть неотрицательной.');
+      if(account.kind==='sav'){
+        account.goal=extra>0?extra:0;
+        account.goalDue=account.goal>0?$('accGoalDue').value:'';
+      }else if(!raw){
+        if(existing){account.value=0;account.valueKnown=false;}
+      }else if(!existing||!KassaFinance.hasInvestmentValue(existing)||existing.value!==extra||(existing.cur||DB.settings.cur)!==account.cur){
+        const today=proISO(new Date());
+        Object.assign(account,KassaFinance.markInvestment(account,extra,today,today));
+      }
+    }
+    const accounts=existing?DB.accounts.map(a=>a.id===existing.id?account:a):[...DB.accounts,account];
+    commitBalanceChange({...DB,accounts},accWrap);
+  }catch(error){alert(error.message);}
 };
 $('accDeleteBtn').onclick = () => {
   const a = accById(editingAccId);
@@ -3474,8 +3500,7 @@ $('accDeleteBtn').onclick = () => {
     return;
   }
   if (confirm('Удалить счёт «'+a.name+'»?')){
-    DB.accounts = DB.accounts.filter(x=>x.id!==a.id);
-    save(); accWrap.classList.remove('open'); render();
+    commitBalanceChange({...DB,accounts:DB.accounts.filter(x=>x.id!==a.id)},accWrap);
   }
 };
 
@@ -3488,8 +3513,10 @@ $('handEditBtn').onclick = () => {
 $('handCancelBtn').onclick = () => handWrap.classList.remove('open');
 handWrap.onclick = e => { if (e.target===handWrap) handWrap.classList.remove('open'); };
 $('handSaveBtn').onclick = () => {
-  DB.settings.handStart = parseSum($('handStart').value) || 0;
-  save(); handWrap.classList.remove('open'); render();
+  try{
+    const handStart=parseAccountAmount($('handStart').value);
+    commitBalanceChange({...DB,settings:{...DB.settings,handStart}},handWrap);
+  }catch(error){alert(error.message);}
 };
 
 // ============ ФОРМА ПЛАНА ============

@@ -477,3 +477,40 @@ test('Chromium Android bridge exports the saved ledger and reports no full backu
  await page.locator('#storageDraft').click();
  assert.equal(await page.evaluate(()=>backups.length),1);
 }));
+
+test('Chromium balance forms preserve drafts and allow one successful retry',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base);
+ await page.locator('#tabSet').click();
+ await page.locator('[data-more-go]').click();
+ await page.locator('#proNewAccount').click();
+ await page.locator('#accName').fill('Карта для проверки');
+ await page.locator('#accStart').fill('15 рублей');
+ const raw=()=>page.evaluate(()=>localStorage.getItem('kassa_pro_v2'));
+ const before=await raw();
+ await page.locator('#accSaveBtn').click();
+ assert.equal(await page.locator('#accWrap').isVisible(),true);
+ assert.equal(await raw(),before);
+ await page.locator('#accStart').fill('12 345,67');
+ await page.evaluate(()=>{
+  const set=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(key,value){
+   if(key==='kassa_pro_v2'){
+    Storage.prototype.setItem=set;
+    throw new DOMException('Quota exceeded','QuotaExceededError');
+   }
+   return set.call(this,key,value);
+  };
+ });
+ await page.locator('#accSaveBtn').click();
+ assert.equal(await page.locator('#accStart').inputValue(),'12 345,67');
+ assert.equal(await raw(),before);
+ await page.locator('#accSaveBtn').click();
+ await page.locator('#accWrap').waitFor({state:'hidden'});
+ const accounts=JSON.parse(await raw()).accounts.filter(a=>a.name==='Карта для проверки');
+ assert.equal(accounts.length,1);
+ assert.equal(accounts[0].start,12345.67);
+ await page.locator('#proWalletEdit').click();
+ await page.locator('#handStart').fill('-1 200,50');
+ await page.locator('#handSaveBtn').click();
+ assert.equal(JSON.parse(await raw()).settings.handStart,-1200.5);
+}));
