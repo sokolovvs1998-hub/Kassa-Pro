@@ -511,6 +511,43 @@
     });
     return {...comparison,ranges,daily:{current:a,previous:b,expenseChange:change(a.expense,b.expense),incomeChange:change(a.income,b.income)},categories};
   }
+  function financialReport(db,kind,month,today){
+    if(!['month','quarter','year'].includes(kind)||!/^\d{4}-\d{2}$/.test(month)||
+       !validISODate(month+'-01')||!validISODate(today))throw Error('Проверь период отчёта');
+    const year=Number(month.slice(0,4)),selected=Number(month.slice(5))-1;
+    const startMonth=kind==='year'?0:kind==='quarter'?Math.floor(selected/3)*3:selected;
+    const months=kind==='year'?12:kind==='quarter'?3:1;
+    const date=(y,m,d)=>new Date(Date.UTC(y,m,d)).toISOString().slice(0,10);
+    const current={from:date(year,startMonth,1),to:date(year,startMonth+months,0)};
+    const previous={from:date(year,startMonth-months,1),to:date(year,startMonth,0)};
+    if(current.from>today)throw Error('Выбери текущий или прошедший период');
+    const report=periodReport(db.txs,current,previous,today);
+    const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    const currency=db.settings?.cur||'₽';
+    const money=value=>escape(new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(value)+' '+currency);
+    const row=(label,a,b)=>'<tr><th scope="row">'+escape(label)+'</th><td>'+money(a)+'</td><td>'+money(b)+'</td></tr>';
+    const monthly=[],actualTxs=db.txs.filter(tx=>tx.date<=today);
+    for(let i=0;i<months;i++){
+      const label=date(year,startMonth+i,1).slice(0,7);
+      if(label>today.slice(0,7))break;
+      monthly.push({label,...monthSummary(actualTxs,year,startMonth+i)});
+    }
+    const snapshots=(Array.isArray(db.settings?.proCapitalSnapshots)?db.settings.proCapitalSnapshots:[]).filter(point=>point&&point.currency===currency&&
+      point.date>=current.from&&point.date<=report.ranges.current.to&&Number.isFinite(point.net)).sort((a,b)=>a.date.localeCompare(b.date));
+    const title=({month:'Итоги месяца',quarter:'Итоги квартала',year:'Итоги года'})[kind];
+    const html='<!doctype html><html lang="ru"><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><title>'+title+'</title><style>'+
+      '@page{size:A4;margin:16mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#172c36;margin:0;font-size:12px;line-height:1.5}header{border-bottom:3px solid #146b5d;padding-bottom:18px;margin-bottom:24px}header b{letter-spacing:2px;color:#146b5d}h1{font-size:30px;margin:12px 0 4px}h2{font-size:17px;margin:26px 0 10px}p{color:#566672}.total{font-size:30px;font-weight:bold;color:#146b5d}.cards{display:flex;gap:14px}.card{flex:1;min-width:0;overflow-wrap:anywhere;background:#edf5f2;padding:16px;border-radius:12px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:right;border-bottom:1px solid #dfe5e9;padding:9px 6px}th:first-child{text-align:left}thead{display:table-header-group}tr,.card{break-inside:avoid}h2{break-after:avoid}.note{font-size:11px}footer{margin-top:30px;padding-top:12px;border-top:1px solid #dfe5e9;color:#566672}</style></head><body>'+
+      '<header><b>КАССА PRO</b><h1>'+title+'</h1><p>'+escape(report.ranges.current.from)+' — '+escape(report.ranges.current.to)+'</p></header>'+
+      '<div class="cards"><div class="card">Доходы<div class="total">'+money(report.current.income)+'</div></div><div class="card">Расходы<div class="total">'+money(report.current.expense)+'</div></div></div>'+
+      '<h2>Результат периода</h2><div class="total">'+money(report.current.net)+'</div><p>Разница доходов и расходов по записанным операциям. Перемещения между своими счетами исключены из доходов и расходов.</p>'+
+      '<h2>Сравнение периодов</h2><p class="note">Текущий период — '+escape(report.ranges.current.from)+' — '+escape(report.ranges.current.to)+'. Предыдущий — '+escape(report.ranges.previous.from)+' — '+escape(report.ranges.previous.to)+'. Незавершённый период содержит данные по дату формирования.</p>'+
+      '<table><thead><tr><th>Показатель</th><th>Текущий</th><th>Предыдущий</th></tr></thead><tbody>'+row('Доходы',report.current.income,report.previous.income)+row('Расходы',report.current.expense,report.previous.expense)+row('Разница',report.current.net,report.previous.net)+'</tbody></table>'+
+      '<h2>Динамика по месяцам</h2><table><thead><tr><th>Месяц</th><th>Доходы</th><th>Расходы</th><th>Разница</th></tr></thead><tbody>'+monthly.map(m=>'<tr><th>'+m.label+'</th><td>'+money(m.income)+'</td><td>'+money(m.expense)+'</td><td>'+money(m.net)+'</td></tr>').join('')+'</tbody></table>'+
+      '<h2>Категории расходов</h2><table><thead><tr><th>Категория</th><th>Текущий период</th><th>Предыдущий</th></tr></thead><tbody>'+report.categories.sort((a,b)=>b.current-a.current).map(c=>row(c.category,c.current,c.previous)).join('')+'</tbody></table>'+
+      '<h2>Сохранённые оценки капитала</h2>'+(snapshots.length?'<table><thead><tr><th>Дата</th><th>Чистый капитал</th></tr></thead><tbody>'+snapshots.map(point=>'<tr><th>'+escape(point.date)+'</th><td>'+money(point.net)+'</td></tr>').join('')+'</tbody></table>':'<p>В этом периоде оценки капитала ещё не сохранены. Их можно добавить в разделе счетов и капитала.</p>')+
+      '<footer>Сформировано '+escape(today)+'. Расчёты выполнены локально по данным Кассы PRO. Полнота отчёта зависит от внесённых операций и оценок.</footer></body></html>';
+    return {html,title,from:report.ranges.current.from,to:report.ranges.current.to};
+  }
   function spendingChanges(txs,today){
     const d=new Date(today+'T00:00:00Z'),y=d.getUTCFullYear(),m=d.getUTCMonth(),day=Math.min(d.getUTCDate(),new Date(Date.UTC(y,m,0)).getUTCDate());
     const date=(y,m,d)=>new Date(Date.UTC(y,m,d)).toISOString().slice(0,10);
@@ -726,5 +763,5 @@
     for(const t of rows){const key=t.date.slice(0,7);if(!months.has(key))months.set(key,[]);months.get(key).push(t);if(t.date<=today)actual.push(t);}
     return {actual,month(year,month){return months.get(String(year).padStart(4,'0')+'-'+String(month+1).padStart(2,'0'))||[];}};
   }
-  return Object.freeze({monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,parseAccountAmount,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,csvRecords,detectBankCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,cashNavigator,simulateCash,creditOverview,comparePeriods,periodReport,storageKey,demoDatabase,widgetLayout,reorderWidgetGroup,cashAllocation,favoriteTemplates,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,bulkCategory,updateCategoryRule,transferCandidates,mergeTransfer,splitTransfer,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,capitalSnapshot,capitalHistory,recordCapitalSnapshot,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,dataAudit,createStorageAdapter,transactionIndex});
+  return Object.freeze({monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,parseAccountAmount,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,csvRecords,detectBankCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,cashNavigator,simulateCash,creditOverview,comparePeriods,periodReport,financialReport,storageKey,demoDatabase,widgetLayout,reorderWidgetGroup,cashAllocation,favoriteTemplates,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,bulkCategory,updateCategoryRule,transferCandidates,mergeTransfer,splitTransfer,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,capitalSnapshot,capitalHistory,recordCapitalSnapshot,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,dataAudit,createStorageAdapter,transactionIndex});
 });
