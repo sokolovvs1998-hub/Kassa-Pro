@@ -141,4 +141,29 @@ public class WebViewMigrationTest {
             assertEquals("true",evaluate(scenario,"DB.txs.some(t=>t.id==='fixture-1')"));
         }
     }
+    @Test public void nativeQuickEntryAndReminderSettingsPreserveLedger() throws Exception {
+        seedWebView();
+        android.content.Intent intent=new android.content.Intent(context,MainActivity.class).setAction("inc");
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(intent)){
+            ready(scenario);
+            long deadline=SystemClock.elapsedRealtime()+10000;
+            while(!"true".equals(evaluate(scenario,"document.getElementById('segInc').getAttribute('aria-pressed')==='true' && document.querySelector('.sheet-wrap.open')!==null"))){
+                assertTrue("Quick entry did not open",SystemClock.elapsedRealtime()<deadline);SystemClock.sleep(100);
+            }
+            String before;
+            try(FinanceSnapshotStore store=new FinanceSnapshotStore(context)){before=store.read(KEY);}
+            assertEquals("true",evaluate(scenario,"KassaAndroid.remindersAvailable()"));
+            evaluate(scenario,"KassaAndroid.configureReminders(false,'18:30')");
+            deadline=SystemClock.elapsedRealtime()+10000;
+            while(!"true".equals(evaluate(scenario,"JSON.parse(KassaAndroid.reminderStatus()).time==='18:30'"))){
+                assertTrue("Reminder setting did not persist",SystemClock.elapsedRealtime()<deadline);SystemClock.sleep(100);
+            }
+            assertEquals("false",evaluate(scenario,"JSON.parse(KassaAndroid.reminderStatus()).enabled"));
+            evaluate(scenario,"closeTxSheet()");
+            scenario.onActivity(activity->activity.onNewIntent(new android.content.Intent(context,MainActivity.class).setAction("exp")));
+            assertEquals("true",evaluate(scenario,"document.getElementById('segExp').getAttribute('aria-pressed')==='true' && document.querySelector('.sheet-wrap.open')!==null"));
+            try(FinanceSnapshotStore store=new FinanceSnapshotStore(context)){assertEquals(before,store.read(KEY));}
+        } finally { PaymentReminders.configure(context,false,"09:00"); }
+    }
+
 }
