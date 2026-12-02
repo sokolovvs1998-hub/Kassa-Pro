@@ -8,9 +8,14 @@ test_package="$package.test"
 runner="$test_package/androidx.test.runner.AndroidJUnitRunner"
 # Run the existing full instrumentation suite before the upgrade fixture.
 gradle --no-daemon connectedDebugAndroidTest
-# Remove only the isolated debug fixture from this disposable emulator.
-adb uninstall "$test_package" || true
-adb uninstall "$package"
+# Gradle can uninstall both packages when the connected suite finishes.
+# A package-manager error still has to fail this test on a dirty emulator.
+installed="$(adb shell pm list packages | tr -d '\r')"
+for fixture in "$test_package" "$package"; do
+  if grep -Fxq "package:$fixture" <<< "$installed"; then
+    adb uninstall "$fixture"
+  fi
+done
 # Both builds use the same local CI debug certificate and package.
 GITHUB_RUN_NUMBER=1 gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
 adb install app/build/outputs/apk/debug/app-debug.apk
@@ -20,7 +25,11 @@ run_phase() {
   log="$(mktemp)"
   adb shell am instrument -w -r -e class "ru.kassapro.personal.ApkUpgradeTest#$phase" -e upgradePhase "$phase" "$runner" | tee "$log"
   grep -Eq 'OK \([[:space:]]*1 test[s]?\)' "$log"
-  ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed|Tests run: 0' "$log"
+  # With -r, status 0 marks a completed test; ignored tests return -3.
+  grep -Eq '^INSTRUMENTATION_STATUS_CODE: 0[[:space:]]*$' "$log"
+  if grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed|Tests run: 0|INSTRUMENTATION_STATUS_CODE: -' "$log"; then
+    return 1
+  fi
   rm -f "$log"
 }
 run_phase seed
