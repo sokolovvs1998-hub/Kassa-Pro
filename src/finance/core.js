@@ -35,20 +35,48 @@
     if(t.type==='move')return 0;
     if(t.type==='inc')return t.dst?0:t.sum;
     if(t.type==='exp')return t.src?0:-t.sum;
-    return (t.type==='take'||t.type==='divest')?t.sum:-t.sum;
+    if(t.type==='take'||t.type==='divest')return t.dst?0:t.sum;
+    return t.src?0:-t.sum;
+  }
+  function movementAmount(t,side){
+    const value=t.exchange&&Number(t.exchange[side]);
+    return Number.isFinite(value)&&value>0?value:t.sum;
   }
   function accountDelta(id,txs){
     return txs.reduce((s,t)=>{
       if(t.type==='move'){
-        if(t.acc===id)return s-t.sum;
-        if(t.to===id)return s+t.sum;
+        if(t.acc===id)return s-movementAmount(t,'from');
+        if(t.to===id)return s+movementAmount(t,'to');
         return s;
       }
-      if(t.acc===id)return s+((t.type==='save'||t.type==='invest')?t.sum:-t.sum);
+      if(t.acc===id)s+=((t.type==='save'||t.type==='invest')?movementAmount(t,'to'):-movementAmount(t,'from'));
+      if((t.type==='save'||t.type==='invest')&&t.src===id)s-=movementAmount(t,'from');
+      if((t.type==='take'||t.type==='divest')&&t.dst===id)s+=movementAmount(t,'to');
       if(t.type==='inc'&&t.dst===id)return s+t.sum;
       if(t.type==='exp'&&t.src===id)return s-t.sum;
       return s;
     },0);
+  }
+  function rankCategories(txs,type,categories,pinned=[]){
+    const valid=[...new Set((categories||[]).map(x=>typeof x==='string'?x:x?.n).filter(Boolean))];
+    const pins=new Set((pinned||[]).filter(x=>valid.includes(x))),stats=new Map(valid.map(x=>[x,{count:0,last:''}]));
+    for(const t of txs||[]){
+      if(t?.type!==type||!stats.has(t.cat))continue;
+      const item=stats.get(t.cat);item.count++;if(typeof t.date==='string'&&t.date>item.last)item.last=t.date;
+    }
+    return valid.slice().sort((a,b)=>Number(pins.has(b))-Number(pins.has(a))||stats.get(b).count-stats.get(a).count||stats.get(b).last.localeCompare(stats.get(a).last)||valid.indexOf(a)-valid.indexOf(b));
+  }
+  function expressPreferences(settings,accounts){
+    const source=settings&&typeof settings.expressEntry==='object'&&!Array.isArray(settings.expressEntry)?settings.expressEntry:{};
+    const ids=new Set((accounts||[]).map(a=>a.id)),defaults={exp:'',inc:'',save:'',invest:'',move:'',take:'',divest:''};
+    const last={},preferred={};
+    for(const key of Object.keys(defaults)){
+      const recent=source.lastAccounts?.[key],chosen=source.defaultAccounts?.[key];
+      if(typeof recent==='string'&&(recent===''||ids.has(recent)))last[key]=recent;
+      if(typeof chosen==='string'&&(chosen===''||ids.has(chosen)))preferred[key]=chosen;
+    }
+    const quick=(Array.isArray(source.quickAmounts)?source.quickAmounts:[500,1000,3000]).map(Number).filter(x=>Number.isFinite(x)&&x>0).slice(0,6);
+    return {lastAccounts:last,defaultAccounts:preferred,pinnedAccounts:(source.pinnedAccounts||[]).filter(id=>ids.has(id)),pinnedCategories:{exp:Array.isArray(source.pinnedCategories?.exp)?source.pinnedCategories.exp:[],inc:Array.isArray(source.pinnedCategories?.inc)?source.pinnedCategories.inc:[]},quickAmounts:quick.length?quick:[500,1000,3000]};
   }
   function parseAccountAmount(input,label='начальный остаток'){
     if(input==null)return 0;
@@ -87,6 +115,11 @@
       ids.add(t.id);
       for(const k of ['acc','to','src','dst'])if(t[k]&&!accounts.has(t[k]))throw Error('Не найден счёт операции');
       if(t.type==='move'&&(!accounts.has(t.acc)||!accounts.has(t.to)||t.acc===t.to))throw Error('Неверный перевод');
+      if(t.exchange!==undefined){
+        if(!record(t.exchange)||!Number.isFinite(t.exchange.from)||t.exchange.from<=0||!Number.isFinite(t.exchange.to)||t.exchange.to<=0)throw Error('Неверные суммы валютного перемещения');
+      }
+      if(['save','invest'].includes(t.type)&&t.src&&t.src===t.acc)throw Error('Источник и назначение должны отличаться');
+      if(['take','divest'].includes(t.type)&&t.dst&&t.dst===t.acc)throw Error('Источник и назначение должны отличаться');
     }
     return data;
   }
@@ -763,5 +796,5 @@
     for(const t of rows){const key=t.date.slice(0,7);if(!months.has(key))months.set(key,[]);months.get(key).push(t);if(t.date<=today)actual.push(t);}
     return {actual,month(year,month){return months.get(String(year).padStart(4,'0')+'-'+String(month+1).padStart(2,'0'))||[];}};
   }
-  return Object.freeze({monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,parseAccountAmount,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,csvRecords,detectBankCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,cashNavigator,simulateCash,creditOverview,comparePeriods,periodReport,financialReport,storageKey,demoDatabase,widgetLayout,reorderWidgetGroup,cashAllocation,favoriteTemplates,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,bulkCategory,updateCategoryRule,transferCandidates,mergeTransfer,splitTransfer,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,capitalSnapshot,capitalHistory,recordCapitalSnapshot,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,dataAudit,createStorageAdapter,transactionIndex});
+  return Object.freeze({monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,movementAmount,rankCategories,expressPreferences,parseAccountAmount,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,csvRecords,detectBankCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,cashNavigator,simulateCash,creditOverview,comparePeriods,periodReport,financialReport,storageKey,demoDatabase,widgetLayout,reorderWidgetGroup,cashAllocation,favoriteTemplates,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,bulkCategory,updateCategoryRule,transferCandidates,mergeTransfer,splitTransfer,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,capitalSnapshot,capitalHistory,recordCapitalSnapshot,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,dataAudit,createStorageAdapter,transactionIndex});
 });
