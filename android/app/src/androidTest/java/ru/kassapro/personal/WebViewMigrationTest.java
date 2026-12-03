@@ -186,13 +186,11 @@ public class WebViewMigrationTest {
 
     @Test public void everyNativeQuickActionUsesTheAdaptiveFormWithoutChangingLedger() throws Exception {
         seedWebView();
-        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(new android.content.Intent(context,MainActivity.class).setAction("exp"))){
-            ready(scenario);
-            String[][] actions={{"save","segSave"},{"invest","segInvest"},{"move","segMove"},{"withdraw","segWithdraw"}};
-            for(String[] entry:actions){
-                evaluate(scenario,"closeTxSheet()");
-                String action=entry[0];
-                scenario.onActivity(activity->activity.onNewIntent(new android.content.Intent(activity,MainActivity.class).setAction(action)));
+        String[][] actions={{"save","segSave"},{"invest","segInvest"},{"move","segMove"},{"withdraw","segWithdraw"}};
+        for(String[] entry:actions){
+            String action=entry[0];
+            try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(new android.content.Intent(context,MainActivity.class).setAction(action))){
+                ready(scenario);
                 long deadline=SystemClock.elapsedRealtime()+10000;
                 String check="document.getElementById('"+entry[1]+"').getAttribute('aria-pressed')==='true' && document.getElementById('sheetWrap').classList.contains('open')";
                 while(!"true".equals(evaluate(scenario,check))){
