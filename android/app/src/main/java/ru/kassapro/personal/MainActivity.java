@@ -153,7 +153,8 @@ public class MainActivity extends Activity {
     }
     private void acceptAction(Intent intent){
         String action=intent==null?null:intent.getAction();
-        pendingAction=("exp".equals(action)||"inc".equals(action)||"payments".equals(action))?action:null;
+        pendingAction=("exp".equals(action)||"inc".equals(action)||"save".equals(action)||"invest".equals(action)
+            ||"move".equals(action)||"withdraw".equals(action)||"payments".equals(action))?action:null;
     }
     private void dispatchQuickAction(){
         if(!pageReady||pendingAction==null||web==null)return;

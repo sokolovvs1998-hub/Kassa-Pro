@@ -184,4 +184,23 @@ public class WebViewMigrationTest {
         } finally { PaymentReminders.configure(context,false,"09:00"); }
     }
 
+    @Test public void everyNativeQuickActionUsesTheAdaptiveFormWithoutChangingLedger() throws Exception {
+        seedWebView();
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(new android.content.Intent(context,MainActivity.class).setAction("exp"))){
+            ready(scenario);
+            String[][] actions={{"save","segSave"},{"invest","segInvest"},{"move","segMove"},{"withdraw","segWithdraw"}};
+            for(String[] entry:actions){
+                evaluate(scenario,"closeTxSheet()");
+                String action=entry[0];
+                scenario.onActivity(activity->activity.startActivity(new android.content.Intent(activity,MainActivity.class).setAction(action)));
+                long deadline=SystemClock.elapsedRealtime()+10000;
+                String check="document.getElementById('"+entry[1]+"').getAttribute('aria-pressed')==='true' && document.getElementById('sheetWrap').classList.contains('open')";
+                while(!"true".equals(evaluate(scenario,check))){
+                    assertTrue("Native adaptive action did not open: "+action,SystemClock.elapsedRealtime()<deadline);SystemClock.sleep(100);
+                }
+                assertEquals("1",evaluate(scenario,"DB.txs.length"));
+            }
+        }
+    }
+
 }
