@@ -141,6 +141,19 @@ public class WebViewMigrationTest {
             assertEquals("true",evaluate(scenario,"DB.txs.some(t=>t.id==='fixture-1')"));
         }
     }
+    @Test public void expenseQuickEntryOpensWithoutSavingAnOperation() throws Exception {
+        seedWebView();
+        android.content.Intent intent=new android.content.Intent(context,MainActivity.class).setAction("exp");
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(intent)){
+            ready(scenario);
+            long deadline=SystemClock.elapsedRealtime()+10000;
+            while(!"true".equals(evaluate(scenario,"document.getElementById('segExp').getAttribute('aria-pressed')==='true' && document.querySelector('.sheet-wrap.open')!==null"))){
+                assertTrue("Expense quick entry did not open",SystemClock.elapsedRealtime()<deadline);SystemClock.sleep(100);
+            }
+            assertEquals("1",evaluate(scenario,"DB.txs.length"));
+            assertEquals("true",evaluate(scenario,"DB.txs[0].id==='fixture-1' && DB.txs[0].sum===12345.67"));
+        }
+    }
     @Test public void nativeQuickEntryAndReminderSettingsPreserveLedger() throws Exception {
         seedWebView();
         android.content.Intent intent=new android.content.Intent(context,MainActivity.class).setAction("inc");
@@ -160,8 +173,13 @@ public class WebViewMigrationTest {
             }
             assertEquals("false",evaluate(scenario,"JSON.parse(KassaAndroid.reminderStatus()).enabled"));
             evaluate(scenario,"closeTxSheet()");
-            scenario.onActivity(activity->activity.onNewIntent(new android.content.Intent(context,MainActivity.class).setAction("exp")));
-            assertEquals("true",evaluate(scenario,"document.getElementById('segExp').getAttribute('aria-pressed')==='true' && document.querySelector('.sheet-wrap.open')!==null"));
+            // Deliver through Android, using the same launch action so ActivityScenario
+            // can still match lifecycle events to its original Intent when closing.
+            scenario.onActivity(activity->activity.startActivity(new android.content.Intent(activity,MainActivity.class).setAction("inc")));
+            deadline=SystemClock.elapsedRealtime()+10000;
+            while(!"true".equals(evaluate(scenario,"document.getElementById('segInc').getAttribute('aria-pressed')==='true' && document.querySelector('.sheet-wrap.open')!==null"))){
+                assertTrue("Warm quick entry did not open",SystemClock.elapsedRealtime()<deadline);SystemClock.sleep(100);
+            }
             try(FinanceSnapshotStore store=new FinanceSnapshotStore(context)){assertEquals(before,store.read(KEY));}
         } finally { PaymentReminders.configure(context,false,"09:00"); }
     }
