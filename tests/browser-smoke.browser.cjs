@@ -17,7 +17,9 @@ async function withPage(engine,width,fn,webRoot=root){
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  let browser;
  try{
-  browser=await engine.launch({headless:true});
+  const launchOptions={headless:true};
+  if(engine===chromium&&process.env.KASSA_CHROMIUM_PATH)launchOptions.executablePath=process.env.KASSA_CHROMIUM_PATH;
+  browser=await engine.launch(launchOptions);
   const context=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block',acceptDownloads:true});
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -624,4 +626,125 @@ test('Chromium PDF web preview renders locally and does not change finance data'
  await page.locator('#reportClose').click();
  assert.equal(await page.locator('#reportPreview').isVisible(),false);
  assert.equal(await page.evaluate(()=>localStorage.getItem('kassa_pro_v2_demo')),before);
+}));
+
+test('Chromium Adaptive Express Entry records every operation type without double counting transfers',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base);
+ await page.locator('#proDashboard').waitFor();
+ const start=await page.evaluate(()=>DB.txs.length);
+ for(const [mode,amount] of [['exp','101'],['inc','202'],['save','303'],['invest','404'],['move','50'],['withdraw','25']]){
+  await page.evaluate(()=>openTxSheet(null));
+  await page.locator(`[data-express="${mode}"]`).click();
+  await page.locator('#amount').fill(amount);
+  await page.locator('#saveBtn').click();
+  await page.locator('#sheetWrap').waitFor({state:'hidden'});
+ }
+ assert.equal(await page.evaluate(()=>DB.txs.length),start+6);
+ assert.deepEqual(await page.evaluate(()=>DB.txs.slice(-6).map(t=>t.type)),['exp','inc','save','invest','move','take']);
+ const totals=await page.evaluate(()=>KassaFinance.monthSummary(DB.txs,new Date().getFullYear(),new Date().getMonth()));
+ assert.equal(totals.income>=202,true);assert.equal(totals.expense>=101,true);
+ assert.equal(await page.evaluate(()=>DB.txs.slice(-4).every(t=>!['inc','exp'].includes(t.type))),true);
+}));
+
+test('Chromium Express Entry keeps its complete accessible dialog structure',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base);await page.locator('#proDashboard').waitFor();await page.evaluate(()=>openTxSheet(null));
+ assert.deepEqual(await page.evaluate(()=>['txFormSummary','saveBtn','saveMoreBtn','txDeleteBtn','cancelBtn'].map(id=>document.getElementById(id).closest('.express-sheet')!==null)),[true,true,true,true,true]);
+ assert.equal(await page.locator('#withdrawChoices').isVisible(),false);
+ assert.equal(await page.locator('.express-account button .account-pin').count(),0,'no nested interactive account controls');
+}));
+
+test('Chromium cross-currency investment withdrawal credits the wallet at the entered rate',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base);await page.locator('#proDashboard').waitFor();
+ await page.evaluate(()=>{DB.txs=[];DB.accounts=[{id:'usd-broker',kind:'inv',name:'Долларовый брокер',cur:'$',start:200}];DB.settings.handStart=0;DB.settings.rates.$=90;save();});
+ await page.evaluate(()=>openTxSheet(null));await page.locator('[data-express="withdraw"]').click();await page.locator('[data-withdraw="divest"]').click();
+ await page.locator('#amount').fill('100');await page.locator('#rate').fill('95');await page.locator('#saveBtn').click();
+ assert.deepEqual(await page.evaluate(()=>{const t=DB.txs.at(-1);return {sum:t.sum,exchange:t.exchange,wallet:KassaFinance.walletFlow(t),broker:KassaFinance.accountDelta('usd-broker',[t])};}),{sum:9500,exchange:{from:100,to:9500},wallet:9500,broker:-100});
+}));
+
+test('Chromium Express Entry refuses missing destination accounts and a cancelled overdraft',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base);await page.locator('#proDashboard').waitFor();
+ await page.evaluate(()=>{DB.txs=[];DB.accounts=[];DB.settings.handStart=100;save();});
+ await page.evaluate(()=>openTxSheet(null));await page.locator('[data-express="save"]').click();await page.locator('#amount').fill('10');await page.locator('#saveBtn').click();
+ assert.equal(await page.evaluate(()=>DB.txs.length),0);assert.match(await page.locator('#txFormError').textContent(),/счёт назначения/i);
+ await page.locator('[data-express="exp"]').click();await page.locator('#amount').fill('500');await page.evaluate(()=>window.confirm=()=>false);await page.locator('#saveBtn').click();
+ assert.equal(await page.evaluate(()=>DB.txs.length),0);assert.equal(await page.locator('#sheetWrap').isVisible(),true);
+}));
+
+test('Chromium editing preserves the original date and repeating resets to today',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base);await page.locator('#proDashboard').waitFor();
+ await page.evaluate(()=>{DB.txs=[{id:'old-expense',type:'exp',sum:25,cat:'Еда',note:'Вчера',date:'2026-11-15'}];save();openTxSheet(DB.txs[0]);});
+ await page.locator('#amount').fill('30');await page.locator('#saveBtn').click();
+ assert.deepEqual(await page.evaluate(()=>({sum:DB.txs[0].sum,date:DB.txs[0].date})),{sum:30,date:'2026-11-15'});
+ await page.evaluate(()=>openTxSheet(null));await page.locator('#txRepeat').click();
+ assert.equal(await page.locator('#date').inputValue(),await page.evaluate(()=>proISO(new Date())));assert.equal(await page.locator('[data-date-choice="today"]').getAttribute('aria-pressed'),'true');assert.match(await page.locator('#saveBtn').textContent(),/^Записать/);
+}));
+
+test('Chromium variable templates can prefill complex operations with live account IDs',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base);await page.locator('#proDashboard').waitFor();
+ await page.evaluate(()=>{DB.templates=[];DB.accounts=[{id:'card',kind:'cash',name:'Основная карта',cur:'₽',start:5000},{id:'safe',kind:'sav',name:'Резерв',cur:'₽',start:0}];save();$('tplBtn').click();});
+ await page.locator('#tplType').selectOption('save');await page.locator('#tplName').fill('Отложить остаток');await page.locator('#tplVariable').check();
+ await page.locator('[data-tpl-source="card"]').click();await page.locator('[data-tpl-destination="safe"]').click();await page.locator('#tplSaveBtn').click();
+ assert.deepEqual(await page.evaluate(()=>{const t=DB.templates[0];return {type:t.type,variable:t.variable,source:t.source,destination:t.destination};}),{type:'save',variable:true,source:'card',destination:'safe'});
+ await page.locator('[data-use-template]').click();assert.equal(await page.locator('[data-express="save"]').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('[data-account="card"]').first().getAttribute('class').then(x=>x.includes('sel')),true);assert.equal(await page.locator('[data-account="safe"]').first().getAttribute('class').then(x=>x.includes('sel')),true);assert.equal(await page.locator('#amount').inputValue(),'');
+}));
+
+test('Chromium Express Entry restores drafts, blocks duplicate taps and safely undoes a new record',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base);await page.locator('#proDashboard').waitFor();
+ await page.evaluate(()=>openTxSheet(null));await page.locator('#amount').fill('777');await page.locator('[data-date-choice="yesterday"]').click();
+ await page.locator('#expressClose').click();await page.evaluate(()=>openTxSheet(null));
+ assert.equal(await page.locator('#txDraftBar').isVisible(),true);await page.locator('#txDraftRestore').click();
+ assert.equal(await page.locator('#amount').inputValue(),'777');assert.equal(await page.locator('#date').inputValue(),await page.evaluate(()=>yesterdayISO()));
+ const before=await page.evaluate(()=>DB.txs.length);
+ await page.evaluate(()=>{document.getElementById('saveBtn').click();document.getElementById('saveBtn').click();});
+ assert.equal(await page.evaluate(()=>DB.txs.length),before+1);
+ await page.locator('#undoBtn').click();assert.equal(await page.evaluate(()=>DB.txs.length),before);
+ assert.equal(await page.evaluate(()=>localStorage.getItem(KEY+'_express_draft')),null);
+}));
+
+test('Chromium Express Entry keeps renamed account IDs and refuses a deleted remembered account',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base);await page.locator('#proDashboard').waitFor();
+ const id=await page.evaluate(()=>{const a={id:'rename-me',kind:'cash',name:'Старая карта',cur:DB.settings.cur,start:5000};DB.accounts.push(a);DB.settings.expressEntry={defaultAccounts:{expSource:a.id}};save();return a.id;});
+ await page.evaluate(()=>openTxSheet(null));assert.equal(await page.locator('.express-account.sel strong').textContent().then(x=>x.includes('Старая карта')),true);await page.locator('#expressClose').click();
+ await page.evaluate(id=>{DB.accounts.find(a=>a.id===id).name='Новая карта';save();},id);
+ await page.evaluate(()=>openTxSheet(null));assert.equal(await page.locator('.express-account.sel strong').textContent().then(x=>x.includes('Новая карта')),true);await page.locator('#expressClose').click();
+ await page.evaluate(id=>{DB.accounts=DB.accounts.filter(a=>a.id!==id);save();},id);
+ await page.evaluate(()=>openTxSheet(null));assert.equal(await page.locator('.express-account.sel').count(),0);
+ assert.match(await page.locator('#txFormSummary').textContent(),/не выбран/i);
+}));
+
+test('Chromium Express Entry supports future dates, serial entry and configurable quick amounts',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base);await page.locator('#proDashboard').waitFor();
+ await page.evaluate(()=>openMore('appearance'));await page.locator('#expressQuickAmounts').fill('250, 750, 1500');await page.locator('#expressSettingsSave').click();
+ await page.evaluate(()=>openTxSheet(null));assert.deepEqual(await page.locator('#quickAmounts button').allTextContents(),['+250','+750','+1 500']);
+ await page.locator('[data-quick-amount="750"]').click();const future='2027-01-15';await page.locator('[data-date-choice="other"]').click();await page.locator('#date').fill(future);
+ const before=await page.evaluate(()=>DB.txs.length);await page.locator('#saveMoreBtn').click();
+ assert.equal(await page.locator('#sheetWrap').isVisible(),true);assert.equal(await page.locator('#amount').inputValue(),'');assert.equal(await page.evaluate(()=>DB.txs.at(-1).date),future);
+ await page.locator('#amount').fill('100');await page.locator('#saveBtn').click();assert.equal(await page.evaluate(()=>DB.txs.length),before+2);
+}));
+
+test('Chromium Express Entry keeps the complete draft when durable storage rejects a write',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.addInitScript(()=>{
+  let raw=null;window.failFinanceWrite=false;
+  window.KassaAndroid={sqliteEnabled:()=>true,sqliteRead:()=>raw||'',sqliteCompareAndSet:(scope,hasExpected,expected,next)=>{if(window.failFinanceWrite)throw Error('fixture write failure');raw=next;return true;},lastBackupSavedAt:()=>0};
+ });
+ await page.goto(base);await page.locator('#proDashboard').waitFor();
+ const before=await page.evaluate(()=>DB.txs.length);
+ await page.evaluate(()=>openTxSheet(null));await page.locator('#amount').fill('4321');await page.locator('#txExtras summary').click();await page.locator('#note').fill('Сохранить черновик');
+ await page.evaluate(()=>window.failFinanceWrite=true);await page.locator('#saveBtn').click();
+ assert.equal(await page.locator('#sheetWrap').isVisible(),true);assert.equal(await page.locator('#amount').inputValue(),'4321');assert.equal(await page.locator('#note').inputValue(),'Сохранить черновик');
+ assert.match(await page.locator('#txFormError').textContent(),/не сохранена/i);assert.equal(await page.evaluate(()=>DB.txs.length),before);
+}));
+
+test('Chromium Express Entry stays responsive on 1k, 10k and 50k operations without mutating history',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base);await page.locator('#proDashboard').waitFor();
+ const results=await page.evaluate(()=>{
+  const out=[];
+  for(const size of [1000,10000,50000]){
+   DB.txs=Array.from({length:size},(_,i)=>({id:'perf-'+size+'-'+i,type:'exp',sum:i%97+1,cat:i%3?'Еда':'Кафе',date:'2026-12-'+String(i%28+1).padStart(2,'0'),note:''}));
+   const before=JSON.stringify(DB.txs),start=performance.now();openTxSheet(null);const ms=performance.now()-start;closeTxSheet();
+   out.push({size,ms,intact:before===JSON.stringify(DB.txs)});
+  }
+  return out;
+ });
+ for(const row of results){console.log(`express-entry operations=${row.size} openMs=${row.ms.toFixed(1)}`);assert.equal(row.intact,true);assert.ok(row.ms<1000);}
 }));

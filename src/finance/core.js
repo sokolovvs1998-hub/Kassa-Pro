@@ -52,8 +52,10 @@
       if(t.acc===id)s+=((t.type==='save'||t.type==='invest')?movementAmount(t,'to'):-movementAmount(t,'from'));
       if((t.type==='save'||t.type==='invest')&&t.src===id)s-=movementAmount(t,'from');
       if((t.type==='take'||t.type==='divest')&&t.dst===id)s+=movementAmount(t,'to');
-      if(t.type==='inc'&&t.dst===id)return s+t.sum;
-      if(t.type==='exp'&&t.src===id)return s-t.sum;
+      const ledger=Number(t.accountAmount?.sum);
+      const accountSum=Number.isFinite(ledger)&&ledger>0?ledger:t.sum;
+      if(t.type==='inc'&&t.dst===id)return s+accountSum;
+      if(t.type==='exp'&&t.src===id)return s-accountSum;
       return s;
     },0);
   }
@@ -68,7 +70,7 @@
   }
   function expressPreferences(settings,accounts){
     const source=settings&&typeof settings.expressEntry==='object'&&!Array.isArray(settings.expressEntry)?settings.expressEntry:{};
-    const ids=new Set((accounts||[]).map(a=>a.id)),defaults={exp:'',inc:'',save:'',invest:'',move:'',take:'',divest:''};
+    const ids=new Set((accounts||[]).map(a=>a.id)),defaults={expSource:'',incDestination:'',saveSource:'',saveDestination:'',investSource:'',investDestination:'',moveSource:'',moveDestination:'',takeSource:'',takeDestination:'',divestSource:'',divestDestination:''};
     const last={},preferred={};
     for(const key of Object.keys(defaults)){
       const recent=source.lastAccounts?.[key],chosen=source.defaultAccounts?.[key];
@@ -118,6 +120,7 @@
       if(t.exchange!==undefined){
         if(!record(t.exchange)||!Number.isFinite(t.exchange.from)||t.exchange.from<=0||!Number.isFinite(t.exchange.to)||t.exchange.to<=0)throw Error('Неверные суммы валютного перемещения');
       }
+      if(t.accountAmount!==undefined&&(!record(t.accountAmount)||!Number.isFinite(t.accountAmount.sum)||t.accountAmount.sum<=0||typeof t.accountAmount.cur!=='string'||!t.accountAmount.cur.trim()))throw Error('Неверная сумма в валюте счёта');
       if(['save','invest'].includes(t.type)&&t.src&&t.src===t.acc)throw Error('Источник и назначение должны отличаться');
       if(['take','divest'].includes(t.type)&&t.dst&&t.dst===t.acc)throw Error('Источник и назначение должны отличаться');
     }
@@ -359,7 +362,7 @@
     return {cash,payments,protectedReserve,free,shortage:Math.max(0,obligations+reserve-available)};
   }
   function favoriteTemplates(templates){
-    return (Array.isArray(templates)?templates:[]).filter(t=>t&&t.favorite===true&&typeof t.id==='string'&&Number.isFinite(t.sum)&&t.sum>0);
+    return (Array.isArray(templates)?templates:[]).filter(t=>t&&t.favorite===true&&typeof t.id==='string'&&(t.variable===true||(Number.isFinite(t.sum)&&t.sum>0)));
   }
   function reorderWidgetGroup(order,group,next){
     if(!Array.isArray(order)||!Array.isArray(group)||!Array.isArray(next))throw Error('Некорректный порядок карточек');

@@ -29,13 +29,29 @@ test('withdrawal can target an existing account and legacy wallet movements rema
   assert.equal(accountDelta('broker',[target]),-90);
   assert.equal(accountDelta('card',[target]),8100);
   assert.equal(walletFlow({type:'take',sum:500}),500);
+  const toWallet={id:'3b',type:'divest',sum:9500,cat:'Вывести',date:'2026-12-03',acc:'broker',exchange:{from:100,to:9500}};
+  assert.equal(accountDelta('broker',[toWallet]),-100);
+  assert.equal(walletFlow(toWallet),9500);
+});
+
+test('explicit account amounts support foreign accounts without changing legacy fx records',()=>{
+  const txs=[
+    {id:'fx1',type:'inc',sum:9000,cat:'Доход',date:'2026-12-03',dst:'broker',fx:{cur:'$',sum:100,rate:90},accountAmount:{sum:100,cur:'$'}},
+    {id:'fx2',type:'exp',sum:4500,cat:'Расход',date:'2026-12-03',src:'broker',fx:{cur:'$',sum:50,rate:90},accountAmount:{sum:50,cur:'$'}}
+  ];
+  assert.equal(accountDelta('broker',txs),50);
+  assert.equal(walletFlow(txs[0]),0);
+  assert.equal(walletFlow(txs[1]),0);
+  const legacy={id:'legacy-fx',type:'exp',sum:9000,cat:'Покупка',date:'2026-12-03',src:'card',fx:{cur:'$',sum:100,rate:90}};
+  assert.equal(accountDelta('card',[legacy]),-9000);
+  assert.throws(()=>validateBackup({txs:[{...legacy,id:'bad',accountAmount:{sum:0,cur:'$'}}],accounts,settings:{cur:'₽'}}),/валюте счёта/);
 });
 
 test('movement endpoints cannot be the same and deleted preferences are not substituted',()=>{
   assert.throws(()=>validateBackup({txs:[{id:'4',type:'save',sum:1,date:'2026-12-03',acc:'safe',src:'safe'}],accounts,settings:{}}));
-  const prefs=expressPreferences({expressEntry:{lastAccounts:{exp:'deleted',inc:'card'},defaultAccounts:{save:'safe'},pinnedAccounts:['deleted','card']}},accounts);
-  assert.deepEqual(prefs.lastAccounts,{inc:'card'});
-  assert.deepEqual(prefs.defaultAccounts,{save:'safe'});
+  const prefs=expressPreferences({expressEntry:{lastAccounts:{expSource:'deleted',incDestination:'card',saveDestination:'safe'},defaultAccounts:{moveSource:'card',moveDestination:'deleted'},pinnedAccounts:['deleted','card']}},accounts);
+  assert.deepEqual(prefs.lastAccounts,{incDestination:'card',saveDestination:'safe'});
+  assert.deepEqual(prefs.defaultAccounts,{moveSource:'card'});
   assert.deepEqual(prefs.pinnedAccounts,['card']);
 });
 
