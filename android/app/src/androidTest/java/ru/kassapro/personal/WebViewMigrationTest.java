@@ -192,7 +192,7 @@ public class WebViewMigrationTest {
             for(String[] entry:actions){
                 evaluate(scenario,"closeTxSheet()");
                 String action=entry[0];
-                scenario.onActivity(activity->activity.startActivity(new android.content.Intent(activity,MainActivity.class).setAction(action)));
+                scenario.onActivity(activity->activity.onNewIntent(new android.content.Intent(activity,MainActivity.class).setAction(action)));
                 long deadline=SystemClock.elapsedRealtime()+10000;
                 String check="document.getElementById('"+entry[1]+"').getAttribute('aria-pressed')==='true' && document.getElementById('sheetWrap').classList.contains('open')";
                 while(!"true".equals(evaluate(scenario,check))){
