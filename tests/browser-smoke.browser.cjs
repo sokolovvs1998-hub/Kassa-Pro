@@ -748,3 +748,27 @@ test('Chromium Express Entry stays responsive on 1k, 10k and 50k operations with
  });
  for(const row of results){console.log(`express-entry operations=${row.size} openMs=${row.ms.toFixed(1)}`);assert.equal(row.intact,true);assert.ok(row.ms<1000);}
 }));
+
+test('Daily First shows actual liquid cash and expenses in both modes, excluding future records',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base);
+ await page.evaluate(()=>{
+   const key='kassa_pro_v2',db=JSON.parse(localStorage.getItem(key)),now=new Date(),iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),today=iso(now),future=iso(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1));
+   db.txs=[{id:'df-exp',type:'exp',sum:125,cat:'Продукты',date:today},{id:'df-save',type:'save',sum:200,cat:'Отложить',acc:'df-savings',date:today},{id:'df-future',type:'exp',sum:999,cat:'Продукты',date:future}];
+   db.accounts=[{id:'df-savings',kind:'sav',name:'Копилка',start:500,cur:'₽'},{id:'df-card',kind:'cash',name:'Карта',start:1000,cur:'₽'}];
+   db.settings={...db.settings,handStart:1000,cur:'₽',proSimple:false,proWidgetOrder:{},proWidgetVisibility:{},proWidgets:{},proWidgetCompact:{}};localStorage.setItem(key,JSON.stringify(db));
+ });
+ await page.reload();
+ const money=async id=>Number((await page.locator(id).innerText()).replace(/[^0-9,-]/g,'').replace(',','.'));
+ for(const simple of [false,true]){
+   if(simple)await page.evaluate(()=>{DB.settings.proSimple=true;save();render();});
+   assert.equal(await money('#homeAvailable'),1675);
+   assert.equal(await money('#homeActualExpense'),125);
+   assert.equal(await page.locator('#proDashboard > .pro-block:visible').first().getAttribute('id'),'proMonthFlow');
+   assert.equal(await page.locator('#proCategories').isVisible(),true);
+   assert.equal(await page.locator('#proCapitalHome').isVisible(),true);
+ }
+ await page.locator('#proMonthHistory').click();
+ assert.equal(await page.locator('#ledgerMode').inputValue(),'custom');
+ assert.equal(await page.locator('#history .tx-cat').count(),1);
+ assert.equal(await page.locator('#history .tx-cat').first().innerText(),'Продукты');
+}));

@@ -373,13 +373,13 @@
   function widgetLayout(settings,simple,screen,context={}){
     const mode=simple?'simple':'pro',home=screen==='home';
     const debts=Array.isArray(settings.proDebts)?settings.proDebts:[],lines=Array.isArray(settings.proCreditLines)?settings.proCreditLines:[];
-    const defs=home?(simple?['month','payments','recent','assistant','categories','daily','trend','budget','favorites']:['assistant','daily','month','trend','payments','categories','budget','recent','favorites']):(simple?['calendar','payments','goals','recurring','fact','forecast','daily','simulator','credit','debts','lines','loan']:['credit','calendar','goals','recurring','fact','forecast','payments','daily','simulator','debts','loan','lines']);
+    const defs=home?(simple?['month','categories','payments','recent','assistant','daily','trend','budget','favorites','capital']:['month','categories','payments','daily','recent','assistant','trend','budget','favorites','capital']):(simple?['calendar','payments','goals','recurring','fact','forecast','daily','simulator','credit','debts','lines','loan']:['credit','calendar','goals','recurring','fact','forecast','payments','daily','simulator','debts','loan','lines']);
     const saved=(home?settings.proWidgetOrder:settings.proPlanWidgetOrder)?.[mode];
     const order=[...new Set([...(Array.isArray(saved)?saved.filter(k=>defs.includes(k)):[]),...defs])];
     const prefs=settings.proWidgetVisibility?.[mode]?.[screen]||{};
     const legacy={categories:'category',recent:'recent',budget:'budget',assistant:'assistant'};
     return order.map(key=>{
-      let auto=home?(!simple||!['daily','trend','categories','budget'].includes(key)):(!simple||['calendar','payments','goals'].includes(key));
+      let auto=home?(!simple||!['daily','trend','budget'].includes(key)):(!simple||['calendar','payments','goals'].includes(key));
       if(home&&legacy[key]&&settings.proWidgets?.[legacy[key]]&&!Object.prototype.hasOwnProperty.call(prefs,key))auto=false;
       if(!home&&['credit','debts','lines','loan'].includes(key)){
         auto=!simple&&(key==='credit'?debts.length+lines.length>0:key==='lines'?lines.length>0:debts.some(d=>Number(d.balance)>0));
