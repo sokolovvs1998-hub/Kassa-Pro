@@ -179,6 +179,22 @@
   function validateLocalSnapshot(input){
     return JSON.parse(JSON.stringify(checkBackup(input,true)));
   }
+  function portableBackup(input,readPhoto){
+    const data=validateLocalSnapshot(input),cache=new Map();
+    for(const tx of data.txs){
+      const scan=tx.smartScan;
+      if(!scan||!Object.hasOwn(scan,'photoRef'))continue;
+      if(typeof readPhoto!=='function')throw Error('Хранилище фотографий недоступно');
+      const key=scan.photoRef+':'+scan.checksum;
+      if(!cache.has(key)){
+        const photo=readPhoto(scan.photoRef,scan.checksum);
+        if(typeof photo!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(photo)||photoChecksum(photo)!==scan.checksum)throw Error('Не удалось восстановить фото чека');
+        cache.set(key,photo);
+      }
+      scan.photo=cache.get(key);delete scan.photoRef;
+    }
+    return validateBackup(data);
+  }
   function dashboardOverview(balances,simple,debts,creditLines,events){
     const showCapital=!simple&&!balances.past&&!balances.future;
     const debt=debts.reduce((n,d)=>n+(Number(d.balance)||0),0)+creditLines.reduce((n,d)=>n+(Number(d.used)||0),0);
@@ -870,5 +886,5 @@
     for(const t of rows){const key=t.date.slice(0,7);if(!months.has(key))months.set(key,[]);months.get(key).push(t);if(t.date<=today)actual.push(t);}
     return {actual,month(year,month){return months.get(String(year).padStart(4,'0')+'-'+String(month+1).padStart(2,'0'))||[];}};
   }
-  return Object.freeze({categoryRows,photoChecksum,parseFiscalReceipt,receiptAlreadyRecorded,reconcileBalance,validateLocalSnapshot,monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,movementAmount,rankCategories,expressPreferences,parseAccountAmount,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,csvRecords,detectBankCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,cashNavigator,simulateCash,creditOverview,comparePeriods,periodReport,financialReport,storageKey,demoDatabase,widgetLayout,reorderWidgetGroup,cashAllocation,favoriteTemplates,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,bulkCategory,updateCategoryRule,transferCandidates,mergeTransfer,splitTransfer,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,capitalSnapshot,capitalHistory,recordCapitalSnapshot,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,dataAudit,createStorageAdapter,transactionIndex});
+  return Object.freeze({categoryRows,photoChecksum,parseFiscalReceipt,receiptAlreadyRecorded,reconcileBalance,validateLocalSnapshot,portableBackup,monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,movementAmount,rankCategories,expressPreferences,parseAccountAmount,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,csvRecords,detectBankCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,cashNavigator,simulateCash,creditOverview,comparePeriods,periodReport,financialReport,storageKey,demoDatabase,widgetLayout,reorderWidgetGroup,cashAllocation,favoriteTemplates,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,bulkCategory,updateCategoryRule,transferCandidates,mergeTransfer,splitTransfer,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,capitalSnapshot,capitalHistory,recordCapitalSnapshot,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,dataAudit,createStorageAdapter,transactionIndex});
 });

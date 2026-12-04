@@ -55,7 +55,11 @@
     }
     return Object.freeze({
       transact,
-      ...(detached?{detachedPhotos:true,transactCommitted}:{}),
+      ...(detached?{detachedPhotos:true,transactCommitted,
+        readPhoto(digest,checksum){
+          if(typeof native.readPhoto!=='function')throw Error('SQLite: фотографии недоступны');
+          return native.readPhoto(scope,digest,checksum);
+        }}:{}),
       getItems(keys){
         const data=parse(native.read(scope));
         return keys.map(key=>{checkKey(key);return Object.hasOwn(data,key)?data[key]:null;});

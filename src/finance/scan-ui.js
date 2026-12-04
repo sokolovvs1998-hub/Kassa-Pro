@@ -231,10 +231,19 @@ function renderScanFields(){
   x.oninput=()=>{obj[key]=x.value;if(key==='store')hint.textContent='Сверь сумму, валюту и дату · '+x.value;persistDraft();};
  }
  for(const [k,label] of Object.entries({store:'Магазин',time:'Время',payment:'Оплата',discount:'Скидка',fiscal:'ФН / ФД / ФП через двоеточие'}))field(root,a,k,label);
- if(a.photo?.startsWith('data:image/jpeg;base64,')){
-  const d=el(root,'details');el(d,'summary','Посмотреть фото · '+Math.ceil(a.photo.length*0.75/1024)+' КБ');
-  d.ontoggle=()=>{if(d.open&&!d.querySelector('img')){const img=el(d,'img');img.alt='Сохранённый чек';img.src=a.photo;}};
-  button(d,'Убрать фото',()=>{delete a.photo;delete a.checksum;});
+ if(a.photo?.startsWith('data:image/jpeg;base64,')||a.photoRef){
+  const d=el(root,'details');el(d,'summary','Посмотреть фото'+(a.photo?' · '+Math.ceil(a.photo.length*0.75/1024)+' КБ':''));
+  const status=el(d,'p');status.hidden=true;
+  d.ontoggle=()=>{
+   if(!d.open){d.querySelector('img')?.remove();status.hidden=true;return;}
+   if(d.querySelector('img'))return;
+   try{
+    const photo=a.photo||storageBackend.readPhoto(a.photoRef,a.checksum);
+    if(typeof photo!=='string'||!photo.startsWith('data:image/jpeg;base64,')||KassaFinance.photoChecksum(photo)!==a.checksum)throw Error('Фото недоступно');
+    const img=el(d,'img');img.alt='Сохранённый чек';img.src=photo;status.hidden=true;
+   }catch(e){status.textContent='Не удалось открыть фото. Данные покупки сохранены.';status.hidden=false;}
+  };
+  button(d,'Убрать фото',()=>{delete a.photo;delete a.photoRef;delete a.checksum;});
  }
  const list=el(root,'details');el(list,'summary','Состав покупки · '+a.items.length);
  list.ontoggle=()=>{

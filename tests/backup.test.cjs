@@ -62,3 +62,17 @@ test('portable backup rejects a bare attachment reference even without a checksu
  assert.throws(()=>core.validateBackup(db),/ссылка/);
  assert.throws(()=>core.validateLocalSnapshot(db),/ссылка/);
 });
+
+test('portable backup hydrates references without modifying the live ledger',()=>{
+ const photo='data:image/jpeg;base64,/9gBA//Z',checksum=core.photoChecksum(photo);
+ const scan={items:[],photoRef:'a'.repeat(64),checksum};
+ const db={txs:[1,2].map(n=>({id:'p'+n,date:'2026-12-04',type:'exp',sum:n,smartScan:{...scan}}))};
+ let reads=0;
+ const exported=core.portableBackup(db,(id,sum)=>{reads++;assert.equal(id,scan.photoRef);assert.equal(sum,checksum);return photo;});
+ assert.equal(reads,1);assert.equal(exported.txs[1].smartScan.photo,photo);
+ assert.equal(exported.txs[0].smartScan.photoRef,undefined);
+ assert.equal(db.txs[0].smartScan.photoRef,scan.photoRef);
+ assert.throws(()=>core.portableBackup(db,()=>null));
+ assert.throws(()=>core.portableBackup(db,()=>photo+'A'));
+ assert.throws(()=>core.portableBackup(db));
+});
