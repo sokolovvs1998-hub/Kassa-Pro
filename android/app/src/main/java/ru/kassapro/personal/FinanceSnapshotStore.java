@@ -55,6 +55,41 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
             return c.moveToFirst()?c.getBlob(0):null;
         }
     }
+    // Staging helper only: callers must commit the transformed snapshot in the
+    // same transaction as the attachment inserts. No active storage path uses it yet.
+    static org.json.JSONObject detachPhotos(SQLiteDatabase db,String scope,org.json.JSONObject payload)
+            throws org.json.JSONException {
+        checkScope(scope);
+        if(!db.inTransaction()) throw new IllegalStateException("Attachment migration requires a transaction");
+        org.json.JSONObject result=new org.json.JSONObject(payload.toString());
+        org.json.JSONArray txs=result.optJSONArray("txs");
+        if(txs==null) return result;
+        for(int i=0;i<txs.length();i++){
+            org.json.JSONObject tx=txs.optJSONObject(i);
+            if(tx==null) continue;
+            org.json.JSONObject scan=tx.optJSONObject("smartScan");
+            if(scan==null || !scan.has("photo")) continue;
+            if(scan.has("photoRef")) throw new IllegalArgumentException("Conflicting attachment references");
+            String photo=scan.getString("photo");
+            String prefix="data:image/jpeg;base64,";
+            if(photo.length()>700000 || !photo.startsWith(prefix) ||
+               !photo.substring(prefix.length()).matches("[A-Za-z0-9+/]+={0,2}"))
+                throw new IllegalArgumentException("Invalid legacy attachment");
+            // Match the existing JS FNV-1a checksum exactly (unsigned hex).
+            int hash=0x811c9dc5;
+            for(int j=0;j<photo.length();j++) hash=(hash^photo.charAt(j))*0x01000193;
+            if(!Integer.toHexString(hash).equals(scan.optString("checksum")))
+                throw new IllegalArgumentException("Legacy attachment checksum mismatch");
+            byte[] jpeg=android.util.Base64.decode(photo.substring(prefix.length()),android.util.Base64.NO_WRAP);
+            if(!photo.equals(prefix+android.util.Base64.encodeToString(jpeg,android.util.Base64.NO_WRAP)))
+                throw new IllegalArgumentException("Non-canonical attachment encoding");
+            String digest=putPhoto(db,scope,jpeg);
+            scan.put("photoRef",digest);
+            scan.remove("photo");
+            // Keep the legacy checksum for compatible export verification.
+        }
+        return result;
+    }
     private static void checkScope(String scope) {
         if (!"kassa_pro_v2".equals(scope) && !"kassa_pro_v2_demo".equals(scope))
             throw new IllegalArgumentException("Invalid finance scope");

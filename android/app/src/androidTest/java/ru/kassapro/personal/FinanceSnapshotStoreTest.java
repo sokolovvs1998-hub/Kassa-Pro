@@ -79,6 +79,32 @@ public class FinanceSnapshotStoreTest {
         assertEquals("legacy",store.read(REAL));
         assertTrue(store.compareAndSet(REAL,"legacy","updated"));
     }
+    @Test public void stageLegacyPhotoAndRollback() throws Exception {
+        android.database.sqlite.SQLiteDatabase db=store.getWritableDatabase();
+        byte[] jpeg={(byte)255,(byte)216,1,2,(byte)255,(byte)217};
+        String photo="data:image/jpeg;base64,"+android.util.Base64.encodeToString(jpeg,android.util.Base64.NO_WRAP);
+        int hash=0x811c9dc5;
+        for(int i=0;i<photo.length();i++) hash=(hash^photo.charAt(i))*0x01000193;
+        org.json.JSONObject scan=new org.json.JSONObject().put("photo",photo).put("checksum",Integer.toHexString(hash));
+        org.json.JSONObject original=new org.json.JSONObject().put("txs",new org.json.JSONArray().put(new org.json.JSONObject().put("smartScan",scan)));
+        String id;
+        db.beginTransaction();
+        try {
+            org.json.JSONObject migrated=FinanceSnapshotStore.detachPhotos(db,REAL,original);
+            org.json.JSONObject item=migrated.getJSONArray("txs").getJSONObject(0).getJSONObject("smartScan");
+            id=item.getString("photoRef");
+            assertFalse(item.has("photo"));
+            assertEquals(photo,scan.getString("photo"));
+            assertArrayEquals(jpeg,FinanceSnapshotStore.readPhoto(db,REAL,id));
+        } finally { db.endTransaction(); }
+        assertNull(FinanceSnapshotStore.readPhoto(db,REAL,id));
+        scan.put("checksum","wrong");
+        db.beginTransaction();
+        try {
+            try { FinanceSnapshotStore.detachPhotos(db,REAL,original);fail("Corrupt attachment accepted"); }
+            catch(IllegalArgumentException expected) { }
+        } finally { db.endTransaction(); }
+    }
     @Test(expected=IllegalArgumentException.class) public void invalidScopeRejected() {
         store.read("arbitrary");
     }
