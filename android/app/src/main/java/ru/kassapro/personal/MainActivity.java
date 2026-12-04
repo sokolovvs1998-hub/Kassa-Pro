@@ -113,7 +113,7 @@ public class MainActivity extends Activity {
                         scanningReceipt=true;
                         new com.google.zxing.integration.android.IntentIntegrator(MainActivity.this)
                             .setCaptureActivity(ReceiptCaptureActivity.class)
-                            .setDesiredBarcodeFormats(com.google.zxing.integration.android.IntentIntegrator.QR_CODE_TYPES)
+                            .setDesiredBarcodeFormats(java.util.Collections.singletonList("QR_CODE"))
                             .setPrompt("Наведите камеру на QR-код чека")
                             .setBeepEnabled(false).setBarcodeImageEnabled(false).initiateScan();
                     }catch(RuntimeException error){scanningReceipt=false;Toast.makeText(MainActivity.this,"Не удалось открыть сканер",Toast.LENGTH_LONG).show();}
