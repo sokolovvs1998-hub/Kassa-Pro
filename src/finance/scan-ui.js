@@ -181,8 +181,11 @@ function acceptScan(useQR){
   const rule=items.get(scanKey(item.name));if(rule){item.name=rule.name;item.cat=rule.cat||'';}
  }
  if($('scanArchive').checked){
-  a.photo=scanCanvas(scanFrame,0,2100).toDataURL('image/jpeg',.76);
-  if(a.photo.length>700000)return receiptFailure('Фото слишком большое. Выбери меньший снимок или отключи хранение.');
+  for(const [size,quality] of [[2100,.76],[2100,.60],[1800,.60],[1400,.55]]){
+   a.photo=scanCanvas(scanFrame,0,size).toDataURL('image/jpeg',quality);
+   if(a.photo.length<=700000)break;
+  }
+  if(a.photo.length>700000)return receiptFailure('Фото слишком большое. Отключи сохранение фото или выбери другой снимок.');
   a.checksum=KassaFinance.photoChecksum(a.photo);
  }
  if(q){applyReceipt(q.qr);if($('receiptDialog').open)return;}
