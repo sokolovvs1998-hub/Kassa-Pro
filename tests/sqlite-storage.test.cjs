@@ -106,3 +106,43 @@ test('listing recovery copies reads one snapshot without writing or mixing scope
   assert.equal(reads,1);
   assert.throws(()=>storage.getItems([key+'_demo']));
 });
+
+test('detached adapter adopts exact compact commit and preserves recovery without stale false positives',()=>{
+  const core=require('../src/finance/core.js');
+  const photo='data:image/jpeg;base64,/9gBA//Z';
+  const scan={items:[],photo,checksum:core.photoChecksum(photo)};
+  const db={txs:[{id:'p',date:'2026-12-04',type:'exp',sum:1,smartScan:scan}]};
+  const f=fixture({[key]:JSON.stringify({txs:[]})});
+  f.native.compareAndSetDetached=function(scope,expected,next){
+    if(this.read(scope)!==expected)return null;
+    const envelope=JSON.parse(next);
+    for(const k of Object.keys(envelope)){
+      const ledger=JSON.parse(envelope[k]);
+      for(const row of ledger.txs){
+        if(row.smartScan?.photo){
+          delete row.smartScan.photo;row.smartScan.photoRef='a'.repeat(64);
+        }
+      }
+      envelope[k]=JSON.stringify(ledger);
+    }
+    const compact=JSON.stringify(envelope);
+    f.db.set(scope,compact);return compact;
+  };
+  const s=createStorage(f.legacy,f.native,key),a=createStorageAdapter(s,key);
+  a.save(db);
+  assert.equal(db.txs[0].smartScan.photoRef,'a'.repeat(64));
+  assert.equal(db.txs[0].smartScan.photo,undefined);
+  assert.equal(a.isCurrent(),true);
+  db.settings={cur:'₽'};
+  a.save(db);
+  assert.equal(a.isCurrent(),true);
+  assert.equal(a.recoveryCopies()[0].count,1);
+  a.replace({txs:[]});
+  assert.equal(a.recoveryCopies().some(x=>x.suffix==='_before_restore'&&x.count===1),true);
+  f.native.compareAndSetDetached=()=>null;
+  const before=a.read();
+  const next={txs:[{id:'q',date:'2026-12-04',type:'exp',sum:2,smartScan:{items:[],photo,checksum:core.photoChecksum(photo)}}]};
+  assert.throws(()=>a.save(next));
+  assert.equal(next.txs[0].smartScan.photo,photo);
+  assert.equal(a.read(),before);
+});

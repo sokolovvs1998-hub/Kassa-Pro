@@ -27,7 +27,8 @@
       if(inserted===true&&raw!==snapshot)throw Error('SQLite: проверка переноса не пройдена');
     }
     parse(raw);
-    function transact(fn){
+    const detached=typeof native.compareAndSetDetached==='function';
+    function transactCommitted(fn){
       const previous=native.read(scope),data=parse(previous);
       const draft={
         getItem(key){checkKey(key);return Object.hasOwn(data,key)?data[key]:null;},
@@ -35,14 +36,26 @@
         removeItem(key){checkKey(key);delete data[key];}
       };
       const result=fn(draft),next=JSON.stringify(data);
-      if(next!==previous&&native.compareAndSet(scope,previous,next)!==true)throw Error('SQLite: запись не сохранена, база изменилась');
-      return result;
+      let committed=previous;
+      if(next!==previous){
+        if(detached){
+          committed=native.compareAndSetDetached(scope,previous,next);
+          if(typeof committed!=='string')throw Error('SQLite: запись не сохранена, база изменилась');
+        }else{
+          if(native.compareAndSet(scope,previous,next)!==true)throw Error('SQLite: запись не сохранена, база изменилась');
+          committed=next;
+        }
+      }
+      const saved=parse(committed);
+      return {result,getItem(key){checkKey(key);return Object.hasOwn(saved,key)?saved[key]:null;}};
     }
+    function transact(fn){return transactCommitted(fn).result;}
     function change(key,value,remove){
       return transact(d=>remove?d.removeItem(key):d.setItem(key,value));
     }
     return Object.freeze({
       transact,
+      ...(detached?{detachedPhotos:true,transactCommitted}:{}),
       getItems(keys){
         const data=parse(native.read(scope));
         return keys.map(key=>{checkKey(key);return Object.hasOwn(data,key)?data[key]:null;});

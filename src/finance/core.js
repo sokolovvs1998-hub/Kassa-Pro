@@ -774,13 +774,29 @@
     count('bank-ref','Повторяющиеся банковские идентификаторы', [...refs.values()].reduce((n,v)=>n+Math.max(0,v-1),0));
     return {findings,operations:rows.length,accounts:accounts.length,plans:(db.plans||[]).length};
   }
-  function recoveryCheckpoint(previous,next){
+  function recoveryCheckpoint(previous,next,allowPhotoRefs=false){
     if(typeof previous!=='string'||previous===next)return null;
-    try{checkBackup(JSON.parse(previous));return previous;}catch(e){return null;}
+    try{checkBackup(JSON.parse(previous),allowPhotoRefs);return previous;}catch(e){return null;}
   }
   function createStorageAdapter(storage,key){
     const read=()=>storage.getItem(key),checkpoint=()=>storage.getItem(key+'_last_good');
     let expected=read();
+    const detached=storage.detachedPhotos===true&&typeof storage.transactCommitted==='function';
+    const validate=detached?validateLocalSnapshot:validateBackup;
+    function commit(apply,db,next){
+      if(detached){
+        const committed=storage.transactCommitted(apply);
+        // Use the exact CAS result, never a second read that might see another writer.
+        const saved=committed.getItem(key);
+        const parsed=validateLocalSnapshot(JSON.parse(saved));
+        db.txs=parsed.txs;
+        expected=saved;
+        return committed.result;
+      }
+      const result=typeof storage.transact==='function'?storage.transact(apply):apply(storage);
+      expected=next;
+      return result;
+    }
     function check(raw){
       if(raw!==expected){const error=Error('База изменилась в другом окне. Сохрани черновик и перезагрузи приложение.');error.code='STALE_STORAGE';throw error;}
     }
@@ -790,8 +806,8 @@
       const apply=draft=>{
         const previous=draft.getItem(key);check(previous);
         if(previous===next)return {saved:true,changed:false,checkpointSaved:false};
-        checkBackup(JSON.parse(next));
-        const copy=recoveryCheckpoint(previous,next);
+        checkBackup(JSON.parse(next),detached);
+        const copy=recoveryCheckpoint(previous,next,detached);
         draft.setItem(key,next);
         let checkpointSaved=false;
         if(copy!==null){
@@ -800,8 +816,7 @@
         }
         return {saved:true,changed:true,checkpointSaved};
       };
-      const result=typeof storage.transact==='function'?storage.transact(apply):apply(storage);
-      expected=next;return result;
+      return commit(apply,db,next);
     }
     function recoveryCopies(){
       const suffixes=['_last_good','_before_restore','_before_transfer','_before_bank_import'];
@@ -809,7 +824,7 @@
       const values=storage.getItems?storage.getItems(keys):keys.map(k=>storage.getItem(k));
       return values.flatMap((raw,i)=>{
         if(raw===null)return [];
-        try{return [{suffix:suffixes[i],raw,count:checkBackup(JSON.parse(raw)).txs.length}];}
+        try{return [{suffix:suffixes[i],raw,count:checkBackup(JSON.parse(raw),detached).txs.length}];}
         catch(e){return [];}
       });
     }
@@ -819,22 +834,20 @@
     }
     function replace(db){return guardedBatch(db,'_before_restore');}
     function reset(db){
-      const next=JSON.stringify(validateBackup(db));
+      const next=JSON.stringify(validate(db));
       const apply=draft=>{check(draft.getItem(key));draft.setItem(key,next);for(const suffix of ['_last_good','_before_restore','_before_transfer','_before_bank_import'])draft.removeItem(key+suffix);};
-      if(typeof storage.transact==='function')storage.transact(apply);
-      else apply(storage);
-      expected=next;
+      commit(apply,db,next);
     }
     function guardedBatch(db,suffix='_before_bank_import'){
       if(!['_before_bank_import','_before_transfer','_before_restore'].includes(suffix))throw Error('Недопустимый ключ копии');
-      const next=JSON.stringify(validateBackup(db));
+      const next=JSON.stringify(validate(db));
       const apply=draft=>{
         const old=draft.getItem(key);check(old);
         if(old===next)return;
         const slot=key+suffix;
         const previousCopy=draft===storage?draft.getItem(slot):null;
         if(old!==null)draft.setItem(slot,old);
-        const copy=recoveryCheckpoint(old,next);
+        const copy=recoveryCheckpoint(old,next,detached);
         if(draft!==storage&&copy!==null)draft.setItem(key+'_last_good',copy);
         try{draft.setItem(key,next);}
         catch(error){
@@ -847,8 +860,7 @@
         }
         if(draft===storage&&copy!==null){try{draft.setItem(key+'_last_good',copy);}catch(e){}}
       };
-      if(typeof storage.transact==='function')storage.transact(apply);else apply(storage);
-      expected=next;
+      commit(apply,db,next);
     }
     const importBatch=db=>guardedBatch(db,'_before_bank_import');
     return Object.freeze({read,checkpoint,save,replace,reset,safetyCopy,importBatch,guardedBatch,recoveryCopies,isCurrent});
