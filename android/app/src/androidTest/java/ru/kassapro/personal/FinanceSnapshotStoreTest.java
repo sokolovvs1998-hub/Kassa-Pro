@@ -158,7 +158,18 @@ public class FinanceSnapshotStoreTest {
         try {
             String hydrated=FinanceSnapshotStore.transformPhotoEnvelope(db,REAL,migrated,true);
             org.json.JSONObject restored=new org.json.JSONObject(hydrated);
-            for(String suffix:suffixes) assertEquals(envelope.getString(REAL+suffix),restored.getString(REAL+suffix));
+            // JSON field order may change when photo is detached and restored.
+            for(String suffix:suffixes) {
+                String before=envelope.getString(REAL+suffix),after=restored.getString(REAL+suffix);
+                org.json.JSONArray left=suffix.equals("_before_transfer")?new org.json.JSONArray(before):new org.json.JSONObject(before).getJSONArray("txs");
+                org.json.JSONArray right=suffix.equals("_before_transfer")?new org.json.JSONArray(after):new org.json.JSONObject(after).getJSONArray("txs");
+                assertEquals(left.length(),right.length());
+                assertEquals(left.getJSONObject(0).getString("id"),right.getJSONObject(0).getString("id"));
+                org.json.JSONObject restoredScan=right.getJSONObject(0).getJSONObject("smartScan");
+                assertEquals(photo,restoredScan.getString("photo"));
+                assertEquals(scan.getString("checksum"),restoredScan.getString("checksum"));
+                assertFalse(restoredScan.has("photoRef"));
+            }
             try(android.database.Cursor c=db.rawQuery("SELECT count(*) FROM receipt_photos WHERE scope=?",new String[]{REAL})){
                 assertTrue(c.moveToFirst());assertEquals(1,c.getInt(0));
             }

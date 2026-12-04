@@ -95,7 +95,7 @@
     }
     throw Error('Проверь '+label+'. Пример суммы: 12 345,67.');
   }
-  function checkBackup(input){
+  function checkBackup(input,allowPhotoRefs=false){
     const data=Array.isArray(input)?{txs:input}:input;
     const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
     const id=x=>typeof x==='string'&&x.trim().length>0;
@@ -127,7 +127,9 @@
       if(t.smartScan!==undefined){
         const a=t.smartScan;
         if(!record(a)||t.type!=='exp'||!Array.isArray(a.items)||a.items.some(p=>!record(p)))throw Error('Повреждены данные чека');
-        if((a.photo||a.checksum)&&(!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(a.photo)||photoChecksum(a.photo)!==a.checksum))throw Error('Повреждено фото чека');
+        if(Object.hasOwn(a,'photoRef')){
+          if(!allowPhotoRefs||Object.hasOwn(a,'photo')||typeof a.photoRef!=='string'||!/^[0-9a-f]{64}$/.test(a.photoRef)||typeof a.checksum!=='string'||!/^[0-9a-f]{1,8}$/.test(a.checksum))throw Error('Недопустимая ссылка на фото чека');
+        }else if((a.photo||a.checksum)&&(!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(a.photo)||photoChecksum(a.photo)!==a.checksum))throw Error('Повреждено фото чека');
       }
       for(const k of ['acc','to','src','dst'])if(t[k]&&!accounts.has(t[k]))throw Error('Не найден счёт операции');
       if(t.type==='move'&&(!accounts.has(t.acc)||!accounts.has(t.to)||t.acc===t.to))throw Error('Неверный перевод');
@@ -171,6 +173,11 @@
   }
   function validateBackup(input){
     return JSON.parse(JSON.stringify(checkBackup(input)));
+  }
+  // Internal reference-bearing snapshots are not portable backups.
+  // Native storage must additionally verify the referenced BLOBs.
+  function validateLocalSnapshot(input){
+    return JSON.parse(JSON.stringify(checkBackup(input,true)));
   }
   function dashboardOverview(balances,simple,debts,creditLines,events){
     const showCapital=!simple&&!balances.past&&!balances.future;
@@ -851,5 +858,5 @@
     for(const t of rows){const key=t.date.slice(0,7);if(!months.has(key))months.set(key,[]);months.get(key).push(t);if(t.date<=today)actual.push(t);}
     return {actual,month(year,month){return months.get(String(year).padStart(4,'0')+'-'+String(month+1).padStart(2,'0'))||[];}};
   }
-  return Object.freeze({categoryRows,photoChecksum,parseFiscalReceipt,receiptAlreadyRecorded,reconcileBalance,monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,movementAmount,rankCategories,expressPreferences,parseAccountAmount,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,csvRecords,detectBankCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,cashNavigator,simulateCash,creditOverview,comparePeriods,periodReport,financialReport,storageKey,demoDatabase,widgetLayout,reorderWidgetGroup,cashAllocation,favoriteTemplates,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,bulkCategory,updateCategoryRule,transferCandidates,mergeTransfer,splitTransfer,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,capitalSnapshot,capitalHistory,recordCapitalSnapshot,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,dataAudit,createStorageAdapter,transactionIndex});
+  return Object.freeze({categoryRows,photoChecksum,parseFiscalReceipt,receiptAlreadyRecorded,reconcileBalance,validateLocalSnapshot,monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,movementAmount,rankCategories,expressPreferences,parseAccountAmount,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,csvRecords,detectBankCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,cashNavigator,simulateCash,creditOverview,comparePeriods,periodReport,financialReport,storageKey,demoDatabase,widgetLayout,reorderWidgetGroup,cashAllocation,favoriteTemplates,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,bulkCategory,updateCategoryRule,transferCandidates,mergeTransfer,splitTransfer,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,capitalSnapshot,capitalHistory,recordCapitalSnapshot,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,dataAudit,createStorageAdapter,transactionIndex});
 });

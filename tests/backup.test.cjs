@@ -47,3 +47,18 @@ function testBackupIntegration(html,core){
 }
 const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
 for(const r of testBackupIntegration(html,core))test(r.name,()=>assert.ok(r.ok,r.error));
+
+test('portable backups reject detached photo references; local snapshot validation accepts them',()=>{
+ const db={txs:[{id:'p',date:'2026-12-04',type:'exp',sum:1,smartScan:{items:[],photoRef:'a'.repeat(64),checksum:'1234abcd'}}]};
+ assert.throws(()=>core.validateBackup(db),/ссылка/);
+ assert.equal(core.validateLocalSnapshot(db).txs[0].smartScan.photoRef,'a'.repeat(64));
+ for(const patch of [{photoRef:'bad'},{checksum:''},{photo:'data:image/jpeg;base64,AAAA'},{photo:null}]){
+  const next=JSON.parse(JSON.stringify(db));Object.assign(next.txs[0].smartScan,patch);
+  assert.throws(()=>core.validateLocalSnapshot(next),/ссылка/);
+ }
+});
+test('portable backup rejects a bare attachment reference even without a checksum',()=>{
+ const db={txs:[{id:'p',date:'2026-12-04',type:'exp',sum:1,smartScan:{items:[],photoRef:'a'.repeat(64)}}]};
+ assert.throws(()=>core.validateBackup(db),/ссылка/);
+ assert.throws(()=>core.validateLocalSnapshot(db),/ссылка/);
+});
