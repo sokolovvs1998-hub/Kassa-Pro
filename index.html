@@ -1357,7 +1357,8 @@ body.pro-simple #sheetWrap .chip{min-height:44px}
   <button type="button" class="pro-switch" id="reconcileHistory">Проверить историю</button>
   <button type="button" class="pro-switch" id="reconcileMissing" hidden>Записать пропущенную операцию</button>
   <button type="button" class="save-btn" id="reconcileConfirm" disabled>Подтвердить совпадение</button>
-  <p class="pro-caption">Сверка не меняет остатки и историю. Расхождение устраняется после записи реальной пропущенной операции.</p>
+  <button type="button" class="pro-switch" id="adjustBalance" hidden>Создать корректировку на сегодня</button>
+  <p class="pro-caption">Если причина известна, запиши пропущенную операцию. Корректировка изменит остаток с сегодняшнего дня без дохода или расхода.</p>
   <button class="cancel-btn" type="button" id="reconcileCancel">Закрыть</button>
 </dialog>
 
@@ -1787,10 +1788,13 @@ const handTotal = () => walletBalance() + kindTotal('cash');
 const putOf = list => list.reduce((s,t)=> s + (t.type==='move'?0 : t.type==='save'||t.type==='invest'?t.sum : t.type==='take'||t.type==='divest'?-t.sum : 0), 0);
 
 function txIcon(t){
+  if(t.type==='adjust')return '±';
   if (KIND_OF[t.type]) return {save:'🏦',take:'🏧',invest:'📈',divest:'📉',move:'🔁'}[t.type];
   return (getCats(t.type).find(c=>c.n===t.cat)||{i: t.type==='inc'?'💰':'📦'}).i;
 }
 function txLabel(t){
+  if(t.split)return t.split.map(p=>p.cat).join(' + ');
+  if(t.type==='adjust')return 'Сверка · '+(accById(t.acc)?.name||'Наличные')+' · '+fmtC(t.delta,t.currency);
   if (t.type==='move'){
     const a = accById(t.acc), b = accById(t.to);
     return '«'+(a?a.name:'?')+'» → «'+(b?b.name:'?')+'»';
@@ -1805,6 +1809,8 @@ function txLabel(t){
 function txVia(t){
   const parts = [];
   if (t.bank) parts.push('🏛 ' + t.bank);
+  if(t.partOf)parts.push('Доля чека на '+fmt(t.partOf));
+  if(t.smartScan)parts.push(t.smartScan.photo?'Фото чека':'Чек');
   if(t.receiptQr)parts.push('QR чека');
   if (t.fx) parts.push(t.fx.sum + ' ' + t.fx.cur + ' по ' + t.fx.rate);
   if (t.type==='exp' && t.src){ const a=accById(t.src); parts.push('из «'+(a?a.name:'?')+'»'); }
@@ -1974,12 +1980,10 @@ function proActualFutureEvents(today,horizon){
   return DB.txs.filter(t=>t.date>cutoff).map(t=>{
     const d=new Date(t.date+'T00:00:00');
     const day=Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(today.getFullYear(),today.getMonth(),today.getDate()))/86400000);
-    const cashValue=id=>{
-      const account=accById(id);
-      return account?.kind==='cash'?Math.round(t.sum*rateOf(account.cur||DB.settings.cur)*100)/100:0;
-    };
-    const cash=flow(t)+cashValue(t.to)-cashValue(t.acc)*(t.type==='move'?1:0)+
-      (t.type==='inc'?cashValue(t.dst):0)-(t.type==='exp'?cashValue(t.src):0);
+    const cash=flow(t)+[...new Set([t.src,t.dst,t.acc,t.to])].reduce((v,id)=>{
+      const a=accById(id);
+      return a?.kind==='cash'?v+Math.round(KassaFinance.accountDelta(id,[t])*rateOf(a.cur||DB.settings.cur)*100)/100:v;
+    },0);
     return {day,date:t.date,name:(t.cat||'Операция')+' · уже записано',type:cash<0?'exp':'inc',sum:Math.abs(cash),recorded:true};
   }).filter(e=>e.day<=horizon&&e.sum>0);
 }
@@ -2333,7 +2337,7 @@ function renderProDashboard(inc,exp){
   const days=new Date(viewYear,viewMonth+1,0).getDate();
   const avg=exp/(isCurrent?now.getDate():days);
   const limit=Object.entries(DB.budgets).filter(([k,v])=>Number(v)>0);
-  const totalLimit=limit.reduce((sum,[k,v])=>sum+Number(v),0), used=scope.filter(t=>t.type==='exp'&&limit.some(([k])=>k===t.cat)).reduce((sum,t)=>sum+t.sum,0);
+  const totalLimit=limit.reduce((sum,[k,v])=>sum+Number(v),0), used=KassaFinance.categoryRows(scope).filter(t=>t.type==='exp'&&limit.some(([k])=>k===t.cat)).reduce((sum,t)=>sum+t.sum,0);
   const action=(id,icon,label)=>'<button id="'+id+'">'+proIcon(icon)+label+'</button>';
   $('proDashboard').innerHTML='<div class="pro-hero"><div class="hero-overline"><span>МОИ ФИНАНСЫ</span><span class="hero-led" aria-hidden="true"></span></div><div class="pro-kicker">'+(balances.past?'Расчётный остаток на '+balances.cutoff.slice(8)+'.'+balances.cutoff.slice(5,7):balances.future?'Текущий остаток (не прогноз)':'Доступно сейчас')+'</div><div class="pro-big num" id="homeAvailable">'+esc(fmt(liquid))+'</div><p class="daily-first-caption">Деньги на денежных счетах и в кошельке</p>'+(isCurrent&&projection.next?'<div class="daily-first-free"><span>Свободно до '+esc(projection.next.date.slice(8)+'.'+projection.next.date.slice(5,7))+' · с учётом платежей и резерва</span><strong class="pro-sensitive">'+esc(fmt(Math.max(0,projection.free)))+'</strong>'+(projection.free<0?'<small class="pro-sensitive">Не хватает '+esc(fmt(-projection.free))+'</small>':'')+'</div>':'')+(balances.past?'<p class="daily-first-caption">По операциям до конца месяца. Начальные остатки без даты и текущие курсы могут влиять на расчёт.</p>':'')+'</div>'+
   '<div class="pro-actions">'+action('proAdd','plus','Записать операцию')+action('proBank','bank','Выписка')+action('proAccounts','wallet','Счета')+action('proTools','more','Ещё')+'</div>'+
@@ -2595,12 +2599,7 @@ function goalForecast(acc){
   const now = new Date();
   const per = {};
   DB.txs.forEach(t => {
-    let d = 0;
-    if (t.type==='save' || t.type==='invest'){ if (t.acc===acc.id) d = t.sum; }
-    else if (t.type==='take' || t.type==='divest'){ if (t.acc===acc.id) d = -t.sum; }
-    else if (t.type==='move'){ if (t.to===acc.id) d = t.sum; else if (t.acc===acc.id) d = -t.sum; }
-    else if (t.type==='inc' && t.dst===acc.id) d = t.sum;
-    else if (t.type==='exp' && t.src===acc.id) d = -t.sum;
+    const d = KassaFinance.accountDelta(acc.id,[t]);
     if (!d) return;
     const dt = new Date(t.date+'T00:00');
     const diffM = (now.getFullYear()-dt.getFullYear())*12 + (now.getMonth()-dt.getMonth());
@@ -2691,6 +2690,7 @@ function lastReconcileLabel(id){
 }
 function reconcileAccount(){return reconcileId===''?{name:'Наличные',cur:DB.settings.cur}:accById(reconcileId);}
 function refreshReconciliation(){
+  $('adjustBalance').hidden=true;
   const account=reconcileAccount();
   if(!account){$('reconcileResult').textContent='Счёт больше не существует.';$('reconcileConfirm').disabled=true;$('reconcileMissing').hidden=true;return null;}
   const expected=balanceWithout(reconcileId,null),cur=account.cur||DB.settings.cur;
@@ -2699,7 +2699,7 @@ function refreshReconciliation(){
     $('reconcileResult').textContent=$('reconcileActual').value.trim()?e.message:'Введи фактическую сумму.';$('reconcileConfirm').disabled=true;$('reconcileMissing').hidden=true;return null;
   }
   $('reconcileResult').textContent=result.matched?'Остатки совпадают.':(result.difference<0?'Фактический остаток меньше на ':'Фактический остаток больше на ')+fmtC(Math.abs(result.difference),cur)+'. Проверь пропущенные операции.';
-  $('reconcileConfirm').disabled=!result.matched;$('reconcileMissing').hidden=result.matched;
+  $('adjustBalance').hidden=result.matched;$('reconcileConfirm').disabled=!result.matched;$('reconcileMissing').hidden=result.matched;
   return result;
 }
 function openReconciliation(id){
@@ -2716,6 +2716,17 @@ $('reconcileMissing').onclick=()=>{
   $('reconcileDialog').close();openTxSheet(null);setExpressType(result.difference<0?'exp':'inc',true);
   formCat='';if(result.difference<0)formSource=reconcileId;else formDestination=reconcileId;
   formCur=reconcileAccount()?.cur||DB.settings.cur;renderCurChips();renderChips();updateTxSummary();
+};
+$('adjustBalance').onclick=()=>{
+  const r=refreshReconciliation(),a=reconcileAccount();
+  if(!r||r.matched||!a||a.kind==='inv')return;
+  const currency=a.cur||DB.settings.cur, date=proISO(new Date());
+  if(!confirm(date+' · '+a.name+' · '+fmtC(r.difference,currency)+'. Записать корректировку?'))return;
+  const rec={id:uid(),type:'adjust',acc:reconcileId||undefined,date,delta:r.difference,currency,
+    sum:Math.abs(r.difference)*rateOf(currency),cat:'Корректировка остатка',note:fmtC(r.actual,currency)};
+  const next={...DB,txs:[...DB.txs,rec]};
+  try{storage.save(next);}catch(e){$('reconcileResult').textContent=e.message;return;}
+  DB=next;$('reconcileDialog').close();render();showAddedUndo(rec);
 };
 $('reconcileConfirm').onclick=()=>{
   const result=refreshReconciliation();if(!result?.matched)return;
@@ -2758,7 +2769,7 @@ function renderAdvice(scope, inc, exp){
 
   // лимиты
   const spent = {};
-  scope.filter(t=>t.type==='exp').forEach(t => spent[t.cat]=(spent[t.cat]||0)+t.sum);
+  KassaFinance.categoryRows(scope).filter(t=>t.type==='exp').forEach(t => spent[t.cat]=(spent[t.cat]||0)+t.sum);
   Object.entries(DB.budgets).forEach(([c,lim])=>{
     const s = spent[c]||0;
     const pct = Math.round(s/lim*100);
@@ -2770,7 +2781,7 @@ function renderAdvice(scope, inc, exp){
   let py = viewYear, pm = viewMonth-1;
   if (pm<0){ pm=11; py--; }
   const prevSpent = {};
-  monthTx(py,pm).filter(t=>t.type==='exp').forEach(t => prevSpent[t.cat]=(prevSpent[t.cat]||0)+t.sum);
+  KassaFinance.categoryRows(monthTx(py,pm)).filter(t=>t.type==='exp').forEach(t => prevSpent[t.cat]=(prevSpent[t.cat]||0)+t.sum);
   Object.entries(spent)
     .filter(([c,s]) => prevSpent[c]>0 && s > prevSpent[c]*1.3 && s - prevSpent[c] >= 1000)
     .sort((a,b)=>(b[1]-prevSpent[b[0]])-(a[1]-prevSpent[a[0]]))
@@ -2933,7 +2944,7 @@ function renderSubs(){
 // ---- Категории: пирог + лимиты ----
 function renderChart(scope){
   const byCat = Object.create(null);
-  scope.filter(t=>t.type==='exp').forEach(t => byCat[t.cat]=(byCat[t.cat]||0)+t.sum);
+  KassaFinance.categoryRows(scope).filter(t=>t.type==='exp').forEach(t => byCat[t.cat]=(byCat[t.cat]||0)+t.sum);
   Object.keys(DB.budgets).forEach(c => { if (!(c in byCat)) byCat[c]=0; });
   const cats = Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
   const box = $('chart');
@@ -3038,7 +3049,7 @@ function renderYear(){
     if (t.type==='inc') mi[m] += t.sum;
     else if (t.type==='exp'){
       const category=t.cat||'Без категории';
-      me[m]+=t.sum;byCat[category]=(byCat[category]||0)+t.sum;
+      me[m]+=t.sum;for(const p of t.split||[t])byCat[p.cat||category]=(byCat[p.cat||category]||0)+p.sum;
     }
     else mp[m] += putOf([t]);
   });
@@ -3159,7 +3170,7 @@ function renderHistory(scope){
   accounts.innerHTML='<option value="">Все счета</option><option value="@wallet">Кошелёк</option>'+DB.accounts.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.name)+'</option>').join('');
   accounts.value=proHistoryAccount;accounts.onchange=()=>{proHistoryAccount=accounts.value;render();};
   const categories=$('proHistoryCategory');
-  const names=[...new Set(scope.filter(t=>['exp','inc'].includes(t.type)&&(proHistoryFilter==='all'||t.type===proHistoryFilter)).map(t=>t.cat||'Без категории'))].sort((a,b)=>a.localeCompare(b,'ru'));
+  const names=[...new Set(KassaFinance.categoryRows(scope).filter(t=>['exp','inc'].includes(t.type)&&(proHistoryFilter==='all'||t.type===proHistoryFilter)).map(t=>t.cat||'Без категории'))].sort((a,b)=>a.localeCompare(b,'ru'));
   if(proHistoryCategory!==null&&!names.includes(proHistoryCategory))names.push(proHistoryCategory);
   categories.replaceChildren(new Option('Все категории',''),...names.map((name,i)=>new Option(name,String(i))));
   categories.value=proHistoryCategory===null?'':String(names.indexOf(proHistoryCategory));
@@ -3195,7 +3206,7 @@ function renderHistory(scope){
             <div class="tx-cat">${esc(txLabel(t))}</div>
             ${sub ? `<div class="tx-note">${esc(sub)}</div>` : ''}
           </div>
-          <div class="tx-sum num ${t.type}">${t.type==='move'?'':((t.type==='inc'||t.type==='take'||t.type==='divest')?'+':'−')}${fmt(t.sum)}</div>
+          <div class="tx-sum num ${t.type}">${t.type==='move'?'':((t.delta>0||t.type==='inc'||t.type==='take'||t.type==='divest')?'+':'−')}${fmt(t.sum)}</div>
           
         </div>`;}).join('')}
     </div>`;
@@ -3402,6 +3413,7 @@ function renderQuickAmounts(){$('quickAmounts').innerHTML=expressConfig().quickA
 document.querySelectorAll('[data-date-choice]').forEach(b=>b.onclick=()=>{const choice=b.dataset.dateChoice;formDateChoice=choice;$('date').value=choice==='today'?proISO(new Date()):choice==='yesterday'?yesterdayISO():$('date').value||proISO(new Date());updateTxSummary();if(choice==='other')$('date').showPicker?.();persistDraft();});
 
 function openTxSheet(t){
+  if(t?.type==='adjust'){if(confirm(txLabel(t)+' · '+t.date+' · Удалить корректировку?'))deleteTx(t.id);return;}
   if(t?.type==='move'&&Array.isArray(t.proOriginals)){openMergedTransfer(t);return;}
   txOriginalView={viewMode,proPage,viewYear,viewMonth};txFocus=document.activeElement;
   editingId = t ? t.id : null;formSource='';formDestination='';formReceipt=null;
@@ -3456,7 +3468,7 @@ $('txDraftRestore').onclick=()=>{
   const missing=[formSource,formDestination].filter(id=>id&& !accById(id));if(missing.length){formSource=missing.includes(formSource)?null:formSource;formDestination=missing.includes(formDestination)?null:formDestination;txError('Счёт из черновика удалён. Выбери счёт вручную.');}
   setExpressType(expressMode,false);$('txDraftBar').hidden=true;$('amount').focus({preventScroll:true});
 };
-$('txRepeat').onclick=()=>{const t=DB.txs.slice().reverse().find(x=>!x.proOriginals);if(!t){txError('В истории пока нет операции для повтора.');return;}openTxSheet(t);editingId=null;formReceipt=null;formDateChoice='today';$('txTitle').textContent='Повтор операции';$('txDeleteBtn').style.display='none';$('date').value=proISO(new Date());setExpressType(expressMode,false);};
+$('txRepeat').onclick=()=>{const t=DB.txs.slice().reverse().find(x=>!x.proOriginals&&x.type!=='adjust');if(!t){txError('В истории пока нет операции для повтора.');return;}openTxSheet(t);editingId=null;formReceipt=null;formDateChoice='today';$('txTitle').textContent='Повтор операции';$('txDeleteBtn').style.display='none';$('date').value=proISO(new Date());setExpressType(expressMode,false);};
 $('txTemplates').onclick=()=>{$('tplBtn').click();};
 function receiptFailure(message){$('receiptError').textContent=message;}
 function applyReceipt(raw){
@@ -3999,12 +4011,12 @@ $('exportBtn').onclick=()=>{
 };
 
 function exportTransactions(txs,filename){
-  const types={inc:'Доход',exp:'Расход',save:'В накопления',take:'Из накоплений',invest:'В инвестиции',divest:'Из инвестиций',move:'Перевод'};
+  const types={adjust:'Корректировка',inc:'Доход',exp:'Расход',save:'В накопления',take:'Из накоплений',invest:'В инвестиции',divest:'Из инвестиций',move:'Перевод'};
   const rows=[['Дата','Тип','Категория','Счёт','Сумма','Валюта операции','Банк','Заметка']];
   [...txs].sort((a,b)=>a.date.localeCompare(b.date)||String(a.id).localeCompare(String(b.id))).forEach(t=>{
     const a=accById(t.acc||t.src||t.dst);
     const account=t.type==='move'?(a?a.name:'?')+' → '+(accById(t.to)?.name||'?'):(a?a.name:'На руках');
-    rows.push([t.date,types[t.type]||t.type,KIND_OF[t.type]?'—':t.cat,account,t.sum,t.fx?(String(t.fx.sum).replace('.',',')+' '+t.fx.cur+' по '+String(t.fx.rate).replace('.',',')):'—',t.bank||'—',t.note||'']);
+    rows.push([t.date,types[t.type]||t.type,KIND_OF[t.type]?'—':t.cat,account,t.delta<0?-t.sum:t.sum,t.type==='adjust'?fmtC(t.delta,t.currency):t.fx?(String(t.fx.sum).replace('.',',')+' '+t.fx.cur+' по '+String(t.fx.rate).replace('.',',')):'—',t.bank||'—',t.note||'']);
   });
   download(filename,KassaFinance.encodeCsv(rows),'text/csv;charset=utf-8');
 }
@@ -4090,7 +4102,7 @@ function buildAiReport(){
   }
   // категории текущего месяца
   const spent = {};
-  monthTx(now.getFullYear(), now.getMonth()).filter(t=>t.type==='exp').forEach(t=>spent[t.cat]=(spent[t.cat]||0)+t.sum);
+  KassaFinance.categoryRows(monthTx(now.getFullYear(), now.getMonth())).filter(t=>t.type==='exp').forEach(t=>spent[t.cat]=(spent[t.cat]||0)+t.sum);
   const cats = Object.entries(spent).sort((a,b)=>b[1]-a[1]);
   if (cats.length){
     L.push('');
