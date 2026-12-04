@@ -772,3 +772,24 @@ test('Daily First shows actual liquid cash and expenses in both modes, excluding
  assert.equal(await page.locator('#history .tx-cat').count(),1);
  assert.equal(await page.locator('#history .tx-cat').first().innerText(),'Продукты');
 }));
+
+test('receipt paste populates adaptive form without saving and checks fiscal duplicates',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base);
+ const count=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('kassa_pro_v2')).txs.length);
+ const before=await count();
+ await page.locator('#proAdd').click();
+ await page.locator('#scanReceiptBtn').click();
+ const date=await page.evaluate(()=>proISO(new Date()).replace(/-/g,''));
+ const qr='t='+date+'T1200&s=123.45&fn=000110000105&i=12345678&fp=123456&n=1';
+ await page.locator('#receiptRaw').fill(qr);await page.locator('#receiptParse').click();
+ assert.equal(await page.locator('#amount').inputValue(),'123,45');
+ assert.equal(await count(),before);
+ await page.locator('#accChips .express-account[data-account=""]').click();
+ await page.locator('#chips .chip[data-c]').first().click();
+ await page.locator('#saveBtn').click();
+ assert.equal(await count(),before+1);
+ await page.locator('#proAdd').click();await page.locator('#scanReceiptBtn').click();
+ await page.locator('#receiptRaw').fill(qr);await page.locator('#receiptParse').click();
+ assert.match(await page.locator('#receiptError').innerText(),/уже записан/);
+ assert.equal(await count(),before+1);
+}));

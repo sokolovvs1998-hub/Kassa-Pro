@@ -1103,6 +1103,7 @@ body.pro-simple #sheetWrap .chip{min-height:44px}
 #proForecast30 [data-horizon][aria-pressed="true"]{background:var(--sav-bg);color:var(--sav);border-color:var(--sav)}
 #proForecast30 .v3-loan-schedule{overflow-x:auto}
 .daily-first-caption{color:#d2e7e5;font-size:13px;margin:6px 0 0}.daily-first-free{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 12px;border-top:1px solid #ffffff30;margin-top:12px;padding-top:12px;color:#d2e7e5;font-size:13px}.daily-first-free span{flex:1;min-width:120px}.daily-first-free strong{color:#fff;font-size:clamp(16px,5vw,22px);overflow-wrap:anywhere}.daily-first-free small{width:100%;color:#ffd2b8}.daily-first-expense{color:var(--exp);font-weight:750;margin:4px 0 12px;overflow-wrap:anywhere}#proMonthFlow .pro-period-meta{margin-bottom:8px}#proCapitalHome .pro-row strong{overflow-wrap:anywhere}
+#receiptDialog,#reconcileDialog{background:var(--card);color:var(--ink);border:1px solid var(--line);max-height:85dvh;overflow:auto}#receiptDialog::backdrop,#reconcileDialog::backdrop{background:#0008}#receiptRaw{width:100%;resize:vertical;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px}#receiptDialog .pro-switch,#reconcileDialog .pro-switch{width:100%;margin-bottom:8px}#receiptInfo{margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -1293,7 +1294,7 @@ body.pro-simple #sheetWrap .chip{min-height:44px}
 <div class="sheet-wrap" id="sheetWrap">
   <div class="sheet express-sheet" role="dialog" aria-modal="true" aria-labelledby="txTitle">
     <div class="express-head"><h3 id="txTitle">Новая операция</h3><button type="button" data-help="adaptiveEntry" aria-label="Как пользоваться быстрым вводом">?</button><button type="button" id="expressClose" aria-label="Закрыть">×</button></div>
-    <div id="txDraftBar" class="tx-draft" hidden><span>Есть незавершённый черновик</span><button type="button" id="txDraftRestore">Восстановить</button><button type="button" id="txDraftDiscard">Удалить</button></div>
+    <div id="receiptInfo" class="tx-draft" hidden><span id="receiptLabel"></span><button type="button" id="receiptDetach">Убрать чек</button></div><div id="txDraftBar" class="tx-draft" hidden><span>Есть незавершённый черновик</span><button type="button" id="txDraftRestore">Восстановить</button><button type="button" id="txDraftDiscard">Удалить</button></div>
     <div class="express-types" role="group" aria-label="Тип операции">
       <button type="button" id="segExp" data-express="exp"><span>−</span>Расход</button>
       <button type="button" id="segInc" data-express="inc"><span>＋</span>Доход</button>
@@ -1316,7 +1317,7 @@ body.pro-simple #sheetWrap .chip{min-height:44px}
         <input type="text" inputmode="decimal" class="num" id="rate" placeholder="Например: 92,5">
       </div>
     </div>
-    <div class="express-utility"><button type="button" id="txRepeat">Повторить предыдущую</button><button type="button" id="txTemplates">Шаблоны</button></div>
+    <div class="express-utility"><button type="button" id="scanReceiptBtn">▣ Сканировать чек</button><button type="button" id="txRepeat">Повторить предыдущую</button><button type="button" id="txTemplates">Шаблоны</button></div>
     <div class="field" id="categoryField">
       <label id="chipsLabel">Категория</label>
       <div class="chips" id="chips"></div>
@@ -1340,6 +1341,25 @@ body.pro-simple #sheetWrap .chip{min-height:44px}
     <button class="cancel-btn" id="cancelBtn">Отмена</button>
   </div>
 </div>
+
+<!-- Local fiscal QR entry: camera in Android, paste fallback everywhere. -->
+<dialog id="receiptDialog" style="width:min(92vw,460px);margin:auto;padding:20px;border-radius:20px">
+  <h3>Сканирование чека</h3><p class="pro-caption">Наведите камеру на QR-код кассового чека. Сумма и дата заполнятся автоматически. Название магазина и способ оплаты в QR-коде отсутствуют.</p>
+  <button type="button" class="pro-switch" id="receiptCamera" hidden>Открыть камеру</button>
+  <div class="field"><label for="receiptRaw">Или вставить текст QR-кода</label><textarea id="receiptRaw" rows="3" maxlength="512" placeholder="t=...&amp;s=...&amp;fn=..."></textarea></div>
+  <p id="receiptError" role="alert" class="pro-caption"></p><button class="save-btn" type="button" id="receiptParse">Распознать чек</button>
+  <button class="cancel-btn" type="button" id="receiptCancel">Отмена</button>
+</dialog>
+<dialog id="reconcileDialog" style="width:min(92vw,460px);margin:auto;padding:20px;border-radius:20px">
+  <h3 id="reconcileTitle">Сверить остаток</h3><p id="reconcileExpected" class="pro-caption pro-sensitive"></p>
+  <div class="field"><label for="reconcileActual">Фактический остаток в банке или кошельке</label><input id="reconcileActual" type="text" inputmode="decimal" autocomplete="off"></div>
+  <p id="reconcileResult" role="status" class="pro-caption pro-sensitive"></p>
+  <button type="button" class="pro-switch" id="reconcileHistory">Проверить историю</button>
+  <button type="button" class="pro-switch" id="reconcileMissing" hidden>Записать пропущенную операцию</button>
+  <button type="button" class="save-btn" id="reconcileConfirm" disabled>Подтвердить совпадение</button>
+  <p class="pro-caption">Сверка не меняет остатки и историю. Расхождение устраняется после записи реальной пропущенной операции.</p>
+  <button class="cancel-btn" type="button" id="reconcileCancel">Закрыть</button>
+</dialog>
 
 <!-- Модалка счёта -->
 <div class="sheet-wrap" id="accWrap">
@@ -1785,6 +1805,7 @@ function txLabel(t){
 function txVia(t){
   const parts = [];
   if (t.bank) parts.push('🏛 ' + t.bank);
+  if(t.receiptQr)parts.push('QR чека');
   if (t.fx) parts.push(t.fx.sum + ' ' + t.fx.cur + ' по ' + t.fx.rate);
   if (t.type==='exp' && t.src){ const a=accById(t.src); parts.push('из «'+(a?a.name:'?')+'»'); }
   if (t.type==='inc' && t.dst){ const a=accById(t.dst); parts.push('в «'+(a?a.name:'?')+'»'); }
@@ -2606,7 +2627,7 @@ function renderAccounts(){
   const walletCard = `<div class="acc" id="walletCard">
       <div class="acc-top"><span>👛</span><span class="acc-name">Кошелёк и наличные</span>
         <span class="acc-sum num">${fmt(wal)}</span></div>
-      <div class="acc-sub">деньги вне счетов · тапни, чтобы поправить остаток</div>
+      <div class="acc-sub">деньги вне счетов</div><button type="button" class="pro-link" data-reconcile="">Сверить остаток →</button>${lastReconcileLabel("")}
     </div>`;
   box.innerHTML = walletCard + [...DB.accounts].sort((a,b)=>(order[a.kind]||9)-(order[b.kind]||9)).map(a => {
     const cur = a.cur || DB.settings.cur;
@@ -2653,13 +2674,55 @@ function renderAccounts(){
         <span>${a.kind==='cash'?'💳':a.kind==='sav'?'🏦':'📈'}</span>
         <span class="acc-name">${esc(a.name)}${foreign?' · '+cur:''}</span>
         <span class="acc-sum num">${sum}</span>
-      </div>${sub}${track}
+      </div>${sub}${track}${a.kind!=='inv'?'<button type="button" class="pro-link" data-reconcile="'+esc(a.id)+'">Сверить остаток →</button>'+lastReconcileLabel(a.id):''}
     </div>`;
   }).join('');
   box.querySelectorAll('.acc[data-id]').forEach(el => el.onclick = () => openAccSheet(accById(el.dataset.id)));
   const wc = document.getElementById('walletCard');
   if (wc) wc.onclick = () => $('handEditBtn').click();
+  box.querySelectorAll('[data-reconcile]').forEach(b=>b.onclick=e=>{e.stopPropagation();openReconciliation(b.dataset.reconcile);});
 }
+
+let reconcileId=null;
+function lastReconcileLabel(id){
+  const rows=Array.isArray(DB.settings.reconciledBalances)?DB.settings.reconciledBalances:[];
+  const row=rows.find(x=>x&&x.id===id);
+  return row&&typeof row.date==='string'?'<p class="pro-caption">Последняя сверка: '+esc(row.date)+'</p>':'';
+}
+function reconcileAccount(){return reconcileId===''?{name:'Наличные',cur:DB.settings.cur}:accById(reconcileId);}
+function refreshReconciliation(){
+  const account=reconcileAccount();
+  if(!account){$('reconcileResult').textContent='Счёт больше не существует.';$('reconcileConfirm').disabled=true;$('reconcileMissing').hidden=true;return null;}
+  const expected=balanceWithout(reconcileId,null),cur=account.cur||DB.settings.cur;
+  $('reconcileExpected').textContent='Остаток в Кассе: '+fmtC(expected,cur);
+  let result;try{result=KassaFinance.reconcileBalance(expected,$('reconcileActual').value);}catch(e){
+    $('reconcileResult').textContent=$('reconcileActual').value.trim()?e.message:'Введи фактическую сумму.';$('reconcileConfirm').disabled=true;$('reconcileMissing').hidden=true;return null;
+  }
+  $('reconcileResult').textContent=result.matched?'Остатки совпадают.':(result.difference<0?'Фактический остаток меньше на ':'Фактический остаток больше на ')+fmtC(Math.abs(result.difference),cur)+'. Проверь пропущенные операции.';
+  $('reconcileConfirm').disabled=!result.matched;$('reconcileMissing').hidden=result.matched;
+  return result;
+}
+function openReconciliation(id){
+  reconcileId=id;const account=reconcileAccount();if(!account||account.kind==='inv')return;
+  $('reconcileTitle').textContent='Сверка: '+account.name;$('reconcileActual').value='';refreshReconciliation();$('reconcileDialog').showModal();
+}
+$('reconcileActual').oninput=refreshReconciliation;
+$('reconcileCancel').onclick=()=>$('reconcileDialog').close();
+$('reconcileHistory').onclick=()=>{
+  $('reconcileDialog').close();ledgerMode='all';proHistoryFilter='all';proHistoryAccount=reconcileId||'@wallet';proHistoryCategory=null;searchQ='';$('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();
+};
+$('reconcileMissing').onclick=()=>{
+  const result=refreshReconciliation();if(!result||result.matched)return;
+  $('reconcileDialog').close();openTxSheet(null);setExpressType(result.difference<0?'exp':'inc',true);
+  formCat='';if(result.difference<0)formSource=reconcileId;else formDestination=reconcileId;
+  formCur=reconcileAccount()?.cur||DB.settings.cur;renderCurChips();renderChips();updateTxSummary();
+};
+$('reconcileConfirm').onclick=()=>{
+  const result=refreshReconciliation();if(!result?.matched)return;
+  const old=Array.isArray(DB.settings.reconciledBalances)?DB.settings.reconciledBalances:[];
+  const next={...DB,settings:{...DB.settings,reconciledBalances:[...old.filter(x=>x&&x.id!==reconcileId),{id:reconcileId,date:proISO(new Date()),balance:result.actual}]}};
+  try{storage.save(next);DB=next;$('reconcileDialog').close();render();}catch(e){if(e.code==='STALE_STORAGE')storageWarning(e);$('reconcileResult').textContent='Сверка не сохранена: '+e.message;}
+};
 
 // ---- Советы ----
 function renderAdvice(scope, inc, exp){
@@ -3183,6 +3246,7 @@ $('searchClear').onclick = () => {
 // ============ ФОРМА ОПЕРАЦИИ ============
 const sheetWrap = $('sheetWrap');
 const EXPRESS_DRAFT_KEY=KEY+'_express_draft';
+let formReceipt=null;
 let txOriginalView=null,txFocus=null,expressMode='exp',withdrawType='take',formSource='',formDestination='',formDateChoice='today',txSaving=false,saveAndContinue=false,lastExpressCommit=null;
 const expressConfig=()=>KassaFinance.expressPreferences(DB.settings,DB.accounts);
 const expressName=()=>expressMode==='withdraw'?withdrawType:expressMode;
@@ -3231,9 +3295,11 @@ function updateTxSummary(){
   $('txFormSummary').textContent=expressLabel()+' · '+route+(formCat&&['exp','inc'].includes(expressMode)?' · '+formCat:'')+(amount?' · '+amount+' '+currencies.from:'');
   document.querySelectorAll('[data-date-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.dateChoice===formDateChoice)));
   $('date').hidden=formDateChoice!=='other';
+  $('receiptInfo').hidden=!formReceipt;$('receiptLabel').textContent=formReceipt?'QR чека · '+fmtC(formReceipt.amount,'₽')+' · '+formReceipt.date+' '+formReceipt.time:'';
+  $('scanReceiptBtn').hidden=!!editingId;
 }
 function txError(message){$('txFormError').textContent=message;$('txFormError').hidden=false;}
-function captureDraft(){return {version:1,mode:expressMode,withdrawType,amount:$('amount').value,note:$('note').value,date:$('date').value,category:formCat,source:formSource,destination:formDestination,currency:formCur,rate:$('rate').value};}
+function captureDraft(){return {version:1,mode:expressMode,withdrawType,amount:$('amount').value,note:$('note').value,date:$('date').value,category:formCat,source:formSource,destination:formDestination,currency:formCur,rate:$('rate').value,receiptQr:formReceipt?.qr};}
 function persistDraft(){if(editingId)return;try{const d=captureDraft();if(d.amount||d.note||d.date!==proISO(new Date()))localStorage.setItem(EXPRESS_DRAFT_KEY,JSON.stringify(d));}catch(e){}}
 function clearDraft(){try{localStorage.removeItem(EXPRESS_DRAFT_KEY);}catch(e){}$('txDraftBar').hidden=true;}
 function closeTxSheet(){
@@ -3338,7 +3404,8 @@ document.querySelectorAll('[data-date-choice]').forEach(b=>b.onclick=()=>{const 
 function openTxSheet(t){
   if(t?.type==='move'&&Array.isArray(t.proOriginals)){openMergedTransfer(t);return;}
   txOriginalView={viewMode,proPage,viewYear,viewMonth};txFocus=document.activeElement;
-  editingId = t ? t.id : null;formSource='';formDestination='';
+  editingId = t ? t.id : null;formSource='';formDestination='';formReceipt=null;
+  if(t?.receiptQr){try{formReceipt=KassaFinance.parseFiscalReceipt(t.receiptQr);}catch(e){}}
   $('txExtras').open=!!(t&&(t.note||t.date!==proISO(new Date())||t.fx||t.exchange));$('txCurrencyField').hidden=!(t&&t.fx);$('txFormError').hidden=true;
   $('txTitle').textContent = t ? 'Изменить запись' : 'Новая операция';
   $('txDeleteBtn').style.display = t ? 'block' : 'none';
@@ -3384,13 +3451,43 @@ $('txDraftDiscard').onclick=clearDraft;
 $('txDraftRestore').onclick=()=>{
   let d;try{d=JSON.parse(localStorage.getItem(EXPRESS_DRAFT_KEY));}catch(e){clearDraft();return;}
   if(!d||d.version!==1)return clearDraft();
-  expressMode=['exp','inc','save','invest','move','withdraw'].includes(d.mode)?d.mode:'exp';withdrawType=d.withdrawType==='divest'?'divest':'take';formCat=d.category||BASE_CATS[expressMode]?.[0]?.n||'';formSource=d.source;formDestination=d.destination;formCur=d.currency||DB.settings.cur;
-  $('amount').value=d.amount||'';$('note').value=d.note||'';$('date').value=d.date||proISO(new Date());formDateChoice=$('date').value===proISO(new Date())?'today':$('date').value===yesterdayISO()?'yesterday':'other';$('rate').value=d.rate||'';
+  expressMode=['exp','inc','save','invest','move','withdraw'].includes(d.mode)?d.mode:'exp';withdrawType=d.withdrawType==='divest'?'divest':'take';formCat=typeof d.category==='string'?d.category:BASE_CATS[expressMode]?.[0]?.n||'';formSource=d.source;formDestination=d.destination;formCur=d.currency||DB.settings.cur;
+  $('amount').value=d.amount||'';$('note').value=d.note||'';$('date').value=d.date||proISO(new Date());formDateChoice=$('date').value===proISO(new Date())?'today':$('date').value===yesterdayISO()?'yesterday':'other';$('rate').value=d.rate||'';formReceipt=null;if(d.receiptQr){try{formReceipt=KassaFinance.parseFiscalReceipt(d.receiptQr);}catch(e){}}
   const missing=[formSource,formDestination].filter(id=>id&& !accById(id));if(missing.length){formSource=missing.includes(formSource)?null:formSource;formDestination=missing.includes(formDestination)?null:formDestination;txError('Счёт из черновика удалён. Выбери счёт вручную.');}
   setExpressType(expressMode,false);$('txDraftBar').hidden=true;$('amount').focus({preventScroll:true});
 };
-$('txRepeat').onclick=()=>{const t=DB.txs.slice().reverse().find(x=>!x.proOriginals);if(!t){txError('В истории пока нет операции для повтора.');return;}openTxSheet(t);editingId=null;formDateChoice='today';$('txTitle').textContent='Повтор операции';$('txDeleteBtn').style.display='none';$('date').value=proISO(new Date());setExpressType(expressMode,false);};
+$('txRepeat').onclick=()=>{const t=DB.txs.slice().reverse().find(x=>!x.proOriginals);if(!t){txError('В истории пока нет операции для повтора.');return;}openTxSheet(t);editingId=null;formReceipt=null;formDateChoice='today';$('txTitle').textContent='Повтор операции';$('txDeleteBtn').style.display='none';$('date').value=proISO(new Date());setExpressType(expressMode,false);};
 $('txTemplates').onclick=()=>{$('tplBtn').click();};
+function receiptFailure(message){$('receiptError').textContent=message;}
+function applyReceipt(raw){
+  if(editingId||!sheetWrap.classList.contains('open'))return;
+  try{
+    const receipt=KassaFinance.parseFiscalReceipt(raw);
+    if(receipt.kind!==1)throw Error('Это не чек обычной покупки. Возвраты и другие фискальные операции пока вводятся вручную.');
+    if(receipt.date>proISO(new Date()))throw Error('Дата чека в будущем. Проверь дату телефона.');
+    if(KassaFinance.receiptAlreadyRecorded(DB.txs,receipt))throw Error('Этот чек уже записан.');
+    const candidates=DB.txs.filter(t=>t.type==='exp'&&t.date===receipt.date&&!t.receiptQr&&(DB.settings.cur==='₽'&&!t.fx&&Math.round(t.sum*100)===Math.round(receipt.amount*100)||t.fx?.cur==='₽'&&Math.round(t.fx.sum*100)===Math.round(receipt.amount*100)));
+    if(candidates.length&&!confirm('В истории уже есть расход с такой датой и суммой. Проверь, не записана ли эта покупка. Продолжить только если это другая покупка?'))return;
+    if(($('amount').value.trim()||$('note').value.trim()||formReceipt)&&!confirm('Заменить текущий черновик данными чека?'))return;
+    formReceipt=receipt;setExpressType('exp',true);formCat='';formSource=null;formCur='₽';
+    $('amount').value=String(receipt.amount).replace('.',',');$('date').value=receipt.date;$('note').value='';$('rate').value='';
+    formDateChoice=receipt.date===proISO(new Date())?'today':receipt.date===yesterdayISO()?'yesterday':'other';
+    renderCurChips();renderChips();updateTxSummary();persistDraft();
+    if($('receiptDialog').open)$('receiptDialog').close();$('amount').blur();$('categoryField').scrollIntoView({block:'nearest'});
+  }catch(e){receiptFailure(e.message);if(!$('receiptDialog').open)$('receiptDialog').showModal();}
+}
+$('scanReceiptBtn').onclick=()=>{
+  if(editingId)return;
+  $('receiptRaw').value='';receiptFailure('');
+  $('receiptCamera').hidden=!(window.KassaAndroid&&typeof window.KassaAndroid.scanReceipt==='function');
+  $('receiptDialog').showModal();
+};
+$('receiptCamera').onclick=()=>{receiptFailure('');try{window.KassaAndroid.scanReceipt();}catch(e){receiptFailure('Камера недоступна. Вставь текст QR-кода.');}};
+$('receiptParse').onclick=()=>applyReceipt($('receiptRaw').value);
+$('receiptCancel').onclick=()=>$('receiptDialog').close();
+$('receiptDetach').onclick=()=>{if(confirm('Убрать привязку чека? Сумма и дата останутся в форме.')){formReceipt=null;updateTxSummary();persistDraft();}};
+window.proReceiptResult=raw=>{if(typeof raw==='string'&&raw&&$('receiptDialog').open&&sheetWrap.classList.contains('open'))applyReceipt(raw);};
+
 
 $('txDeleteBtn').onclick = () => {
   if (editingId && confirm('Удалить эту запись?')){
@@ -3449,6 +3546,13 @@ function buildExpressRecord(){
     }
   }
   if(formSource&&formSource===formDestination)throw Error('Источник и назначение должны отличаться.');
+  delete rec.receiptQr;
+  if(formReceipt){
+    if(expressMode!=='exp'||formCur!=='₽'||Math.round(inputSum*100)!==Math.round(formReceipt.amount*100)||date!==formReceipt.date)throw Error('Сумма, дата и валюта должны совпадать с чеком. Чтобы изменить их, сначала убери привязку чека.');
+    if(!formCat||!getCats('exp').some(c=>c.n===formCat))throw Error('Выбери категорию покупки.');
+    if(KassaFinance.receiptAlreadyRecorded(DB.txs,formReceipt,editingId))throw Error('Этот чек уже записан.');
+    rec.receiptQr=formReceipt.qr;
+  }
   return {rec,prevRecord};
 }
 function saveExpress(){
@@ -3487,7 +3591,7 @@ function saveExpress(){
   const origin=txOriginalView;
   if(!editingId&&origin?.viewMode==='month'&&origin.proPage==='home'){const d=new Date(rec.date+'T00:00');viewYear=d.getFullYear();viewMonth=d.getMonth();}
   clearDraft();const added=!editingId;txSaving=false;$('saveBtn').disabled=false;$('saveMoreBtn').disabled=false;render();
-  if(saveAndContinue&&added){saveAndContinue=false;editingId=null;$('amount').value='';$('note').value='';$('date').value=proISO(new Date());formDateChoice='today';setExpressType(expressMode,false);$('amount').focus({preventScroll:true});showAddedUndo(rec);return;}
+  if(saveAndContinue&&added){saveAndContinue=false;editingId=null;formReceipt=null;$('amount').value='';$('note').value='';$('date').value=proISO(new Date());formDateChoice='today';setExpressType(expressMode,false);$('amount').focus({preventScroll:true});showAddedUndo(rec);return;}
   saveAndContinue=false;closeTxSheet();clearDraft();if(added)showAddedUndo(rec);
 }
 $('saveBtn').onclick=()=>{saveAndContinue=false;saveExpress();};

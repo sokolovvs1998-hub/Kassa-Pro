@@ -126,6 +126,35 @@
     }
     return data;
   }
+  // A fiscal QR contains no shop name, product list or payment method.
+  function parseFiscalReceipt(raw){
+    if(typeof raw!=='string'||raw.length>512)throw Error('Это не QR-код кассового чека');
+    const parts=raw.trim().split('&'),values=Object.create(null);
+    if(parts.length!==6)throw Error('Нужны шесть реквизитов кассового QR-кода');
+    for(const part of parts){
+      const m=/^(t|s|fn|i|fp|n)=([0-9T.]+)$/.exec(part);
+      if(!m||Object.prototype.hasOwnProperty.call(values,m[1]))throw Error('Некорректный кассовый QR-код');
+      values[m[1]]=m[2];
+    }
+    const t=/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?$/.exec(values.t||'');
+    if(!t)throw Error('Некорректная дата чека');
+    const date=t[1]+'-'+t[2]+'-'+t[3],d=new Date(date+'T00:00:00Z');
+    if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==date||Number(t[4])>23||Number(t[5])>59||(t[6]&&Number(t[6])>59))throw Error('Некорректная дата или время чека');
+    if(!/^\d{1,12}\.\d{2}$/.test(values.s||'')||Number(values.s)<=0)throw Error('Некорректная сумма чека');
+    if(!/^\d{1,20}$/.test(values.fn||'')||! /^(?:[1-9]\d{0,14})$/.test(values.i||'')||! /^(?:0|[1-9]\d{0,19})$/.test(values.fp||'')||! /^[1-4]$/.test(values.n||''))throw Error('Некорректные фискальные реквизиты');
+    return {date,time:t[4]+':'+t[5]+(t[6]?':'+t[6]:''),amount:Number(values.s),kind:Number(values.n),key:[values.fn,values.i,values.fp].join(':'),qr:['t','s','fn','i','fp','n'].map(k=>k+'='+values[k]).join('&')};
+  }
+  function receiptAlreadyRecorded(txs,receipt,exceptId=null){
+    return txs.some(t=>{
+      if(t.id===exceptId||typeof t.receiptQr!=='string')return false;
+      try{return parseFiscalReceipt(t.receiptQr).key===receipt.key;}catch(e){return false;}
+    });
+  }
+  function reconcileBalance(expected,actual){
+    if(!Number.isFinite(expected)||typeof actual!=='string'||! /^-?\d{1,12}(?:[.,]\d{1,2})?$/.test(actual.trim().replace(/\s/g,'')))throw Error('Введи фактический остаток, до двух знаков после запятой');
+    const value=Number(actual.trim().replace(/\s/g,'').replace(',','.')),difference=Math.round((value-expected)*100)/100;
+    return {actual:value,difference,matched:difference===0};
+  }
   function validateBackup(input){
     return JSON.parse(JSON.stringify(checkBackup(input)));
   }
@@ -799,5 +828,5 @@
     for(const t of rows){const key=t.date.slice(0,7);if(!months.has(key))months.set(key,[]);months.get(key).push(t);if(t.date<=today)actual.push(t);}
     return {actual,month(year,month){return months.get(String(year).padStart(4,'0')+'-'+String(month+1).padStart(2,'0'))||[];}};
   }
-  return Object.freeze({monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,movementAmount,rankCategories,expressPreferences,parseAccountAmount,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,csvRecords,detectBankCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,cashNavigator,simulateCash,creditOverview,comparePeriods,periodReport,financialReport,storageKey,demoDatabase,widgetLayout,reorderWidgetGroup,cashAllocation,favoriteTemplates,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,bulkCategory,updateCategoryRule,transferCandidates,mergeTransfer,splitTransfer,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,capitalSnapshot,capitalHistory,recordCapitalSnapshot,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,dataAudit,createStorageAdapter,transactionIndex});
+  return Object.freeze({parseFiscalReceipt,receiptAlreadyRecorded,reconcileBalance,monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,movementAmount,rankCategories,expressPreferences,parseAccountAmount,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,csvRecords,detectBankCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,cashNavigator,simulateCash,creditOverview,comparePeriods,periodReport,financialReport,storageKey,demoDatabase,widgetLayout,reorderWidgetGroup,cashAllocation,favoriteTemplates,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,bulkCategory,updateCategoryRule,transferCandidates,mergeTransfer,splitTransfer,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,capitalSnapshot,capitalHistory,recordCapitalSnapshot,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,dataAudit,createStorageAdapter,transactionIndex});
 });

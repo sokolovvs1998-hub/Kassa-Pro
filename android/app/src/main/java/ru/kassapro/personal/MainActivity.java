@@ -19,6 +19,7 @@ public class MainActivity extends Activity {
     private String pendingReminderTime;
     private String pendingAction;
     private boolean pageReady;
+    private boolean scanningReceipt;
     private FinanceSnapshotStore financeStore;
     private boolean sqliteBeta(){return getPackageName().endsWith(".beta");}
     private FinanceSnapshotStore finance(){if(financeStore==null)throw new IllegalStateException("SQLite unavailable");return financeStore;}
@@ -105,6 +106,19 @@ public class MainActivity extends Activity {
         });
         web.addJavascriptInterface(new Object(){
             // The updater never loads a remote site in the privileged WebView.
+            @JavascriptInterface public void scanReceipt(){
+                runOnUiThread(()->{
+                    if(!sqliteBeta()||!pageReady||web==null||authenticating||web.getVisibility()!=android.view.View.VISIBLE||scanningReceipt)return;
+                    try{
+                        scanningReceipt=true;
+                        new com.google.zxing.integration.android.IntentIntegrator(MainActivity.this)
+                            .setCaptureActivity(ReceiptCaptureActivity.class)
+                            .setDesiredBarcodeFormats(com.google.zxing.integration.android.IntentIntegrator.QR_CODE_TYPES)
+                            .setPrompt("Наведите камеру на QR-код чека")
+                            .setBeepEnabled(false).setBarcodeImageEnabled(false).initiateScan();
+                    }catch(RuntimeException error){scanningReceipt=false;Toast.makeText(MainActivity.this,"Не удалось открыть сканер",Toast.LENGTH_LONG).show();}
+                });
+            }
             @JavascriptInterface public boolean remindersAvailable(){return sqliteBeta();}
             @JavascriptInterface public String reminderStatus(){return PaymentReminders.status(MainActivity.this);}
             @JavascriptInterface public void configureReminders(boolean enabled,String time){
@@ -239,6 +253,14 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request==com.google.zxing.integration.android.IntentIntegrator.REQUEST_CODE){
+            boolean expected=scanningReceipt;scanningReceipt=false;
+            com.google.zxing.integration.android.IntentResult scanned=com.google.zxing.integration.android.IntentIntegrator.parseActivityResult(request,result,data);
+            String raw=scanned==null?null:scanned.getContents();
+            if(expected&&raw!=null&&raw.length()<=512&&web!=null&&pageReady&&!authenticating&&web.getVisibility()==android.view.View.VISIBLE)
+                web.evaluateJavascript("window.proReceiptResult && window.proReceiptResult("+org.json.JSONObject.quote(raw)+")",null);
+            return;
+        }
         if(request==10&&chooser!=null){chooser.onReceiveValue(result==RESULT_OK&&data!=null&&data.getData()!=null?new Uri[]{data.getData()}:null);chooser=null;}
         if(request==11){
             String text=pendingText;long backupAt=pendingBackupAt;
