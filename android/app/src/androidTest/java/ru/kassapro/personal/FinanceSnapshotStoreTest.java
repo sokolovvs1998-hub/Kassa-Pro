@@ -134,6 +134,46 @@ public class FinanceSnapshotStoreTest {
             catch(IllegalStateException expected) { }
         } finally { db.endTransaction(); }
     }
+    @Test public void migrateAllRecoverySlotsAtomically() throws Exception {
+        byte[] jpeg={(byte)255,(byte)216,1,2,(byte)255,(byte)217};
+        String photo="data:image/jpeg;base64,"+android.util.Base64.encodeToString(jpeg,android.util.Base64.NO_WRAP);
+        int hash=0x811c9dc5;
+        for(int i=0;i<photo.length();i++) hash=(hash^photo.charAt(i))*0x01000193;
+        org.json.JSONObject scan=new org.json.JSONObject().put("photo",photo).put("checksum",Integer.toHexString(hash));
+        org.json.JSONArray txs=new org.json.JSONArray().put(new org.json.JSONObject().put("id","receipt1").put("smartScan",scan));
+        String ledger=new org.json.JSONObject().put("txs",txs).toString();
+        org.json.JSONObject envelope=new org.json.JSONObject();
+        String[] suffixes={"","_last_good","_before_restore","_before_transfer","_before_bank_import"};
+        for(String suffix:suffixes) envelope.put(REAL+suffix,suffix.equals("_before_transfer")?txs.toString():ledger);
+        String original=envelope.toString();
+        assertTrue(store.compareAndSet(REAL,null,original));
+        assertFalse(store.migratePhotoSnapshot(REAL,"stale"));
+        assertEquals(original,store.read(REAL));
+        assertTrue(store.migratePhotoSnapshot(REAL,original));
+        String migrated=store.read(REAL);
+        assertFalse(migrated.contains("data:image"));
+        assertTrue(migrated.contains("photoRef"));
+        android.database.sqlite.SQLiteDatabase db=store.getWritableDatabase();
+        db.beginTransaction();
+        try {
+            String hydrated=FinanceSnapshotStore.transformPhotoEnvelope(db,REAL,migrated,true);
+            org.json.JSONObject restored=new org.json.JSONObject(hydrated);
+            for(String suffix:suffixes) assertEquals(envelope.getString(REAL+suffix),restored.getString(REAL+suffix));
+            try(android.database.Cursor c=db.rawQuery("SELECT count(*) FROM receipt_photos WHERE scope=?",new String[]{REAL})){
+                assertTrue(c.moveToFirst());assertEquals(1,c.getInt(0));
+            }
+        } finally {db.endTransaction();}
+        // A bad recovery slot must leave the entire demo snapshot unchanged.
+        envelope=new org.json.JSONObject().put(DEMO,ledger).put(DEMO+"_last_good","broken");
+        String bad=envelope.toString();
+        assertTrue(store.compareAndSet(DEMO,null,bad));
+        try {store.migratePhotoSnapshot(DEMO,bad);fail("Invalid recovery accepted");}
+        catch(org.json.JSONException|IllegalArgumentException expected){}
+        assertEquals(bad,store.read(DEMO));
+        try(android.database.Cursor c=db.rawQuery("SELECT count(*) FROM receipt_photos WHERE scope=?",new String[]{DEMO})){
+            assertTrue(c.moveToFirst());assertEquals(0,c.getInt(0));
+        }
+    }
     @Test(expected=IllegalArgumentException.class) public void invalidScopeRejected() {
         store.read("arbitrary");
     }

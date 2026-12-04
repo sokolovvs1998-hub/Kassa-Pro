@@ -127,6 +127,36 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
         }
         return result;
     }
+    // Transform every recovery slot together; a failed attachment must not consume
+    // either the live snapshot or any recovery copy. Preserve legacy array backups.
+    static String transformPhotoEnvelope(SQLiteDatabase db,String scope,String raw,boolean hydrate)
+            throws org.json.JSONException {
+        checkScope(scope);
+        if(!db.inTransaction()) throw new IllegalStateException("Envelope requires a transaction");
+        org.json.JSONObject envelope=new org.json.JSONObject(raw);
+        java.util.Set<String> allowed=new java.util.HashSet<>();
+        for(String suffix:new String[]{"","_last_good","_before_restore","_before_transfer","_before_bank_import"})
+            allowed.add(scope+suffix);
+        java.util.Iterator<String> keys=envelope.keys();
+        while(keys.hasNext()){
+            String key=keys.next();
+            if(!allowed.contains(key) || !(envelope.get(key) instanceof String))
+                throw new IllegalArgumentException("Invalid snapshot slot");
+            String original=envelope.getString(key);
+            Object value=new org.json.JSONTokener(original).nextValue();
+            boolean array=value instanceof org.json.JSONArray;
+            org.json.JSONObject data;
+            if(array) data=new org.json.JSONObject().put("txs",value);
+            else if(value instanceof org.json.JSONObject) data=(org.json.JSONObject)value;
+            else throw new IllegalArgumentException("Invalid financial snapshot");
+            if(data.optJSONArray("txs")==null) throw new IllegalArgumentException("Missing ledger in snapshot");
+            org.json.JSONObject result=hydrate?hydratePhotos(db,scope,data):detachPhotos(db,scope,data);
+            // Do not normalize untouched recovery JSON unnecessarily.
+            if(!result.toString().equals(data.toString()))
+                envelope.put(key,array?result.getJSONArray("txs").toString():result.toString());
+        }
+        return envelope.toString();
+    }
     private static void checkScope(String scope) {
         if (!"kassa_pro_v2".equals(scope) && !"kassa_pro_v2_demo".equals(scope))
             throw new IllegalArgumentException("Invalid finance scope");
@@ -159,6 +189,27 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
             String result=readSnapshot(db,scope);
             db.setTransactionSuccessful();
             return result;
+        } finally { db.endTransaction(); }
+    }
+    // Staged entry point. Not exposed to the WebView until reference validation,
+    // lazy loading and backup integration are ready.
+    synchronized boolean migratePhotoSnapshot(String scope,String expected) throws org.json.JSONException {
+        checkScope(scope);
+        if(expected==null) throw new IllegalArgumentException("Migration requires an existing snapshot");
+        SQLiteDatabase db=getWritableDatabase();
+        db.beginTransaction();
+        try {
+            String current=readSnapshot(db,scope);
+            if(!Objects.equals(current,expected)) return false;
+            String next=transformPhotoEnvelope(db,scope,current,false);
+            // Verify that all detached references can be reconstructed before replacing the ledger.
+            transformPhotoEnvelope(db,scope,next,true);
+            ContentValues row=new ContentValues();
+            row.put("scope",scope);row.put("payload",next.getBytes(StandardCharsets.UTF_8));
+            if(db.update("snapshots",row,"scope=?",new String[]{scope})!=1)
+                throw new IllegalStateException("Migration write failed");
+            db.setTransactionSuccessful();
+            return true;
         } finally { db.endTransaction(); }
     }
     public synchronized boolean compareAndSet(String scope,String expected,String next) {
