@@ -5,7 +5,6 @@ import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
-import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
@@ -26,8 +25,7 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
     private static void createAttachments(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE receipt_photos (scope TEXT NOT NULL, digest TEXT NOT NULL, jpeg BLOB NOT NULL, PRIMARY KEY(scope,digest))");
     }
-    // Content-addressed binary attachments. The snapshot bridge is unchanged until
-    // migration, lazy retrieval and backup integration are tested together.
+    // Content-addressed binary attachments, isolated per ledger.
     static String putPhoto(SQLiteDatabase db,String scope,byte[] jpeg) {
         checkScope(scope);
         if(jpeg==null || jpeg.length<4 || jpeg.length>525000 ||
@@ -170,7 +168,7 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
             if(!c.moveToFirst()) return null;
             size=c.getInt(0);
         }
-        ByteArrayOutputStream bytes=new ByteArrayOutputStream(Math.min(size,CHUNK));
+        byte[] bytes=new byte[size];
         for(long offset=1;offset<=size;offset+=CHUNK) {
             try(Cursor c=db.rawQuery("SELECT substr(payload,?,?) FROM snapshots WHERE scope=?",
                     new String[]{Long.toString(offset),Integer.toString(CHUNK),scope})) {
@@ -178,10 +176,10 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
                 byte[] part=c.getBlob(0);
                 if(part==null||part.length!=Math.min((long)CHUNK,size-offset+1))
                     throw new IllegalStateException("Incomplete snapshot");
-                bytes.write(part,0,part.length);
+                System.arraycopy(part,0,bytes,(int)(offset-1),part.length);
             }
         }
-        return new String(bytes.toByteArray(),StandardCharsets.UTF_8);
+        return new String(bytes,StandardCharsets.UTF_8);
     }
     public synchronized String read(String scope) {
         checkScope(scope);
@@ -193,8 +191,7 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
             return result;
         } finally { db.endTransaction(); }
     }
-    // Staged entry point. Not exposed to the WebView until reference validation,
-    // lazy loading and backup integration are ready.
+    // Atomically migrate the live ledger and every recovery slot.
     synchronized boolean migratePhotoSnapshot(String scope,String expected) throws org.json.JSONException {
         checkScope(scope);
         if(expected==null) throw new IllegalArgumentException("Migration requires an existing snapshot");
@@ -222,22 +219,46 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
         while(keys.hasNext()){
             String slot=envelope.getString(keys.next());
             if(!slot.contains("photoRef")&&!slot.contains("\\u"))continue;
-            Object value=new org.json.JSONTokener(slot).nextValue();
-            org.json.JSONArray txs=value instanceof org.json.JSONArray?(org.json.JSONArray)value:
-                value instanceof org.json.JSONObject?((org.json.JSONObject)value).optJSONArray("txs"):null;
-            if(txs==null) throw new IllegalArgumentException("Invalid snapshot ledger");
-            for(int i=0;i<txs.length();i++){
-                org.json.JSONObject tx=txs.optJSONObject(i);
-                org.json.JSONObject scan=tx==null?null:tx.optJSONObject("smartScan");
-                if(scan==null || !scan.has("photoRef")) continue;
-                String digest=scan.getString("photoRef"),checksum=scan.getString("checksum");
-                if(scan.has("photo") || !digest.matches("[0-9a-f]{64}") || !checksum.matches("[0-9a-f]{1,8}"))
-                    throw new IllegalArgumentException("Invalid attachment reference");
-                String prior=refs.put(digest,checksum);
-                if(prior!=null && !prior.equals(checksum)) throw new IllegalArgumentException("Conflicting receipt checksums");
-            }
+            try(android.util.JsonReader r=new android.util.JsonReader(new java.io.StringReader(slot))){
+                if(r.peek()==android.util.JsonToken.BEGIN_ARRAY) scanRows(r,refs);
+                else{
+                    boolean ledger=false;r.beginObject();
+                    while(r.hasNext()){
+                        if("txs".equals(r.nextName())){scanRows(r,refs);ledger=true;}
+                        else r.skipValue();
+                    }
+                    r.endObject();
+                    if(!ledger)throw new IllegalArgumentException("Missing ledger");
+                }
+            }catch(java.io.IOException e){throw new IllegalArgumentException("Invalid snapshot",e);}
         }
         return refs;
+    }
+    // Do not allocate a second object graph for every ledger and recovery slot.
+    private static void scanRows(android.util.JsonReader r,java.util.Map<String,String> refs)
+            throws java.io.IOException {
+        r.beginArray();
+        while(r.hasNext()){
+            r.beginObject();
+            while(r.hasNext()){
+                if(!"smartScan".equals(r.nextName())){r.skipValue();continue;}
+                String digest=null,checksum=null;boolean inline=false;r.beginObject();
+                while(r.hasNext()){
+                    String key=r.nextName();
+                    if("photoRef".equals(key))digest=r.nextString();
+                    else if("checksum".equals(key))checksum=r.nextString();
+                    else{if("photo".equals(key))inline=true;r.skipValue();}
+                }
+                r.endObject();
+                if(digest==null)continue;
+                if(inline||!digest.matches("[0-9a-f]{64}")||checksum==null||!checksum.matches("[0-9a-f]{1,8}"))
+                    throw new IllegalArgumentException("Invalid attachment reference");
+                String prior=refs.put(digest,checksum);
+                if(prior!=null&&!prior.equals(checksum))throw new IllegalArgumentException("Conflicting receipt checksums");
+            }
+            r.endObject();
+        }
+        r.endArray();
     }
     private static void verifyReferences(SQLiteDatabase db,String scope,String before,String after)
             throws org.json.JSONException {
@@ -261,7 +282,6 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
         }
     }
     // Returns the exact committed compact snapshot, or null on a stale write.
-    // The existing bridge stays unchanged until the JS adapter consumes this result.
     synchronized String compareAndSetDetached(String scope,String expected,String next) throws org.json.JSONException {
         checkScope(scope);
         if(next==null) throw new IllegalArgumentException("Snapshot cannot be null");

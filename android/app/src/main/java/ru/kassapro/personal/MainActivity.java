@@ -24,7 +24,7 @@ public class MainActivity extends Activity {
     private FinanceSnapshotStore financeStore;
     private volatile java.io.File archive;
     private volatile long archiveLength;
-    private volatile boolean copying;
+    private volatile boolean copying,fullArchive;
     private java.io.File archiveFile(String scope){
         if(!"kassa_pro_v2".equals(scope)&&!"kassa_pro_v2_demo".equals(scope))throw new IllegalArgumentException();
         return new java.io.File(getCacheDir(),scope+".archive.part");
@@ -215,7 +215,7 @@ public class MainActivity extends Activity {
             }
             @JavascriptInterface public void archiveFinish(String name){
                 if(archive==null||copying||archive.length()!=archiveLength)throw new IllegalStateException();
-                copying=true;
+                copying=true;fullArchive=name.startsWith("kassa-archive-");
                 runOnUiThread(()->{
                     Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);
                     i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/octet-stream");
@@ -357,7 +357,7 @@ public class MainActivity extends Activity {
                         out.flush();
                     }
                     if(count!=expected)throw new java.io.IOException();
-                    if(file.equals(archiveFile("kassa_pro_v2"))&&!backupReceipt().edit().putLong("last_saved_at",System.currentTimeMillis()).commit())throw new java.io.IOException();
+                    if(fullArchive&&file.equals(archiveFile("kassa_pro_v2"))&&!backupReceipt().edit().putLong("last_saved_at",System.currentTimeMillis()).commit())throw new java.io.IOException();
                     runOnUiThread(()->{Toast.makeText(this,"Копия сохранена",Toast.LENGTH_LONG).show();
                         if(web!=null)web.evaluateJavascript("window.proRefreshBackupReceipt && window.proRefreshBackupReceipt()",null);});
                 }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Копия не подтверждена. Повторите сохранение",Toast.LENGTH_LONG).show());}

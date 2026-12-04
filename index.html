@@ -1251,10 +1251,10 @@ body.pro-simple #sheetWrap .chip{min-height:44px}
     </div>
     <details id="storagePanel" class="card" style="margin-top:12px;overflow-wrap:anywhere">
       <summary style="min-height:44px;font-weight:bold">Хранилище</summary>
-      <p id="storageInfo" role="status"></p>
-      <p class="pro-caption">Если в Android сохранено больше десяти фото, полная копия создаётся по частям. Такой файл .kassa открывается на Android с хранилищем 2.0. Для защиты выбери копию с паролем. Старые копии тоже можно восстановить.</p>
-      <p class="pro-caption">Размеры показывают объём данных. После очистки файл SQLite может сохранить размер. Финансовые записи и фотографии в точках восстановления остаются.</p>
+      <p id="storageInfo" role="status" style="white-space:pre-line;line-height:1.6;font-variant-numeric:tabular-nums"></p>
       <div id="storageNative" hidden>
+       <p class="pro-caption">Если фото больше десяти, файл .kassa открывается только в Android с хранилищем 2.0. Для защиты выбери копию с паролем.</p>
+      <p class="pro-caption">Размеры показывают объём данных. После очистки файл SQLite может сохранить размер. Финансовые записи и фотографии в точках восстановления остаются.</p>
        <button id="storageClean" class="pro-switch">Очистить временный файл копии</button>
        <button id="storageGc" class="pro-switch">Убрать неиспользуемые фото</button>
       </div>
@@ -4060,9 +4060,9 @@ function refreshStoragePanel(){
     let summary;
     if(native){
       const s=JSON.parse(nativeStorage.sqliteStats(KEY));
-      summary='История с точками восстановления · '+size(s.ledger)+' · Все JPEG · '+size(s.images)+' · Временный архив · '+size(s.temp);
-    }else summary='Текущая база с фото · '+size(new TextEncoder().encode(storage.read()).length)+' · Фото в JSON · '+size(photos.reduce((s,t)=>s+t.smartScan.photo.length,0));
-    info.textContent=summary+' · Чеков '+scans.length+', с фото '+photos.length+'.';
+      summary='История с точками восстановления · '+size(s.ledger)+'\nФотографии · '+size(s.images)+'\nВременный архив · '+size(s.temp);
+    }else summary='Текущая база с фото · '+size(new TextEncoder().encode(storage.read()).length)+'\nИз них фото · '+size(photos.reduce((s,t)=>s+t.smartScan.photo.length,0));
+    info.textContent='Чеков '+scans.length+', с фото '+photos.length+'\n'+summary;
     function button(parent,label,action){
       const b=document.createElement('button');b.type='button';b.className='pro-switch';b.style.minHeight='44px';b.textContent=label;
       b.onclick=()=>{try{action(b);}catch(e){alert(e.message);}};parent.append(b);
@@ -4086,7 +4086,7 @@ function refreshStoragePanel(){
           if(!confirm('Убрать фото? Расход останется. В прежних копиях фото сохранится.'))return;
           const scan={...t.smartScan};delete scan.photo;delete scan.photoRef;delete scan.checksum;
           const next={...DB,txs:DB.txs.map(x=>x===t?{...x,smartScan:scan}:x)};
-          storage.save(next);DB=next;render();refreshStoragePanel();
+          storage.save(next);DB=next;render();
         });
       }
       i+=20;if(i<photos.length)button(list,'Ещё фото',b=>{b.remove();page();});
@@ -4119,9 +4119,21 @@ $('storageGc').onclick=()=>{
 function usePhotoPack(){
   return storageBackend.detachedPhotos&&DB.txs.filter(t=>t.smartScan?.photoRef).length>10;
 }
-async function writePhotoPack(password){
-  if(storageDirty||packing||!storage.isCurrent())throw Error('Заверши текущие изменения перед копированием.');
-  const raw=storage.read(),status=$('restoreFeedback');
+async function exportState(name,raw){
+  try{
+    if(storageBackend.detachedPhotos){
+      const data=KassaFinance.validateLocalSnapshot(JSON.parse(raw));
+      if(data.txs.filter(t=>t.smartScan?.photoRef).length>10){
+        await writePhotoPack(null,JSON.stringify(data),name);return;
+      }
+      raw=JSON.stringify(KassaFinance.portableBackup(data,(id,c)=>storageBackend.readPhoto(id,c)));
+    }
+    download(name+'.json',raw,'application/json');
+  }catch(e){alert('Не удалось создать полную копию. '+e.message);}
+}
+async function writePhotoPack(password,alternate=null,name=null){
+  if(packing||(!alternate&&(storageDirty||!storage.isCurrent())))throw Error('Заверши текущие изменения перед копированием.');
+  const raw=alternate||storage.read(),status=$('restoreFeedback');
   KassaFinance.validateLocalSnapshot(JSON.parse(raw));
   if(!nativeStorage.archiveStart(KEY))throw Error('Заверши предыдущее сохранение или очисти временный файл.');
   packing=true;
@@ -4129,9 +4141,9 @@ async function writePhotoPack(password){
     await KassaSQLiteStorage.pack(raw,password,(id,c)=>storageBackend.readPhoto(id,c),part=>{
       if(!nativeStorage.archiveAppend(KassaSQLiteStorage.b64(part)))throw Error('Не удалось записать часть копии. Проверь свободное место.');
     },(n,total)=>status.textContent='Копируем фото '+n+' из '+total);
-    if(raw!==storage.read())throw Error('База изменилась во время копирования. Повтори сохранение.');
+    if(!alternate&&raw!==storage.read())throw Error('База изменилась во время копирования. Повтори сохранение.');
     status.textContent='Для восстановления этого архива потребуется КАССА PRO с хранилищем 2.0.';
-    nativeStorage.archiveFinish('kassa-archive-'+proISO(new Date())+'.kassa');
+    nativeStorage.archiveFinish((name||'kassa-archive-'+proISO(new Date()))+'.kassa');
   }catch(e){nativeStorage.cleanArchive(KEY);status.textContent='Архив не создан.';throw e;}
   finally{packing=false;}
 }
@@ -5128,7 +5140,7 @@ function renderRecoveryCopies(){
   $('backupCheckpointStatus').textContent=checkpoint?'Операций в предыдущем сохранении: '+checkpoint.count+'.':'Предыдущее сохранение пока недоступно.';
   box.innerHTML=copies.length?'<details><summary>Локальные страховочные копии · '+copies.length+'</summary><p class="pro-caption">Это полные состояния базы, а не отдельные операции. Сначала выгрузи текущую копию, если хочешь сохранить последние изменения.</p>'+copies.map((r,i)=>'<div class="v3-goal"><div class="pro-row"><span>'+esc(labels[r.suffix])+'</span><strong>'+r.count+' оп.</strong></div><div class="v3-ledger-actions"><button type="button" class="pro-switch" data-copy-export="'+i+'">Выгрузить JSON</button><button type="button" class="pro-switch" data-copy-restore="'+i+'">Восстановить</button></div></div>').join('')+'</details>':'<p class="pro-caption">Страховочные копии появятся после изменений.</p>';
   box.querySelectorAll('[data-copy-export]').forEach(el=>el.onclick=()=>{
-    const r=copies[Number(el.dataset.copyExport)];download('kassa-'+r.suffix.slice(1)+'-'+proISO(new Date())+'.json',r.raw,'application/json');
+    const r=copies[Number(el.dataset.copyExport)];exportState('kassa-'+r.suffix.slice(1)+'-'+proISO(new Date()),r.raw);
   });
   box.querySelectorAll('[data-copy-restore]').forEach(el=>el.onclick=()=>{
     const r=copies[Number(el.dataset.copyRestore)];
@@ -5214,7 +5226,7 @@ function renderSettings(){
   window.proRefreshReminders();
   renderMoreNavigation();
   if(moreSection==='bank')renderCategoryRules();
-  if(moreSection==='data')renderRecoveryCopies();
+  if(moreSection==='data'){renderRecoveryCopies();refreshStoragePanel();}
   window.proRefreshSecurity();
   const native=window.KassaAndroid;
   let familyUpdates=false;
@@ -5290,7 +5302,7 @@ if (!window.KassaAndroid && 'serviceWorker' in navigator){
 // ============ СТАРТ ============
 function switchDemo(enable){if(storageDirty&&!confirm('Есть несохранённые изменения. Выгрузи черновик перед переключением. Продолжить без сохранения?'))return;const url=new URL(location.href);if(enable)url.searchParams.set('demo','1');else url.searchParams.delete('demo');location.href=url.href;}
 $('proDemoBadge').hidden=!DEMO_MODE;$('proDemoBadge').onclick=()=>switchDemo(false);
-$('storageDraft').onclick=()=>download('kassa-unsaved-'+proISO(new Date())+'.json',JSON.stringify(DB,null,2),'application/json');
+$('storageDraft').onclick=()=>exportState('kassa-unsaved-'+proISO(new Date()),JSON.stringify(DB));
 $('storageRetry').onclick=()=>{if(save())render();};
 $('storageReload').onclick=()=>{if(confirm('Перезагрузить сохранённую базу? Несохранённые изменения в этом окне будут потеряны. Сначала выгрузи черновик.'))location.reload();};
 window.addEventListener('beforeunload',event=>{if(storageDirty){event.preventDefault();event.returnValue='';}});
@@ -5311,7 +5323,7 @@ window.proHandleNativeAction=action=>{
   setExpressType(action,true);
   $('amount').focus({preventScroll:true});
 };
-save(); // сохраняем результат миграции
+if(!storageBackend.detachedPhotos||storage.initialValue()!==JSON.stringify(DB))save(); // сохраняем результат миграции
 const now0 = new Date();
 viewYear = now0.getFullYear(); viewMonth = now0.getMonth();
 applyTheme();

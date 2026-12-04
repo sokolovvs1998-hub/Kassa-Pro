@@ -69,7 +69,14 @@ public class ApkUpgradeTest {
         try(FinanceSnapshotStore store=new FinanceSnapshotStore(context)){
             assertNull(store.read(KEY));
             assertNull(store.read(DEMO));
-            JSONObject personal=new JSONObject().put(KEY,PERSONAL).put(KEY+"_before_transfer",PERSONAL);
+            String photo="data:image/jpeg;base64,/9gBA//Z";
+            int hash=0x811c9dc5;
+            for(int i=0;i<photo.length();i++)hash=(hash^photo.charAt(i))*16777619;
+            JSONObject source=new JSONObject(PERSONAL);
+            source.getJSONArray("txs").put(new JSONObject().put("id","upgrade-photo").put("type","exp")
+                .put("sum",1).put("date","2026-01-01").put("smartScan",new JSONObject()
+                .put("items",new org.json.JSONArray()).put("photo",photo).put("checksum",Integer.toHexString(hash))));
+            JSONObject personal=new JSONObject().put(KEY,source.toString()).put(KEY+"_before_transfer",PERSONAL);
             assertTrue(store.compareAndSet(KEY,null,personal.toString()));
             assertTrue(store.compareAndSet(DEMO,null,new JSONObject().put(DEMO,DEMO_DATA).toString()));
         }
@@ -87,6 +94,9 @@ public class ApkUpgradeTest {
             JSONObject db=new JSONObject(snapshot.getString(KEY));
             JSONObject tx=db.getJSONArray("txs").getJSONObject(0);
             assertEquals("upgrade-1",tx.getString("id"));
+            JSONObject scan=db.getJSONArray("txs").getJSONObject(1).getJSONObject("smartScan");
+            assertFalse(scan.has("photo"));
+            assertEquals("data:image/jpeg;base64,/9gBA//Z",store.readReceiptPhoto(KEY,scan.getString("photoRef"),scan.getString("checksum")));
             assertEquals(54321.25,tx.getDouble("sum"),0.001);
             assertEquals("upgrade-account",db.getJSONArray("accounts").getJSONObject(0).getString("id"));
             assertTrue(db.getJSONObject("settings").getBoolean("upgradeFixture"));

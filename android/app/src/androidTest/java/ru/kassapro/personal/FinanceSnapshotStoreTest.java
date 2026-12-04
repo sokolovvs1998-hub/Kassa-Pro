@@ -28,6 +28,49 @@ public class FinanceSnapshotStoreTest {
         if (store != null) store.close();
         if (fixtureAllowed) context.deleteDatabase("kassa_finance.db");
     }
+    @Test public void fiftyThousandEntriesAndOneThousandJpegs() throws Exception {
+        android.graphics.Bitmap sheet=android.graphics.Bitmap.createBitmap(400,800,android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas=new android.graphics.Canvas(sheet);
+        canvas.drawColor(android.graphics.Color.WHITE);
+        android.graphics.Paint ink=new android.graphics.Paint();
+        ink.setColor(android.graphics.Color.BLACK);ink.setTextSize(19);
+        for(int i=0;i<20;i++)canvas.drawText("Молоко 2 x 50.00 = 100.00",30,30+33*i,ink);
+        canvas.drawText("ИТОГО 2000.00",30,730,ink);
+        java.io.ByteArrayOutputStream sample=new java.io.ByteArrayOutputStream();
+        sheet.compress(android.graphics.Bitmap.CompressFormat.JPEG,70,sample);sheet.recycle();
+        byte[] input=sample.toByteArray();
+        byte[] jpeg=new byte[input.length+6];jpeg[0]=-1;jpeg[1]=-40;jpeg[2]=-1;jpeg[3]=-2;jpeg[5]=4;
+        System.arraycopy(input,2,jpeg,8,input.length-2);
+        StringBuilder rows=new StringBuilder("{\"txs\":[");
+        android.database.sqlite.SQLiteDatabase db=store.getWritableDatabase();
+        db.beginTransaction();
+        try {
+            for(int i=0;i<50000;i++){
+                if(i>0)rows.append(',');
+                rows.append("{\"date\":\"2026-12-01\",\"type\":\"exp\",\"sum\":2000,\"id\":\"").append(i).append("\"");
+                if(i<1000){
+                    jpeg[6]=(byte)(i>>8);jpeg[7]=(byte)i;
+                    String digest=FinanceSnapshotStore.putPhoto(db,REAL,jpeg);
+                    String data="data:image/jpeg;base64,"+android.util.Base64.encodeToString(jpeg,android.util.Base64.NO_WRAP);
+                    int hash=0x811c9dc5;
+                    for(int k=0;k<data.length();k++)hash=(hash^data.charAt(k))*16777619;
+                    rows.append(",\"smartScan\":{\"items\":[],\"photoRef\":\"").append(digest)
+                        .append("\",\"checksum\":\"").append(Integer.toHexString(hash)).append("\"}");
+                }
+                rows.append("}");
+            }
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+        String ledger=rows.append("]}").toString();
+        String first=new org.json.JSONObject().put(REAL,ledger).toString();
+        assertEquals(first,store.compareAndSetDetached(REAL,null,first));
+        String edited=ledger.replaceFirst("2000","2500");
+        String second=new org.json.JSONObject().put(REAL,edited).put(REAL+"_last_good",ledger).toString();
+        assertEquals(second,store.compareAndSetDetached(REAL,first,second));
+        store.close();store=new FinanceSnapshotStore(context);
+        assertEquals(second,store.read(REAL));
+        assertEquals(1000L*jpeg.length,new org.json.JSONObject(store.stats(REAL,0)).getLong("images"));
+    }
     @Test public void initialWriteAndReopen() {
         assertNull(store.read(REAL));
         assertTrue(store.compareAndSet(REAL,null,"{\"data\":\"проверка\"}"));
