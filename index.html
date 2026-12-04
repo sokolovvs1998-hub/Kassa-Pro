@@ -2717,6 +2717,10 @@ function renderAccounts(){
 }
 
 let reconcileId=null;
+function withoutReconciliationRecord(next,record){
+  if(record.type!=='adjust'||!Array.isArray(next.settings.reconciledBalances))return next;
+  return {...next,settings:{...next.settings,reconciledBalances:next.settings.reconciledBalances.filter(x=>x?.adjustmentId!==record.id)}};
+}
 function lastReconcileLabel(id){
   const rows=Array.isArray(DB.settings.reconciledBalances)?DB.settings.reconciledBalances:[];
   const row=rows.find(x=>x&&x.id===id);
@@ -2757,9 +2761,10 @@ $('adjustBalance').onclick=()=>{
   const currency=a.cur||DB.settings.cur, date=proISO(new Date());
   if(!confirm(date+' · '+a.name+' · '+fmtC(r.difference,currency)+'. Записать корректировку?'))return;
   const rec={id:uid(),type:'adjust',acc:reconcileId||undefined,date,delta:r.difference,currency,
-    sum:Math.abs(r.difference)*rateOf(currency),cat:'Корректировка остатка',note:fmtC(r.actual,currency)};
-  const next={...DB,txs:[...DB.txs,rec]};
-  try{storage.save(next);}catch(e){$('reconcileResult').textContent=e.message;return;}
+    sum:Math.round(Math.abs(r.difference)*rateOf(currency)*100)/100,cat:'Корректировка остатка',note:fmtC(r.actual,currency)};
+  const old=Array.isArray(DB.settings.reconciledBalances)?DB.settings.reconciledBalances:[];
+  const next={...DB,txs:[...DB.txs,rec],settings:{...DB.settings,reconciledBalances:[...old.filter(x=>x&&x.id!==reconcileId),{id:reconcileId,date,balance:r.actual,adjustmentId:rec.id}]}};
+  try{storage.save(next);}catch(e){if(e.code==='STALE_STORAGE')storageWarning(e);$('reconcileResult').textContent=e.message;return;}
   DB=next;$('reconcileDialog').close();render();showAddedUndo(rec);
 };
 $('reconcileConfirm').onclick=()=>{
@@ -3259,7 +3264,7 @@ function renderHistory(scope){
 let lastDeleted = null, snackTimer = null, undoAction=null;
 function deleteTx(id){
   const record=DB.txs.find(t=>t.id===id);if(!record)return;
-  const next={...DB,txs:DB.txs.filter(t=>t.id!==id)};
+  const next=withoutReconciliationRecord({...DB,txs:DB.txs.filter(t=>t.id!==id)},record);
   try{storage.save(next);DB=next;lastDeleted=record;undoAction={type:'deleted',record};render();}catch(e){if(e.code==='STALE_STORAGE')storageWarning(e);alert('Запись не удалена: '+e.message);return;}
   if (lastDeleted){
     const s = $('snack');
@@ -3274,6 +3279,7 @@ $('undoBtn').onclick = () => {
   let next;
   if(undoAction.type==='deleted')next={...DB,txs:[...DB.txs,undoAction.record]};
   else {const current=DB.txs.find(t=>t.id===undoAction.record.id);if(!current){$('snack').style.display='none';undoAction=null;return;}if(JSON.stringify(current)!==JSON.stringify(undoAction.record)){alert('Операция уже изменена. Отмена не выполнена.');$('snack').style.display='none';undoAction=null;return;}next={...DB,txs:DB.txs.filter(t=>t.id!==undoAction.record.id)};}
+  if(undoAction.type==='added')next=withoutReconciliationRecord(next,undoAction.record);
   try{storage.save(next);DB=next;lastDeleted=null;undoAction=null;$('snack').style.display='none';render();}catch(e){if(e.code==='STALE_STORAGE')storageWarning(e);alert('Не удалось отменить: '+e.message);}
 };
 
