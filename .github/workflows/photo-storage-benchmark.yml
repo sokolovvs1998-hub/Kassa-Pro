@@ -18,10 +18,22 @@ jobs:
         include:
           - rows: 1000
             photos: 100
+            mode: legacy
+          - rows: 1000
+            photos: 100
+            mode: compact
           - rows: 10000
             photos: 500
+            mode: legacy
+          - rows: 10000
+            photos: 500
+            mode: compact
           - rows: 50000
             photos: 1000
+            mode: legacy
+          - rows: 50000
+            photos: 1000
+            mode: compact
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,22 +56,34 @@ jobs:
           for i in range(32):
               draw.text((100,140+i*53),f'ITEM {i+1:02d}       1 x {rng.randrange(10,999):3d}.00',font=font,fill=25)
           draw.text((100,1940),'TOTAL  12345.00',font=font,fill=5)
-          paper.convert('RGB').save('/tmp/receipt.jpg',quality=90)
+          import io
+          # Model a compressed receipt within the app's attachment limit.
+          # Keep the largest legacy fixture below Node's single-string limit.
+          rgb=paper.convert('RGB')
+          for quality in range(90,19,-5):
+              out=io.BytesIO()
+              rgb.save(out,format='JPEG',quality=quality,optimize=True)
+              if len(out.getvalue())<=100000:
+                  break
+          else:
+              raise RuntimeError('Synthetic receipt exceeds benchmark size limit')
+          with open('/tmp/receipt.jpg','wb') as f:
+              f.write(out.getvalue())
+          print('JPEG bytes:',len(out.getvalue()))
           PY
       - name: Compare legacy and compact formats
         env:
           ROWS: ${{ matrix.rows }}
           PHOTOS: ${{ matrix.photos }}
+          MODE: ${{ matrix.mode }}
         run: |
           set -o pipefail
           mkdir -p benchmark
-          for mode in legacy compact; do
-            node --expose-gc scripts/benchmark-photo-storage.cjs /tmp/receipt.jpg "$ROWS" "$PHOTOS" "$mode" | tee "benchmark/$mode.json"
-          done
+          node --expose-gc --max-old-space-size=4096 scripts/benchmark-photo-storage.cjs /tmp/receipt.jpg "$ROWS" "$PHOTOS" "$MODE" | tee "benchmark/$MODE.json"
           echo '### Synthetic Node/SQLite benchmark (not Android device measurements)' >> "$GITHUB_STEP_SUMMARY"
           cat benchmark/*.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: photo-benchmark-${{ matrix.rows }}-${{ matrix.photos }}
+          name: photo-benchmark-${{ matrix.rows }}-${{ matrix.photos }}-${{ matrix.mode }}
           path: benchmark/
