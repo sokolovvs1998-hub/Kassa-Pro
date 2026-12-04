@@ -1668,6 +1668,11 @@ const nativeStorage=window.KassaAndroid;
 function openStorage(){
   if(nativeStorage&&typeof nativeStorage.sqliteEnabled==='function'&&nativeStorage.sqliteEnabled()){
     return KassaSQLiteStorage.createStorage(localStorage,{
+      ...(typeof nativeStorage.sqliteCommit==='function'?{
+        migrate:(scope,raw)=>nativeStorage.sqliteMigrate(scope,raw),
+        compareAndSetDetached:(scope,expected,next)=>nativeStorage.sqliteCommit(scope,expected,next),
+        readPhoto:(scope,digest,checksum)=>nativeStorage.sqlitePhoto(scope,digest,checksum)
+      }:{}),
       read:scope=>{const raw=nativeStorage.sqliteRead(scope);if(typeof raw!=='string')throw Error('SQLite: ошибка чтения');return raw===''?null:raw;},
       compareAndSet:(scope,expected,next)=>nativeStorage.sqliteCompareAndSet(scope,expected!==null,expected===null?'':expected,next)
     },KEY);
@@ -1742,7 +1747,7 @@ function showStorageRecovery(error){
   const status=screen.querySelector('#recoveryStatus');
   status.textContent=String(error.message||error);
   const input=screen.querySelector('#recoveryFile');
-  screen.querySelector('#recoveryExport').onclick=()=>{try{const raw=storage?storage.read():localStorage.getItem(KEY);if(raw===null)throw Error('Исходные данные недоступны');const portable=storageBackend?.detachedPhotos?JSON.stringify(KassaFinance.portableBackup(JSON.parse(raw),(id,checksum)=>storageBackend.readPhoto(id,checksum))):raw;download('kassa-pro-recovery-raw.json',portable,'application/json');}catch(e){status.textContent=e.message;}};
+  screen.querySelector('#recoveryExport').onclick=()=>{try{const raw=storage?storage.read():nativeStorage?.sqliteEnabled?.()?null:localStorage.getItem(KEY);if(raw===null)throw Error('Исходные данные недоступны');const portable=storageBackend?.detachedPhotos?JSON.stringify(KassaFinance.portableBackup(JSON.parse(raw),(id,checksum)=>storageBackend.readPhoto(id,checksum))):raw;download('kassa-pro-recovery-raw.json',portable,'application/json');}catch(e){status.textContent=e.message;}};
   screen.querySelector('#recoveryImport').onclick=()=>input.click();
   if(!storage){
     screen.querySelector('#recoveryExport').textContent='Сохранить старые исходные данные WebView';
@@ -3653,7 +3658,7 @@ function saveExpress(){
 }
 $('saveBtn').onclick=()=>{saveAndContinue=false;saveExpress();};
 $('saveMoreBtn').onclick=()=>{saveAndContinue=true;saveExpress();};
-function showAddedUndo(rec){lastDeleted=null;undoAction={type:'added',record:rec};const s=$('snack');s.querySelector('span').textContent='Операция записана';$('undoBtn').textContent='Отменить';s.style.display='flex';clearTimeout(snackTimer);snackTimer=setTimeout(()=>{s.style.display='none';undoAction=null;},7000);}
+function showAddedUndo(rec){rec=DB.txs.find(t=>t.id===rec.id)||rec;lastDeleted=null;undoAction={type:'added',record:rec};const s=$('snack');s.querySelector('span').textContent='Операция записана';$('undoBtn').textContent='Отменить';s.style.display='flex';clearTimeout(snackTimer);snackTimer=setTimeout(()=>{s.style.display='none';undoAction=null;},7000);}
 // баланс счёта без учёта редактируемой записи
 function balanceWithout(accId, exceptId, date=proISO(new Date())){
   const rows=DB.txs.filter(t=>t.id!==exceptId&&t.date<=date);

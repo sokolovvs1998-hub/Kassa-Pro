@@ -17,6 +17,8 @@
     }
     function checkKey(key){if(!allowed.has(key))throw Error('SQLite: неизвестный ключ');}
     let raw=native.read(scope);
+    const marker=scope+'_sqlite_initialized';
+    if(native.migrate&&raw===null&&legacy.getItem(marker))throw Error('Основная база SQLite недоступна. Автоматический перенос старой копии остановлен.');
     if(raw===null){
       const initial={};
       for(const key of keys){const value=legacy.getItem(key);if(value!==null)initial[key]=String(value);}
@@ -26,7 +28,18 @@
       raw=native.read(scope);
       if(inserted===true&&raw!==snapshot)throw Error('SQLite: проверка переноса не пройдена');
     }
-    parse(raw);
+    const initialData=parse(raw);
+    if(native.migrate){
+      if(!Object.hasOwn(initialData,scope)&&(Object.keys(initialData).length||legacy.getItem(marker)))
+        throw Error('Отсутствует основной снимок SQLite.');
+      if(Object.values(initialData).some(slot=>slot.includes('"photo"')&&
+          (JSON.parse(slot).txs||JSON.parse(slot)).some(t=>t.smartScan?.photo))){
+        if(!native.migrate(scope,raw))throw Error('Перенос чеков прерван. Освободи память и повтори запуск. Исходная база сохранена.');
+        raw=native.read(scope);
+        if(!parse(raw)[scope])throw Error('Не удалось проверить результат переноса.');
+      }
+      if(initialData[scope]&&!legacy.getItem(marker))legacy.setItem(marker,'1');
+    }
     const detached=typeof native.compareAndSetDetached==='function';
     function transactCommitted(fn){
       const previous=native.read(scope),data=parse(previous);
@@ -46,7 +59,10 @@
           committed=next;
         }
       }
-      const saved=parse(committed);
+      const saved=committed===next?data:parse(committed);
+      if(native.migrate&&saved[scope]&&!legacy.getItem(marker)){
+        try{legacy.setItem(marker,'1');}catch{} // Never report failure after a successful CAS.
+      }
       return {result,getItem(key){checkKey(key);return Object.hasOwn(saved,key)?saved[key]:null;}};
     }
     function transact(fn){return transactCommitted(fn).result;}

@@ -167,7 +167,22 @@ public class MainActivity extends Activity {
                 });
             }
             @JavascriptInterface public boolean sqliteEnabled(){return sqliteBeta();}
-            @JavascriptInterface public String sqliteRead(String scope){String raw=finance().read(scope);return raw==null?"":raw;}
+            @JavascriptInterface public String sqliteRead(String scope){
+                String raw=finance().read(scope);
+                if("".equals(raw))throw new IllegalStateException("Empty SQLite snapshot");
+                return raw==null?"":raw;
+            }
+            @JavascriptInterface public String sqliteCommit(String scope,String expected,String next){
+                try{return finance().compareAndSetDetached(scope,expected,next);}
+                catch(Exception | OutOfMemoryError e){return null;}
+            }
+            @JavascriptInterface public boolean sqliteMigrate(String scope,String expected){
+                try{return finance().migratePhotoSnapshot(scope,expected);}
+                catch(Exception | OutOfMemoryError e){return false;}
+            }
+            @JavascriptInterface public String sqlitePhoto(String scope,String digest,String checksum){
+                return finance().readReceiptPhoto(scope,digest,checksum);
+            }
             @JavascriptInterface public boolean sqliteCompareAndSet(String scope,boolean hasExpected,String expected,String next){return finance().compareAndSet(scope,hasExpected?expected:null,next);}
             @JavascriptInterface public boolean securityEnabled(){return security().getBoolean("enabled",false);}
             @JavascriptInterface public boolean securityAvailable(){return authAvailable();}

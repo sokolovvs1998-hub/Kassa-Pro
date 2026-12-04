@@ -804,8 +804,12 @@
         const committed=storage.transactCommitted(apply);
         // Use the exact CAS result, never a second read that might see another writer.
         const saved=committed.getItem(key);
-        const parsed=validateLocalSnapshot(JSON.parse(saved));
-        db.txs=parsed.txs;
+        if(saved!==next){
+          const parsed=checkBackup(JSON.parse(saved),true);
+          // Native detachment may reserialize the entire live slot.
+          for(const k of Object.keys(db))if(!Object.hasOwn(parsed,k))delete db[k];
+          Object.defineProperties(db,Object.getOwnPropertyDescriptors(parsed));
+        }
         expected=saved;
         return committed.result;
       }

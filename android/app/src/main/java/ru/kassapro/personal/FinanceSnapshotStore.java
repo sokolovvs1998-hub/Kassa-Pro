@@ -143,6 +143,7 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
             if(!allowed.contains(key) || !(envelope.get(key) instanceof String))
                 throw new IllegalArgumentException("Invalid snapshot slot");
             String original=envelope.getString(key);
+
             Object value=new org.json.JSONTokener(original).nextValue();
             boolean array=value instanceof org.json.JSONArray;
             org.json.JSONObject data;
@@ -150,6 +151,7 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
             else if(value instanceof org.json.JSONObject) data=(org.json.JSONObject)value;
             else throw new IllegalArgumentException("Invalid financial snapshot");
             if(data.optJSONArray("txs")==null) throw new IllegalArgumentException("Missing ledger in snapshot");
+            if(!hydrate&&!original.contains("\"photo\"")&&!original.contains("\\u"))continue;
             org.json.JSONObject result=hydrate?hydratePhotos(db,scope,data):detachPhotos(db,scope,data);
             // Do not normalize untouched recovery JSON unnecessarily.
             if(!result.toString().equals(data.toString()))
@@ -203,7 +205,7 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
             if(!Objects.equals(current,expected)) return false;
             String next=transformPhotoEnvelope(db,scope,current,false);
             // Verify that all detached references can be reconstructed before replacing the ledger.
-            transformPhotoEnvelope(db,scope,next,true);
+            verifyReferences(db,scope,null,next);
             ContentValues row=new ContentValues();
             row.put("scope",scope);row.put("payload",next.getBytes(StandardCharsets.UTF_8));
             if(db.update("snapshots",row,"scope=?",new String[]{scope})!=1)
@@ -214,11 +216,13 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
     }
     private static java.util.Map<String,String> referenceChecksums(String raw) throws org.json.JSONException {
         java.util.Map<String,String> refs=new java.util.HashMap<>();
-        if(raw==null) return refs;
+        if(raw==null || (!raw.contains("photoRef")&&!raw.contains("\\u"))) return refs;
         org.json.JSONObject envelope=new org.json.JSONObject(raw);
         java.util.Iterator<String> keys=envelope.keys();
         while(keys.hasNext()){
-            Object value=new org.json.JSONTokener(envelope.getString(keys.next())).nextValue();
+            String slot=envelope.getString(keys.next());
+            if(!slot.contains("photoRef")&&!slot.contains("\\u"))continue;
+            Object value=new org.json.JSONTokener(slot).nextValue();
             org.json.JSONArray txs=value instanceof org.json.JSONArray?(org.json.JSONArray)value:
                 value instanceof org.json.JSONObject?((org.json.JSONObject)value).optJSONArray("txs"):null;
             if(txs==null) throw new IllegalArgumentException("Invalid snapshot ledger");
@@ -264,7 +268,7 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
         try {
             String current=readSnapshot(db,scope);
             if(!Objects.equals(current,expected)) return null;
-            String compact=transformPhotoEnvelope(db,scope,next,false);
+            String compact=(next.contains("\\\"photo\\\"")||next.contains("\\u"))?transformPhotoEnvelope(db,scope,next,false):next;
             verifyReferences(db,scope,current,compact);
             ContentValues row=new ContentValues();
             row.put("scope",scope);row.put("payload",compact.getBytes(StandardCharsets.UTF_8));
