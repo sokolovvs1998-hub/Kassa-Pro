@@ -1,0 +1,4 @@
+const {test}=require('node:test'),a=require('node:assert/strict'),r=require('../src/finance/receipt'),f=require('../src/finance/core');
+test('receipt total is not tax, change or cash tender',()=>{const t=r.parse('МАГАЗИН\n04.12.2026 12:30\nХлеб 99.00\nИТОГ 99.00\nНДС 9.00\nНАЛИЧНЫМИ 100.00\nСДАЧА 1.00');a.equal(t.amount,99);a.equal(t.date,'2026-12-04');});
+test('ambiguous totals are not guessed',()=>{const t=r.parse('ИТОГ 100.00\nTOTAL 200.00');a.equal(t.amount,null);a.equal(t.ambiguous,true);});
+test('rephotographed receipt with matching merchant and minute is flagged even if amount differs',()=>{const t={id:'a',type:'exp',sum:100,date:'2026-12-04',smartScan:{store:'Магазин',time:'12:30',hash:'a'}};a.equal(r.duplicate([t],{...t,id:'b',sum:101,smartScan:{store:'МАГАЗИН',time:'12:30:05',hash:'b'}},f),t);});

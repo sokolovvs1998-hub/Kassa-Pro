@@ -114,6 +114,9 @@ async function readScan(){
    if(code)try{qr=KassaFinance.parseFiscalReceipt(code.data);break;}catch{}
   }
   if(!alive())return;
+  // Preserve a valid QR even if the OCR engine cannot start.
+  scanResult={qr,hash};
+  if(qr){$('scanReview').hidden=false;describeScan();}
   worker=await Tesseract.createWorker('rus+eng',1,{workerPath:scanRoot+'worker.min.js',workerBlobURL:false,
    corePath:scanRoot.slice(0,-1),langPath:scanRoot.slice(0,-1),gzip:false,cacheMethod:'none',errorHandler:()=>{}});
   if(!alive())return;
@@ -133,7 +136,7 @@ async function readScan(){
   $('scanReview').hidden=false;$('scanText').value=best.data.text;
   receiptFailure((qr?'QR найден. ':'Фискальный QR не прочитан. ')+(best.data.confidence<75?'Низкая уверенность. ':'')+'Сверь данные с оригиналом.');
   describeScan();
- }catch(e){if(alive())receiptFailure('Не удалось прочитать. Повтори без автообработки. '+(e.message||e));}
+ }catch(e){if(alive())receiptFailure(scanResult?.qr?'QR прочитан. OCR недоступен: можно использовать QR или повторить распознавание.':'Не удалось прочитать. Повтори без автообработки. '+(e.message||e));}
  finally{if(worker){if(activeWorker===worker)activeWorker=null;await worker.terminate();}}
 }
 function describeScan(){

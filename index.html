@@ -3433,7 +3433,7 @@ function toggleAccountPin(id){
   try{storage.save(next);DB=next;renderAccChips();}catch(e){txError('Настройка не сохранена: '+e.message);}
 }
 function setExpressType(mode,reset=true){
-  if(scanDraft&&reset){if(mode!=='exp')txError('Сначала убери чек в разделе «Чек, товары и категории».');return;}
+  if((scanDraft||formReceipt)&&reset){if(mode!=='exp')txError('Сначала убери привязку чека.');return;}
   expressMode=mode;formType=['exp','inc'].includes(mode)?mode:'sav';
   if(reset){if(['exp','inc'].includes(mode))formCat=BASE_CATS[mode][0].n;formSource='';formDestination='';ensureExpressAccounts(true);const chosen=accountOption(mode==='exp'?formSource:formDestination);formCur=['exp','inc'].includes(mode)?(chosen?.cur||DB.settings.cur):DB.settings.cur;renderCurChips();}
   document.querySelectorAll('[data-express]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.express===mode)));
@@ -3453,6 +3453,7 @@ function openTxSheet(t){
   txOriginalView={viewMode,proPage,viewYear,viewMonth};txFocus=document.activeElement;
   editingId = t ? t.id : null;formSource='';formDestination='';formReceipt=null;initScanForm(t);
   if(t?.receiptQr){try{formReceipt=KassaFinance.parseFiscalReceipt(t.receiptQr);}catch(e){}}
+  renderScanFields();
   $('txExtras').open=!!(t&&(t.note||t.date!==proISO(new Date())||t.fx||t.exchange));$('txCurrencyField').hidden=!(t&&t.fx);$('txFormError').hidden=true;
   $('txTitle').textContent = t ? 'Изменить запись' : 'Новая операция';
   $('txDeleteBtn').style.display = t ? 'block' : 'none';

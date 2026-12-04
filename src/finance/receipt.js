@@ -50,6 +50,10 @@ const Receipt = (()=>{
     if(t.receiptQr)try{if(finance.parseFiscalReceipt(t.receiptQr).key===key)return true;}catch{}
    }
    const same=Math.round(t.sum*100)===Math.round(rec.sum*100)||rec.fx&&t.fx?.sum===rec.fx.sum&&t.fx.cur===rec.fx.cur;
+   // Rephotographed receipts may have different image hashes; never silently merge.
+   const merchant=s=>String(s||'').toLowerCase().replace(/[^a-zа-яё0-9]/gi,'');
+   const left=merchant(scan.store),right=merchant(t.smartScan?.store);
+   if(left&&left===right&&t.date===rec.date&&scan.time&&t.smartScan?.time&&scan.time.slice(0,5)===t.smartScan.time.slice(0,5))return true;
    return same&&(t.date===rec.date||scan.store&&Math.abs(Date.parse(t.date)-Date.parse(rec.date))<=3*86400000&&
     String(t.smartScan?.store||t.note||'').toLowerCase().includes(scan.store.toLowerCase()));
   });
