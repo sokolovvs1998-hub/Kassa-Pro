@@ -59,8 +59,8 @@ jobs:
           import io
           # Model a compressed receipt within the app's attachment limit.
           # Keep the largest legacy fixture below Node's single-string limit.
-          rgb=paper.convert('RGB')
-          for quality in range(90,19,-5):
+          rgb=paper.resize((720,1320),Image.Resampling.LANCZOS).convert('RGB')
+          for quality in range(85,19,-5):
               out=io.BytesIO()
               rgb.save(out,format='JPEG',quality=quality,optimize=True)
               if len(out.getvalue())<=100000:
