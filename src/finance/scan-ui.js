@@ -229,7 +229,8 @@ function renderScanFields(){
  }
  for(const [k,label] of Object.entries({store:'Магазин',time:'Время',payment:'Оплата',discount:'Скидка',fiscal:'ФН / ФД / ФП через двоеточие'}))field(root,a,k,label);
  if(a.photo?.startsWith('data:image/jpeg;base64,')){
-  const d=el(root,'details');el(d,'summary','Посмотреть фото');el(d,'img').src=a.photo;
+  const d=el(root,'details');el(d,'summary','Посмотреть фото · '+Math.ceil(a.photo.length*0.75/1024)+' КБ');
+  d.ontoggle=()=>{if(d.open&&!d.querySelector('img')){const img=el(d,'img');img.alt='Сохранённый чек';img.src=a.photo;}};
   button(d,'Убрать фото',()=>{delete a.photo;delete a.checksum;});
  }
  const list=el(root,'details');el(list,'summary','Состав покупки · '+a.items.length);
