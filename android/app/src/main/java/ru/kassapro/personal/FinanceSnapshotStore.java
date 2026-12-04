@@ -34,13 +34,7 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
            (jpeg[0]&255)!=255 || (jpeg[1]&255)!=216 ||
            (jpeg[jpeg.length-2]&255)!=255 || (jpeg[jpeg.length-1]&255)!=217)
             throw new IllegalArgumentException("Invalid JPEG attachment");
-        String digest;
-        try {
-            byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(jpeg);
-            StringBuilder hex=new StringBuilder(64);
-            for(byte b:hash) hex.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
-            digest=hex.toString();
-        } catch(java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+        String digest=photoDigest(jpeg);
         ContentValues row=new ContentValues();
         row.put("scope",scope); row.put("digest",digest); row.put("jpeg",jpeg);
         db.insertWithOnConflict("receipt_photos",null,row,SQLiteDatabase.CONFLICT_IGNORE);
@@ -48,11 +42,31 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
             throw new IllegalStateException("Attachment write verification failed");
         return digest;
     }
+    private static String photoDigest(byte[] jpeg) {
+        try {
+            byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(jpeg);
+            StringBuilder hex=new StringBuilder(64);
+            for(byte b:hash) {
+                hex.append(Character.forDigit((b&255)>>>4,16));
+                hex.append(Character.forDigit(b&15,16));
+            }
+            return hex.toString();
+        } catch(java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+    }
+    private static String legacyChecksum(String photo) {
+        int hash=0x811c9dc5;
+        for(int j=0;j<photo.length();j++) hash=(hash^photo.charAt(j))*0x01000193;
+        return Integer.toHexString(hash);
+    }
     static byte[] readPhoto(SQLiteDatabase db,String scope,String digest) {
         checkScope(scope);
         if(digest==null || !digest.matches("[0-9a-f]{64}")) throw new IllegalArgumentException("Invalid attachment ID");
         try(Cursor c=db.rawQuery("SELECT jpeg FROM receipt_photos WHERE scope=? AND digest=?",new String[]{scope,digest})) {
-            return c.moveToFirst()?c.getBlob(0):null;
+            if(!c.moveToFirst()) return null;
+            byte[] jpeg=c.getBlob(0);
+            if(jpeg==null || !digest.equals(photoDigest(jpeg)))
+                throw new IllegalStateException("Attachment digest mismatch");
+            return jpeg;
         }
     }
     // Staging helper only: callers must commit the transformed snapshot in the
@@ -76,9 +90,7 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
                !photo.substring(prefix.length()).matches("[A-Za-z0-9+/]+={0,2}"))
                 throw new IllegalArgumentException("Invalid legacy attachment");
             // Match the existing JS FNV-1a checksum exactly (unsigned hex).
-            int hash=0x811c9dc5;
-            for(int j=0;j<photo.length();j++) hash=(hash^photo.charAt(j))*0x01000193;
-            if(!Integer.toHexString(hash).equals(scan.optString("checksum")))
+            if(!legacyChecksum(photo).equals(scan.optString("checksum")))
                 throw new IllegalArgumentException("Legacy attachment checksum mismatch");
             byte[] jpeg=android.util.Base64.decode(photo.substring(prefix.length()),android.util.Base64.NO_WRAP);
             if(!photo.equals(prefix+android.util.Base64.encodeToString(jpeg,android.util.Base64.NO_WRAP)))
@@ -87,6 +99,31 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
             scan.put("photoRef",digest);
             scan.remove("photo");
             // Keep the legacy checksum for compatible export verification.
+        }
+        return result;
+    }
+    // Export adapter: only hydrate on explicit export or recovery, never on a normal ledger read.
+    // The returned copy uses the existing portable backup representation.
+    static org.json.JSONObject hydratePhotos(SQLiteDatabase db,String scope,org.json.JSONObject payload)
+            throws org.json.JSONException {
+        checkScope(scope);
+        if(!db.inTransaction()) throw new IllegalStateException("Attachment export requires a transaction");
+        org.json.JSONObject result=new org.json.JSONObject(payload.toString());
+        org.json.JSONArray txs=result.optJSONArray("txs");
+        if(txs==null) return result;
+        for(int i=0;i<txs.length();i++){
+            org.json.JSONObject tx=txs.optJSONObject(i);
+            if(tx==null) continue;
+            org.json.JSONObject scan=tx.optJSONObject("smartScan");
+            if(scan==null || !scan.has("photoRef")) continue;
+            if(scan.has("photo")) throw new IllegalArgumentException("Conflicting attachment references");
+            byte[] jpeg=readPhoto(db,scope,scan.getString("photoRef"));
+            if(jpeg==null) throw new IllegalStateException("Missing receipt attachment");
+            String photo="data:image/jpeg;base64,"+android.util.Base64.encodeToString(jpeg,android.util.Base64.NO_WRAP);
+            if(!legacyChecksum(photo).equals(scan.optString("checksum")))
+                throw new IllegalStateException("Receipt checksum mismatch");
+            scan.put("photo",photo);
+            scan.remove("photoRef");
         }
         return result;
     }

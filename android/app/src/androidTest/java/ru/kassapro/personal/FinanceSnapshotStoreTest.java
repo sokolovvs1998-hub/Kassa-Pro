@@ -105,6 +105,35 @@ public class FinanceSnapshotStoreTest {
             catch(IllegalArgumentException expected) { }
         } finally { db.endTransaction(); }
     }
+    @Test public void exportRoundTripAndMissingAttachment() throws Exception {
+        android.database.sqlite.SQLiteDatabase db=store.getWritableDatabase();
+        byte[] jpeg={(byte)255,(byte)216,1,2,(byte)255,(byte)217};
+        String photo="data:image/jpeg;base64,"+android.util.Base64.encodeToString(jpeg,android.util.Base64.NO_WRAP);
+        int hash=0x811c9dc5;
+        for(int i=0;i<photo.length();i++) hash=(hash^photo.charAt(i))*0x01000193;
+        org.json.JSONObject scan=new org.json.JSONObject().put("photo",photo).put("checksum",Integer.toHexString(hash));
+        org.json.JSONObject original=new org.json.JSONObject().put("txs",new org.json.JSONArray().put(new org.json.JSONObject().put("id","receipt1").put("smartScan",scan)));
+        db.beginTransaction();
+        try {
+            org.json.JSONObject detached=FinanceSnapshotStore.detachPhotos(db,REAL,original);
+            org.json.JSONObject exported=FinanceSnapshotStore.hydratePhotos(db,REAL,detached);
+            org.json.JSONObject restored=exported.getJSONArray("txs").getJSONObject(0).getJSONObject("smartScan");
+            assertEquals(photo,restored.getString("photo"));
+            assertEquals(scan.getString("checksum"),restored.getString("checksum"));
+            assertFalse(restored.has("photoRef"));
+            org.json.JSONObject ref=detached.getJSONArray("txs").getJSONObject(0).getJSONObject("smartScan");
+            assertFalse(ref.has("photo"));
+            String digest=ref.getString("photoRef");
+            try { FinanceSnapshotStore.hydratePhotos(db,DEMO,detached);fail("Cross-scope export accepted"); }
+            catch(IllegalStateException expected) { }
+            db.execSQL("UPDATE receipt_photos SET jpeg=? WHERE scope=? AND digest=?",new Object[]{new byte[]{1,2,3},REAL,digest});
+            try { FinanceSnapshotStore.hydratePhotos(db,REAL,detached);fail("Corrupt binary accepted"); }
+            catch(IllegalStateException expected) { }
+            db.delete("receipt_photos","scope=? AND digest=?",new String[]{REAL,digest});
+            try { FinanceSnapshotStore.hydratePhotos(db,REAL,detached);fail("Missing photo accepted"); }
+            catch(IllegalStateException expected) { }
+        } finally { db.endTransaction(); }
+    }
     @Test(expected=IllegalArgumentException.class) public void invalidScopeRejected() {
         store.read("arbitrary");
     }
