@@ -141,6 +141,19 @@ public class WebViewMigrationTest {
             assertEquals("true",evaluate(scenario,"DB.txs.some(t=>t.id==='fixture-1')"));
         }
     }
+    @Test public void offlineBundledOcrReadsWithoutWriting() throws Exception {
+        seedWebView();
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+            ready(scenario);
+            evaluate(scenario,"openTxSheet(null);$('scanReceiptBtn').click();scanFrame=document.createElement('canvas');scanFrame.width=600;scanFrame.height=220;var ctx=scanFrame.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,600,220);ctx.fillStyle='black';ctx.font='42px sans-serif';ctx.fillText('МАГАЗИН',40,70);ctx.fillText('ИТОГО 123.45',40,145);readScan().finally(()=>window.ocrDone=true);true");
+            long deadline=SystemClock.elapsedRealtime()+90000;
+            while(!"true".equals(evaluate(scenario,"window.ocrDone===true"))){
+                assertTrue("OCR timeout",SystemClock.elapsedRealtime()<deadline);SystemClock.sleep(500);
+            }
+            assertEquals(evaluate(scenario,"$('receiptError').textContent+' '+$('scanText').value"),"123.45",evaluate(scenario,"Receipt.parse($('scanText').value).amount"));
+            assertEquals("1",evaluate(scenario,"DB.txs.length"));
+        }
+    }
     @Test public void expenseQuickEntryOpensWithoutSavingAnOperation() throws Exception {
         seedWebView();
         android.content.Intent intent=new android.content.Intent(context,MainActivity.class).setAction("exp");

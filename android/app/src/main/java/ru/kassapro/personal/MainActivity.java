@@ -20,6 +20,7 @@ public class MainActivity extends Activity {
     private String pendingAction;
     private boolean pageReady;
     private boolean scanningReceipt;
+    private android.webkit.PermissionRequest cameraRequest;
     private FinanceSnapshotStore financeStore;
     private boolean sqliteBeta(){return getPackageName().endsWith(".beta");}
     private FinanceSnapshotStore finance(){if(financeStore==null)throw new IllegalStateException("SQLite unavailable");return financeStore;}
@@ -98,9 +99,21 @@ public class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){String target=req.getUrl().toString();return !HOME.equals(target)&&!(HOME+"?demo=1").equals(target);}
         });
         web.setWebChromeClient(new WebChromeClient(){
+            @Override public void onPermissionRequest(android.webkit.PermissionRequest request){
+                String video=android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE;
+                if(!sqliteBeta()||authenticating||cameraRequest!=null||!HOME.equals(web.getUrl())&&!(HOME+"?demo=1").equals(web.getUrl())
+                    ||!"https://appassets.androidplatform.net".equals(request.getOrigin().toString().replaceFirst("/$", ""))
+                    ||!java.util.Arrays.asList(request.getResources()).contains(video)){request.deny();return;}
+                if(checkSelfPermission(android.Manifest.permission.CAMERA)==0){request.grant(new String[]{video});return;}
+                cameraRequest=request;
+                requestPermissions(new String[]{android.Manifest.permission.CAMERA},74);
+            }
+            @Override public void onPermissionRequestCanceled(android.webkit.PermissionRequest request){
+                if(cameraRequest==request)cameraRequest=null;
+            }
             @Override public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> cb,FileChooserParams params){
                 if(chooser!=null)chooser.onReceiveValue(null);chooser=cb;
-                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");
+                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(java.util.Arrays.asList(params.getAcceptTypes()).contains("image/*")?"image/*":"*/*");
                 try{startActivityForResult(i,10);}catch(Exception e){chooser.onReceiveValue(null);chooser=null;}return true;
             }
         });
@@ -185,6 +198,12 @@ public class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
         super.onRequestPermissionsResult(code,permissions,results);
+        if(code==74&&cameraRequest!=null){
+            if(!authenticating&&results.length>0&&results[0]==0)
+                cameraRequest.grant(new String[]{android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+            else cameraRequest.deny();
+            cameraRequest=null;
+        }
         if(code!=7201)return;
         String time=pendingReminderTime;pendingReminderTime=null;
         if(time!=null && results.length>0 && results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED){

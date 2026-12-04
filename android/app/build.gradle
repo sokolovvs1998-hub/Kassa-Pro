@@ -30,6 +30,19 @@ android {
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
+// Build time only. WebView never downloads models or scripts.
+def scanRoot = rootProject.file('..')
+def scanBundle = tasks.register('bundleScan') {
+    inputs.files(new File(scanRoot,'scan/package-lock.json'),new File(scanRoot,'scan/bundle.cjs'),
+        new File(scanRoot,'src/finance/receipt.js'),new File(scanRoot,'src/finance/scan-ui.js'))
+    outputs.dir('src/main/assets/vendor/scan')
+    outputs.files('src/main/assets/src/finance/receipt.js','src/main/assets/src/finance/scan-ui.js')
+    doLast {
+        project.exec { workingDir scanRoot; commandLine 'npm','ci','--prefix','scan','--ignore-scripts','--no-audit','--no-fund' }
+        project.exec { workingDir scanRoot; commandLine 'node','scan/bundle.cjs','android/app/src/main/assets' }
+    }
+}
+tasks.named('preBuild').configure { dependsOn scanBundle }
 dependencies {
     implementation 'androidx.webkit:webkit:1.12.1'
     implementation 'com.journeyapps:zxing-android-embedded:4.3.0'

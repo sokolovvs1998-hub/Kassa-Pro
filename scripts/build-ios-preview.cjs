@@ -21,7 +21,7 @@ function build(){
   const out=path.join(root,'dist','ios-preview');
   fs.mkdirSync(path.join(out,'src','finance'),{recursive:true});
   for(const [file,data] of [['index.html',result.html],['manifest.json',result.manifest],['sw.js',result.sw]])fs.writeFileSync(path.join(out,file),data);
-  for(const p of ['icon.svg','src/finance/core.js','src/finance/sqlite-storage.js'])fs.copyFileSync(path.join(root,p),path.join(out,p));
+  for(const p of ['icon.svg','src/finance/receipt.js','src/finance/scan-ui.js','src/finance/core.js','src/finance/sqlite-storage.js'])fs.copyFileSync(path.join(root,p),path.join(out,p));
   console.log('Isolated PWA generated in '+out);
 }
 module.exports={transformPreview};

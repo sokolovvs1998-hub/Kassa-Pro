@@ -15,6 +15,6 @@ const worker=sw.replaceAll('kassa-preview-v3-cache-','kassa-react-lab-cache-');
 fs.mkdirSync(path.join(out,'src','finance'),{recursive:true});
 fs.mkdirSync(path.join(out,'ui'),{recursive:true});
 for(const [p,data] of [['index.html',isolated],['manifest.json',result.manifest],['sw.js',worker]])fs.writeFileSync(path.join(out,p),data);
-for(const p of ['icon.svg','src/finance/core.js','src/finance/sqlite-storage.js'])fs.copyFileSync(path.join(root,p),path.join(out,p));
+for(const p of ['icon.svg','src/finance/receipt.js','src/finance/scan-ui.js','src/finance/core.js','src/finance/sqlite-storage.js'])fs.copyFileSync(path.join(root,p),path.join(out,p));
 fs.copyFileSync(bundle,path.join(out,'ui','kassa-ui.js'));
 console.log('React laboratory generated: '+out);

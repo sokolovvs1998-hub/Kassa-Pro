@@ -1,0 +1,4 @@
+/vendor/scan/
+/scan/node_modules/
+/dist/
+/android/app/src/main/assets/vendor/scan/
