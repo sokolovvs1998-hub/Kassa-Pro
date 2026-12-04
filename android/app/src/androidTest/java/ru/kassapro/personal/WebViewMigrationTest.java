@@ -62,7 +62,7 @@ public class WebViewMigrationTest {
                     return new WebResourceResponse("text/html","UTF-8",new ByteArrayInputStream("<html><body>fixture</body></html>".getBytes(StandardCharsets.UTF_8)));
                 }
                 @Override public void onPageFinished(WebView v,String url){
-                    String script="(function(){localStorage.setItem("+JSONObject.quote(KEY)+","+JSONObject.quote(ORIGINAL)+");localStorage.setItem("+JSONObject.quote(DEMO)+","+JSONObject.quote(DEMO_ORIGINAL)+");localStorage.setItem("+JSONObject.quote(KEY+"_before_transfer")+","+JSONObject.quote(ORIGINAL)+");return localStorage.getItem("+JSONObject.quote(KEY)+")==="+JSONObject.quote(ORIGINAL)+";})()";
+                    String script="(function(){localStorage.removeItem('kassa_pro_v2_sqlite_initialized');localStorage.removeItem('kassa_pro_v2_demo_sqlite_initialized');localStorage.setItem("+JSONObject.quote(KEY)+","+JSONObject.quote(ORIGINAL)+");localStorage.setItem("+JSONObject.quote(DEMO)+","+JSONObject.quote(DEMO_ORIGINAL)+");localStorage.setItem("+JSONObject.quote(KEY+"_before_transfer")+","+JSONObject.quote(ORIGINAL)+");return localStorage.getItem("+JSONObject.quote(KEY)+")==="+JSONObject.quote(ORIGINAL)+";})()";
                     v.evaluateJavascript(script,value->{result.set(value);v.destroy();done.countDown();});
                 }
             });
@@ -139,6 +139,22 @@ public class WebViewMigrationTest {
             ready(scenario);
             assertEquals("true",evaluate(scenario,"DB.settings.fixtureRestart===true"));
             assertEquals("true",evaluate(scenario,"DB.txs.some(t=>t.id==='fixture-1')"));
+        }
+    }
+    @Test public void compactPhotoCommitRestartUndoAndCleanup() throws Exception {
+        seedWebView();
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+            ready(scenario);
+            assertEquals("true",evaluate(scenario,"storageBackend.detachedPhotos===true"));
+            assertEquals("true",evaluate(scenario,"var pic=document.createElement('canvas').toDataURL('image/jpeg'),tx={id:'pic',sum:5,type:'exp',date:'2026-01-01',smartScan:{items:[],photo:pic,checksum:KassaFinance.photoChecksum(pic)}};DB.txs.push(tx);storage.save(DB);showAddedUndo(tx);!!undoAction.record.smartScan.photoRef&&!DB.txs[1].smartScan.photo&&storage.isCurrent()"));
+            scenario.recreate();ready(scenario);
+            assertEquals("true",evaluate(scenario,"var a=DB.txs[1].smartScan;storageBackend.readPhoto(a.photoRef,a.checksum)===savedDatabaseForBackup().txs[1].smartScan.photo"));
+            evaluate(scenario,"var parts=[];KassaSQLiteStorage.pack(storage.read(),null,storageBackend.readPhoto,b=>parts.push(b)).then(()=>KassaSQLiteStorage.unpack(new Blob(parts),()=>null,JSON.parse,(id,encoded)=>{if(KassaAndroid.stagePhoto(KEY+'_demo',encoded,id)!==id)throw Error('stage')})).then(db=>window.packOK=db.txs.length===2).catch(e=>window.packOK=false);true");
+            long limit=SystemClock.elapsedRealtime()+20000;
+            while("true".equals(evaluate(scenario,"window.packOK===undefined"))&&SystemClock.elapsedRealtime()<limit)SystemClock.sleep(200);
+            assertEquals("true",evaluate(scenario,"window.packOK"));
+            assertEquals("0",evaluate(scenario,"deleteTx('pic');KassaAndroid.sqliteCollect(KEY,KassaAndroid.sqliteRead(KEY),'[]')"));
+            assertEquals("true",evaluate(scenario,"$('undoBtn').click();!!DB.txs[1].smartScan.photoRef"));
         }
     }
     @Test public void offlineBundledOcrReadsWithoutWriting() throws Exception {

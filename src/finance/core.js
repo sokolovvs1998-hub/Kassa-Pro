@@ -883,7 +883,7 @@
       commit(apply,db,next);
     }
     const importBatch=db=>guardedBatch(db,'_before_bank_import');
-    return Object.freeze({read,checkpoint,save,replace,reset,safetyCopy,importBatch,guardedBatch,recoveryCopies,isCurrent});
+    return Object.freeze({initialValue:()=>expected,read,checkpoint,save,replace,reset,safetyCopy,importBatch,guardedBatch,recoveryCopies,isCurrent});
   }
   function transactionIndex(rows,today){
     const months=new Map(),actual=[];

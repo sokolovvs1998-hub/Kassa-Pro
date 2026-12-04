@@ -242,14 +242,16 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
     private static void verifyReferences(SQLiteDatabase db,String scope,String before,String after)
             throws org.json.JSONException {
         java.util.Map<String,String> trusted=referenceChecksums(before);
+        java.util.Set<String> present=new java.util.HashSet<>();
+        if(!trusted.isEmpty())try(Cursor c=db.rawQuery("SELECT digest FROM receipt_photos WHERE scope=? AND length(jpeg)>=4",new String[]{scope})){
+            while(c.moveToNext())present.add(c.getString(0));
+        }
         for(java.util.Map.Entry<String,String> entry:referenceChecksums(after).entrySet()){
             String digest=entry.getKey(),checksum=entry.getValue();
             if(checksum.equals(trusted.get(digest))){
                 // Unchanged references need only an existence check on ordinary saves.
                 // Full digest verification happens on explicit read/export.
-                try(Cursor c=db.rawQuery("SELECT length(jpeg) FROM receipt_photos WHERE scope=? AND digest=?",new String[]{scope,digest})){
-                    if(!c.moveToFirst() || c.getInt(0)<4) throw new IllegalStateException("Missing receipt attachment");
-                }
+                if(!present.contains(digest))throw new IllegalStateException("Missing receipt attachment");
             }else{
                 byte[] jpeg=readPhoto(db,scope,digest);
                 if(jpeg==null || !checksum.equals(legacyChecksum("data:image/jpeg;base64,"+
@@ -277,6 +279,41 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
             db.setTransactionSuccessful();
             return compact;
         } finally {db.endTransaction();}
+    }
+    synchronized String stagePhoto(String scope,String encoded,String digest){
+        checkScope(scope);
+        if(encoded.length()>700000)throw new IllegalArgumentException();
+        byte[] jpeg=android.util.Base64.decode(encoded,android.util.Base64.NO_WRAP);
+        if(!photoDigest(jpeg).equals(digest))throw new IllegalArgumentException("Invalid archive photo");
+        return putPhoto(getWritableDatabase(),scope,jpeg);
+    }
+    synchronized String stats(String scope,long temp) throws org.json.JSONException {
+        checkScope(scope);
+        SQLiteDatabase db=getReadableDatabase();
+        long ledger=android.database.DatabaseUtils.longForQuery(db,"SELECT length(payload) FROM snapshots WHERE scope=?",new String[]{scope});
+        long images=android.database.DatabaseUtils.longForQuery(db,"SELECT coalesce(sum(length(jpeg)),0) FROM receipt_photos WHERE scope=?",new String[]{scope});
+        return new org.json.JSONObject().put("ledger",ledger).put("images",images).put("temp",temp).toString();
+    }
+    synchronized int collect(String scope,String expected,String pinned) throws org.json.JSONException {
+        checkScope(scope);
+        SQLiteDatabase db=getWritableDatabase();
+        db.beginTransaction();
+        try{
+            String raw=readSnapshot(db,scope);
+            if(raw==null||!raw.equals(expected))throw new IllegalStateException("Stale cleanup");
+            org.json.JSONObject envelope=new org.json.JSONObject(raw);
+            if(!envelope.has(scope))throw new IllegalStateException();
+            java.util.Set<String> keep=new java.util.HashSet<>(referenceChecksums(raw).keySet());
+            org.json.JSONArray extra=new org.json.JSONArray(pinned);
+            for(int i=0;i<extra.length();i++)keep.add(extra.getString(i));
+            java.util.List<String> unused=new java.util.ArrayList<>();
+            try(Cursor c=db.rawQuery("SELECT digest FROM receipt_photos WHERE scope=?",new String[]{scope})){
+                while(c.moveToNext())if(!keep.contains(c.getString(0)))unused.add(c.getString(0));
+            }
+            for(String id:unused)db.delete("receipt_photos","scope=? AND digest=?",new String[]{scope,id});
+            db.setTransactionSuccessful();
+            return unused.size();
+        }finally{db.endTransaction();}
     }
     synchronized String readReceiptPhoto(String scope,String digest,String checksum){
         checkScope(scope);

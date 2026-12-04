@@ -85,5 +85,97 @@
       removeItem(key){change(key,null,true);}
     });
   }
-  return Object.freeze({createStorage});
+  // KPA2: header, checked manifest, ledger chunks, then unique JPEGs in ledger order.
+  // A fresh salt derives a new AES key per file. Frame indices supply unique IVs.
+  const magic='KPA2',chunk=512000,utf=new TextEncoder();
+  function b64(bytes){
+    let s='';
+    for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));
+    return btoa(s);
+  }
+  function refs(data){
+    const map=new Map();
+    for(const row of data.txs){
+      const a=row.smartScan;if(!a?.photoRef)continue;
+      if(map.has(a.photoRef)&&map.get(a.photoRef)!==a.checksum)throw Error('Разные контрольные суммы фото');
+      map.set(a.photoRef,a.checksum);
+    }
+    return map;
+  }
+  const digest=async b=>new Uint8Array(await crypto.subtle.digest('SHA-256',b));
+  const hex=bytes=>Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');
+  async function codec(header,password){
+    let key,i=0;
+    if(header[4]===1){
+      if(typeof password!=='string'||password.length<12)throw Error('Проверь пароль копии.');
+      const material=await crypto.subtle.importKey('raw',utf.encode(password),'PBKDF2',false,['deriveKey']);
+      key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:header,iterations:600000,hash:'SHA-256'},material,
+        {name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+    }else if(header[4]!==0)throw Error('Неизвестный формат защиты.');
+    return async (bytes,writing)=>{
+      const iv=new Uint8Array(12);new DataView(iv.buffer).setUint32(8,i++);
+      if(key){
+        try{return new Uint8Array(await crypto.subtle[writing?'encrypt':'decrypt']({name:'AES-GCM',iv,additionalData:header},key,bytes));}
+        catch{throw Error('Проверь пароль и целостность файла.');}
+      }
+      const plain=writing?bytes:bytes.slice(32);
+      const checksum=await digest(await new Blob([header,iv,plain]).arrayBuffer());
+      if(!writing){
+        if(hex(checksum)!==hex(bytes.slice(0,32)))throw Error('Повреждена часть копии.');
+        return plain;
+      }
+      const out=new Uint8Array(plain.length+32);out.set(checksum);out.set(plain,32);return out;
+    };
+  }
+  async function pack(raw,password,read,append,progress=()=>{}){
+    const header=crypto.getRandomValues(new Uint8Array(21));header.set(utf.encode(magic));header[4]=password===null?0:1;
+    const encode=await codec(header,password),ledger=utf.encode(raw),photos=refs(JSON.parse(raw));
+    if(ledger.length>32000000)throw Error('Финансовая часть архива превышает 32 МБ.');
+    append(header);
+    async function write(bytes){
+      const out=await encode(bytes,true),size=new Uint8Array(4);
+      new DataView(size.buffer).setUint32(0,out.length);append(size);append(out);
+    }
+    await write(utf.encode(String(ledger.length)));
+    for(let i=0;i<ledger.length;i+=chunk)await write(ledger.subarray(i,i+chunk));
+    let n=0;
+    for(const [id,checksum] of photos){
+      const str=atob(read(id,checksum).split(',')[1]),jpeg=new Uint8Array(str.length);
+      for(let j=0;j<str.length;j++)jpeg[j]=str.charCodeAt(j);
+      if(jpeg.length>525000||hex(await digest(jpeg))!==id)throw Error('Не совпадает SHA-256 фото.');
+      await write(jpeg);progress(++n,photos.size);
+    }
+  }
+  async function unpack(file,ask,validate,stage,progress=()=>{}){
+    let offset=0;
+    async function take(n){
+      if(n>525032||offset+n>file.size)throw Error('Неполный файл копии.');
+      const bytes=new Uint8Array(await file.slice(offset,offset+n).arrayBuffer());offset+=n;
+      if(bytes.length!==n)throw Error('Ошибка чтения копии.');
+      return bytes;
+    }
+    const decoder=new TextDecoder('utf-8',{fatal:true}),header=await take(21);
+    if(decoder.decode(header.slice(0,4))!==magic)throw Error('Неизвестный формат.');
+    const password=header[4]===1?await ask():null;
+    if(header[4]===1&&password===null)return null;
+    const decode=await codec(header,password);
+    async function frame(){return decode(await take(new DataView((await take(4)).buffer).getUint32(0)),false);}
+    const length=Number(decoder.decode(await frame()));
+    if(!Number.isSafeInteger(length)||length<1||length>32000000)throw Error('Неверный размер истории.');
+    const ledger=new Uint8Array(length);
+    for(let i=0;i<length;i+=chunk){
+      const part=await frame();
+      if(part.length!==Math.min(chunk,length-i))throw Error('История неполная.');
+      ledger.set(part,i);
+    }
+    const db=validate(decoder.decode(ledger)),photos=refs(db);let n=0;
+    for(const [id,checksum] of photos){
+      const jpeg=await frame();
+      if(hex(await digest(jpeg))!==id)throw Error('Фото повреждено.');
+      stage(id,b64(jpeg),checksum);progress(++n,photos.size);
+    }
+    if(offset!==file.size)throw Error('Лишние данные в конце копии.');
+    return db;
+  }
+  return Object.freeze({createStorage,pack,unpack,b64,magic});
 });

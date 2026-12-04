@@ -22,6 +22,13 @@ public class MainActivity extends Activity {
     private boolean scanningReceipt;
     private android.webkit.PermissionRequest cameraRequest;
     private FinanceSnapshotStore financeStore;
+    private volatile java.io.File archive;
+    private volatile long archiveLength;
+    private volatile boolean copying;
+    private java.io.File archiveFile(String scope){
+        if(!"kassa_pro_v2".equals(scope)&&!"kassa_pro_v2_demo".equals(scope))throw new IllegalArgumentException();
+        return new java.io.File(getCacheDir(),scope+".archive.part");
+    }
     private boolean sqliteBeta(){return getPackageName().endsWith(".beta");}
     private FinanceSnapshotStore finance(){if(financeStore==null)throw new IllegalStateException("SQLite unavailable");return financeStore;}
     private boolean authenticating=false;
@@ -180,6 +187,45 @@ public class MainActivity extends Activity {
                 try{return finance().migratePhotoSnapshot(scope,expected);}
                 catch(Exception | OutOfMemoryError e){return false;}
             }
+            @JavascriptInterface public String sqliteStats(String scope)throws org.json.JSONException{
+                return finance().stats(scope,archiveFile(scope).length());
+            }
+            @JavascriptInterface public int sqliteCollect(String scope,String expected,String pinned)throws org.json.JSONException{
+                return finance().collect(scope,expected,pinned);
+            }
+            @JavascriptInterface public String stagePhoto(String scope,String encoded,String digest){
+                return finance().stagePhoto(scope,encoded,digest);
+            }
+            @JavascriptInterface public boolean cleanArchive(String scope){
+                java.io.File f=archiveFile(scope);
+                if(copying)return false;
+                if(f.equals(archive))archive=null;
+                return !f.exists()||f.delete();
+            }
+            @JavascriptInterface public boolean archiveStart(String scope){
+                if(archive!=null||!cleanArchive(scope))return false;
+                archiveLength=0;archive=archiveFile(scope);return true;
+            }
+            @JavascriptInterface public boolean archiveAppend(String part){
+                if(copying||archive==null||archive.length()!=archiveLength||part.length()>1000000)return false;
+                try(java.io.FileOutputStream out=new java.io.FileOutputStream(archive,true)){
+                    byte[] bytes=android.util.Base64.decode(part,android.util.Base64.NO_WRAP);
+                    out.write(bytes);archiveLength+=bytes.length;return true;
+                }catch(Exception e){return false;}
+            }
+            @JavascriptInterface public void archiveFinish(String name){
+                if(archive==null||copying||archive.length()!=archiveLength)throw new IllegalStateException();
+                copying=true;
+                runOnUiThread(()->{
+                    Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/octet-stream");
+                    i.putExtra(Intent.EXTRA_TITLE,name);
+                    try{startActivityForResult(i,75);}catch(Exception e){
+                        copying=false;archive.delete();archive=null;
+                        Toast.makeText(MainActivity.this,"Не удалось открыть сохранение",Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
             @JavascriptInterface public String sqlitePhoto(String scope,String digest,String checksum){
                 return finance().readReceiptPhoto(scope,digest,checksum);
             }
@@ -296,6 +342,29 @@ public class MainActivity extends Activity {
             return;
         }
         if(request==10&&chooser!=null){chooser.onReceiveValue(result==RESULT_OK&&data!=null&&data.getData()!=null?new Uri[]{data.getData()}:null);chooser=null;}
+        if(request==75){
+            final java.io.File file=archive;
+            if(file==null){Toast.makeText(this,"Повторите создание копии",Toast.LENGTH_LONG).show();return;}
+            if(result!=RESULT_OK||data==null||data.getData()==null){file.delete();archive=null;copying=false;return;}
+            final long expected=archiveLength;
+            new Thread(()->{
+                try{
+                    long count=0;
+                    try(java.io.FileInputStream in=new java.io.FileInputStream(file);
+                        java.io.OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){
+                        byte[] buffer=new byte[65536];int n;
+                        while((n=in.read(buffer))!=-1){out.write(buffer,0,n);count+=n;}
+                        out.flush();
+                    }
+                    if(count!=expected)throw new java.io.IOException();
+                    if(file.equals(archiveFile("kassa_pro_v2"))&&!backupReceipt().edit().putLong("last_saved_at",System.currentTimeMillis()).commit())throw new java.io.IOException();
+                    runOnUiThread(()->{Toast.makeText(this,"Копия сохранена",Toast.LENGTH_LONG).show();
+                        if(web!=null)web.evaluateJavascript("window.proRefreshBackupReceipt && window.proRefreshBackupReceipt()",null);});
+                }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Копия не подтверждена. Повторите сохранение",Toast.LENGTH_LONG).show());}
+                finally{file.delete();archive=null;copying=false;}
+            }).start();
+            return;
+        }
         if(request==11){
             String text=pendingText;long backupAt=pendingBackupAt;
             pendingText=null;pendingBackupAt=0;
