@@ -13,13 +13,47 @@ import java.util.Objects;
 public final class FinanceSnapshotStore extends SQLiteOpenHelper {
     private static final int CHUNK = 65536;
     public FinanceSnapshotStore(Context context) {
-        super(context.getApplicationContext(), "kassa_finance.db", null, 1);
+        super(context.getApplicationContext(), "kassa_finance.db", null, 2);
     }
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE snapshots (scope TEXT PRIMARY KEY NOT NULL, payload BLOB NOT NULL)");
+        createAttachments(db);
     }
     @Override public void onUpgrade(SQLiteDatabase db,int oldVersion,int newVersion) {
+        if(oldVersion==1 && newVersion==2) { createAttachments(db); return; }
         throw new IllegalStateException("Unsupported snapshot schema upgrade");
+    }
+    private static void createAttachments(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE receipt_photos (scope TEXT NOT NULL, digest TEXT NOT NULL, jpeg BLOB NOT NULL, PRIMARY KEY(scope,digest))");
+    }
+    // Content-addressed binary attachments. The snapshot bridge is unchanged until
+    // migration, lazy retrieval and backup integration are tested together.
+    static String putPhoto(SQLiteDatabase db,String scope,byte[] jpeg) {
+        checkScope(scope);
+        if(jpeg==null || jpeg.length<4 || jpeg.length>525000 ||
+           (jpeg[0]&255)!=255 || (jpeg[1]&255)!=216 ||
+           (jpeg[jpeg.length-2]&255)!=255 || (jpeg[jpeg.length-1]&255)!=217)
+            throw new IllegalArgumentException("Invalid JPEG attachment");
+        String digest;
+        try {
+            byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(jpeg);
+            StringBuilder hex=new StringBuilder(64);
+            for(byte b:hash) hex.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
+            digest=hex.toString();
+        } catch(java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+        ContentValues row=new ContentValues();
+        row.put("scope",scope); row.put("digest",digest); row.put("jpeg",jpeg);
+        db.insertWithOnConflict("receipt_photos",null,row,SQLiteDatabase.CONFLICT_IGNORE);
+        if(!java.util.Arrays.equals(jpeg,readPhoto(db,scope,digest)))
+            throw new IllegalStateException("Attachment write verification failed");
+        return digest;
+    }
+    static byte[] readPhoto(SQLiteDatabase db,String scope,String digest) {
+        checkScope(scope);
+        if(digest==null || !digest.matches("[0-9a-f]{64}")) throw new IllegalArgumentException("Invalid attachment ID");
+        try(Cursor c=db.rawQuery("SELECT jpeg FROM receipt_photos WHERE scope=? AND digest=?",new String[]{scope,digest})) {
+            return c.moveToFirst()?c.getBlob(0):null;
+        }
     }
     private static void checkScope(String scope) {
         if (!"kassa_pro_v2".equals(scope) && !"kassa_pro_v2_demo".equals(scope))

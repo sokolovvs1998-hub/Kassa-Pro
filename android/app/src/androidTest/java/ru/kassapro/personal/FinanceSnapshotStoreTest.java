@@ -55,6 +55,30 @@ public class FinanceSnapshotStoreTest {
         assertTrue(store.compareAndSet(REAL,payload,"updated"));
         assertEquals("updated",store.read(REAL));
     }
+    @Test public void binaryPhotosDeduplicateAndIsolate() {
+        byte[] jpeg={(byte)255,(byte)216,1,2,(byte)255,(byte)217};
+        android.database.sqlite.SQLiteDatabase db=store.getWritableDatabase();
+        String id=FinanceSnapshotStore.putPhoto(db,REAL,jpeg);
+        assertEquals(id,FinanceSnapshotStore.putPhoto(db,REAL,jpeg));
+        assertArrayEquals(jpeg,FinanceSnapshotStore.readPhoto(db,REAL,id));
+        assertNull(FinanceSnapshotStore.readPhoto(db,DEMO,id));
+        try(android.database.Cursor c=db.rawQuery("SELECT count(*) FROM receipt_photos",null)){
+            assertTrue(c.moveToFirst());assertEquals(1,c.getInt(0));
+        }
+        store.close();store=new FinanceSnapshotStore(context);
+        assertArrayEquals(jpeg,FinanceSnapshotStore.readPhoto(store.getReadableDatabase(),REAL,id));
+    }
+    @Test public void upgradePreservesLegacySnapshot() {
+        store.close();
+        context.deleteDatabase("kassa_finance.db");
+        android.database.sqlite.SQLiteDatabase old=context.openOrCreateDatabase("kassa_finance.db",0,null);
+        old.execSQL("CREATE TABLE snapshots (scope TEXT PRIMARY KEY NOT NULL, payload BLOB NOT NULL)");
+        old.execSQL("INSERT INTO snapshots VALUES (?,?)",new Object[]{REAL,"legacy".getBytes(java.nio.charset.StandardCharsets.UTF_8)});
+        old.setVersion(1);old.close();
+        store=new FinanceSnapshotStore(context);
+        assertEquals("legacy",store.read(REAL));
+        assertTrue(store.compareAndSet(REAL,"legacy","updated"));
+    }
     @Test(expected=IllegalArgumentException.class) public void invalidScopeRejected() {
         store.read("arbitrary");
     }
