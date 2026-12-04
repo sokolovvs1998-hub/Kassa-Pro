@@ -212,6 +212,76 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
             return true;
         } finally { db.endTransaction(); }
     }
+    private static java.util.Map<String,String> referenceChecksums(String raw) throws org.json.JSONException {
+        java.util.Map<String,String> refs=new java.util.HashMap<>();
+        if(raw==null) return refs;
+        org.json.JSONObject envelope=new org.json.JSONObject(raw);
+        java.util.Iterator<String> keys=envelope.keys();
+        while(keys.hasNext()){
+            Object value=new org.json.JSONTokener(envelope.getString(keys.next())).nextValue();
+            org.json.JSONArray txs=value instanceof org.json.JSONArray?(org.json.JSONArray)value:
+                value instanceof org.json.JSONObject?((org.json.JSONObject)value).optJSONArray("txs"):null;
+            if(txs==null) throw new IllegalArgumentException("Invalid snapshot ledger");
+            for(int i=0;i<txs.length();i++){
+                org.json.JSONObject tx=txs.optJSONObject(i);
+                org.json.JSONObject scan=tx==null?null:tx.optJSONObject("smartScan");
+                if(scan==null || !scan.has("photoRef")) continue;
+                String digest=scan.getString("photoRef"),checksum=scan.getString("checksum");
+                if(scan.has("photo") || !digest.matches("[0-9a-f]{64}") || !checksum.matches("[0-9a-f]{1,8}"))
+                    throw new IllegalArgumentException("Invalid attachment reference");
+                String prior=refs.put(digest,checksum);
+                if(prior!=null && !prior.equals(checksum)) throw new IllegalArgumentException("Conflicting receipt checksums");
+            }
+        }
+        return refs;
+    }
+    private static void verifyReferences(SQLiteDatabase db,String scope,String before,String after)
+            throws org.json.JSONException {
+        java.util.Map<String,String> trusted=referenceChecksums(before);
+        for(java.util.Map.Entry<String,String> entry:referenceChecksums(after).entrySet()){
+            String digest=entry.getKey(),checksum=entry.getValue();
+            if(checksum.equals(trusted.get(digest))){
+                // Unchanged references need only an existence check on ordinary saves.
+                // Full digest verification happens on explicit read/export.
+                try(Cursor c=db.rawQuery("SELECT length(jpeg) FROM receipt_photos WHERE scope=? AND digest=?",new String[]{scope,digest})){
+                    if(!c.moveToFirst() || c.getInt(0)<4) throw new IllegalStateException("Missing receipt attachment");
+                }
+            }else{
+                byte[] jpeg=readPhoto(db,scope,digest);
+                if(jpeg==null || !checksum.equals(legacyChecksum("data:image/jpeg;base64,"+
+                    android.util.Base64.encodeToString(jpeg,android.util.Base64.NO_WRAP))))
+                    throw new IllegalStateException("Invalid receipt attachment");
+            }
+        }
+    }
+    // Returns the exact committed compact snapshot, or null on a stale write.
+    // The existing bridge stays unchanged until the JS adapter consumes this result.
+    synchronized String compareAndSetDetached(String scope,String expected,String next) throws org.json.JSONException {
+        checkScope(scope);
+        if(next==null) throw new IllegalArgumentException("Snapshot cannot be null");
+        SQLiteDatabase db=getWritableDatabase();
+        db.beginTransaction();
+        try {
+            String current=readSnapshot(db,scope);
+            if(!Objects.equals(current,expected)) return null;
+            String compact=transformPhotoEnvelope(db,scope,next,false);
+            verifyReferences(db,scope,current,compact);
+            ContentValues row=new ContentValues();
+            row.put("scope",scope);row.put("payload",compact.getBytes(StandardCharsets.UTF_8));
+            if(db.insertWithOnConflict("snapshots",null,row,SQLiteDatabase.CONFLICT_REPLACE)==-1)
+                throw new IllegalStateException("Snapshot write failed");
+            db.setTransactionSuccessful();
+            return compact;
+        } finally {db.endTransaction();}
+    }
+    synchronized String readReceiptPhoto(String scope,String digest,String checksum){
+        checkScope(scope);
+        byte[] jpeg=readPhoto(getReadableDatabase(),scope,digest);
+        if(jpeg==null) throw new IllegalStateException("Missing receipt attachment");
+        String photo="data:image/jpeg;base64,"+android.util.Base64.encodeToString(jpeg,android.util.Base64.NO_WRAP);
+        if(!legacyChecksum(photo).equals(checksum)) throw new IllegalStateException("Receipt checksum mismatch");
+        return photo;
+    }
     public synchronized boolean compareAndSet(String scope,String expected,String next) {
         checkScope(scope);
         if(next==null) throw new IllegalArgumentException("Snapshot cannot be null");

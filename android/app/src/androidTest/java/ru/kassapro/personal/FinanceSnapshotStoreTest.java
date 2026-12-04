@@ -185,6 +185,40 @@ public class FinanceSnapshotStoreTest {
             assertTrue(c.moveToFirst());assertEquals(0,c.getInt(0));
         }
     }
+    @Test public void detachedWritesAndLazyReadsPreserveAtomicity() throws Exception {
+        byte[] jpeg={(byte)255,(byte)216,1,2,(byte)255,(byte)217};
+        String photo="data:image/jpeg;base64,"+android.util.Base64.encodeToString(jpeg,android.util.Base64.NO_WRAP);
+        int hash=0x811c9dc5;
+        for(int i=0;i<photo.length();i++) hash=(hash^photo.charAt(i))*0x01000193;
+        String checksum=Integer.toHexString(hash);
+        org.json.JSONObject scan=new org.json.JSONObject().put("photo",photo).put("checksum",checksum);
+        org.json.JSONObject tx=new org.json.JSONObject().put("id","receipt1").put("smartScan",scan);
+        org.json.JSONObject ledger=new org.json.JSONObject().put("txs",new org.json.JSONArray().put(tx));
+        String raw=new org.json.JSONObject().put(REAL,ledger.toString()).toString();
+        String compact=store.compareAndSetDetached(REAL,null,raw);
+        assertNotNull(compact);
+        assertEquals(compact,store.read(REAL));
+        assertFalse(compact.contains("data:image"));
+        assertNull(store.compareAndSetDetached(REAL,null,raw));
+        org.json.JSONObject envelope=new org.json.JSONObject(compact);
+        ledger=new org.json.JSONObject(envelope.getString(REAL));
+        scan=ledger.getJSONArray("txs").getJSONObject(0).getJSONObject("smartScan");
+        String digest=scan.getString("photoRef");
+        assertEquals(photo,store.readReceiptPhoto(REAL,digest,checksum));
+        ledger.put("settings",new org.json.JSONObject().put("test",true));
+        envelope.put(REAL,ledger.toString());
+        String updated=store.compareAndSetDetached(REAL,compact,envelope.toString());
+        assertNotNull(updated);assertFalse(updated.contains("data:image"));
+        scan.put("photoRef","a".repeat(64));
+        envelope.put(REAL,ledger.toString());
+        try {store.compareAndSetDetached(REAL,updated,envelope.toString());fail("Missing reference accepted");}
+        catch(IllegalStateException expected){}
+        assertEquals(updated,store.read(REAL));
+        try {store.readReceiptPhoto(DEMO,digest,checksum);fail("Cross-scope read accepted");}
+        catch(IllegalStateException expected){}
+        try {store.readReceiptPhoto(REAL,digest,"0");fail("Bad checksum accepted");}
+        catch(IllegalStateException expected){}
+    }
     @Test(expected=IllegalArgumentException.class) public void invalidScopeRejected() {
         store.read("arbitrary");
     }
