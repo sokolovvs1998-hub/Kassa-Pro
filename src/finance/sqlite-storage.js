@@ -127,6 +127,17 @@
       const out=new Uint8Array(plain.length+32);out.set(checksum);out.set(plain,32);return out;
     };
   }
+  function checkedJpeg(bytes){
+    if(bytes.length<4||bytes.length>525000||bytes[0]!==255||bytes[1]!==216||
+       bytes[bytes.length-2]!==255||bytes[bytes.length-1]!==217)throw Error('Некорректное фото чека.');
+    return bytes;
+  }
+  function checkPhotoChecksum(encoded,checksum){
+    let hash=2166136261;
+    const value='data:image/jpeg;base64,'+encoded;
+    for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);
+    if((hash>>>0).toString(16)!==checksum)throw Error('Не совпадает контрольная сумма фото.');
+  }
   async function pack(raw,password,read,append,progress=()=>{}){
     const header=crypto.getRandomValues(new Uint8Array(21));header.set(utf.encode(magic));header[4]=password===null?0:1;
     const encode=await codec(header,password),ledger=utf.encode(raw),photos=refs(JSON.parse(raw));
@@ -140,9 +151,15 @@
     for(let i=0;i<ledger.length;i+=chunk)await write(ledger.subarray(i,i+chunk));
     let n=0;
     for(const [id,checksum] of photos){
-      const str=atob(read(id,checksum).split(',')[1]),jpeg=new Uint8Array(str.length);
+      const data=read(id,checksum);
+      if(typeof data!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(data)||data.length>700000)
+        throw Error('Некорректное фото чека.');
+      const encoded=data.slice('data:image/jpeg;base64,'.length);
+      checkPhotoChecksum(encoded,checksum);
+      const str=atob(encoded),jpeg=new Uint8Array(str.length);
       for(let j=0;j<str.length;j++)jpeg[j]=str.charCodeAt(j);
-      if(jpeg.length>525000||hex(await digest(jpeg))!==id)throw Error('Не совпадает SHA-256 фото.');
+      checkedJpeg(jpeg);
+      if(b64(jpeg)!==encoded||hex(await digest(jpeg))!==id)throw Error('Не совпадает SHA-256 фото.');
       await write(jpeg);progress(++n,photos.size);
     }
   }
@@ -170,9 +187,11 @@
     }
     const db=validate(decoder.decode(ledger)),photos=refs(db);let n=0;
     for(const [id,checksum] of photos){
-      const jpeg=await frame();
+      const jpeg=checkedJpeg(await frame());
       if(hex(await digest(jpeg))!==id)throw Error('Фото повреждено.');
-      stage(id,b64(jpeg),checksum);progress(++n,photos.size);
+      const encoded=b64(jpeg);
+      checkPhotoChecksum(encoded,checksum);
+      stage(id,encoded,checksum);progress(++n,photos.size);
     }
     if(offset!==file.size)throw Error('Лишние данные в конце копии.');
     return db;

@@ -25,3 +25,12 @@ test('migration failure, interruption and missing database fail closed',()=>{
  s.createStorage(legacy,native,key);raw=null;
  a.throws(()=>s.createStorage(legacy,native,key),/недоступна/);
 });
+
+test('archive export refuses checksum mismatch and non-JPEG attachment',async()=>{
+ const bad=JSON.parse(JSON.stringify(db));for(const row of bad.txs)row.smartScan.checksum='0';
+ await a.rejects(s.pack(JSON.stringify(bad),null,()=>photo,()=>{}),/контрольная сумма/);
+ const bytes=Buffer.from('01020304','hex'),badPhoto='data:image/jpeg;base64,'+bytes.toString('base64');
+ const badId=require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+ for(const row of bad.txs){row.smartScan.photoRef=badId;row.smartScan.checksum=core.photoChecksum(badPhoto);}
+ await a.rejects(s.pack(JSON.stringify(bad),null,()=>badPhoto,()=>{}),/Некорректное фото/);
+});

@@ -1,0 +1,65 @@
+name: Photo storage benchmark
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop/v3]
+    paths:
+      - '.github/workflows/photo-storage-benchmark.yml'
+      - 'scripts/benchmark-photo-storage.cjs'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rows: 1000
+            photos: 100
+          - rows: 10000
+            photos: 500
+          - rows: 50000
+            photos: 1000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Generate synthetic receipt JPEG
+        run: |
+          python3 -m venv /tmp/kassa-bench-env
+          /tmp/kassa-bench-env/bin/pip install Pillow==11.3.0
+          /tmp/kassa-bench-env/bin/python - <<'PY'
+          from PIL import Image, ImageDraw, ImageFont
+          import random
+          w,h=1200,2200
+          rng=random.Random(42)
+          data=rng.randbytes(w*h)
+          paper=Image.frombytes('L',(w,h),data).point(lambda x: 220+x*35//255)
+          draw=ImageDraw.Draw(paper)
+          font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf',32)
+          draw.text((100,55),'TEST RECEIPT / SYNTHETIC',font=font,fill=15)
+          for i in range(32):
+              draw.text((100,140+i*53),f'ITEM {i+1:02d}       1 x {rng.randrange(10,999):3d}.00',font=font,fill=25)
+          draw.text((100,1940),'TOTAL  12345.00',font=font,fill=5)
+          paper.convert('RGB').save('/tmp/receipt.jpg',quality=90)
+          PY
+      - name: Compare legacy and compact formats
+        env:
+          ROWS: ${{ matrix.rows }}
+          PHOTOS: ${{ matrix.photos }}
+        run: |
+          set -o pipefail
+          mkdir -p benchmark
+          for mode in legacy compact; do
+            node --expose-gc scripts/benchmark-photo-storage.cjs /tmp/receipt.jpg "$ROWS" "$PHOTOS" "$mode" | tee "benchmark/$mode.json"
+          done
+          echo '### Synthetic Node/SQLite benchmark (not Android device measurements)' >> "$GITHUB_STEP_SUMMARY"
+          cat benchmark/*.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: photo-benchmark-${{ matrix.rows }}-${{ matrix.photos }}
+          path: benchmark/
