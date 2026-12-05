@@ -561,8 +561,9 @@ for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]]){
   await button.click();
   assert.equal(await page.locator('#ledgerMode').inputValue(),'custom');
   assert.equal(await page.locator('#proHistoryCategory option:checked').textContent(),category);
-  assert.match(await page.locator('#ledgerFrom').inputValue(),/-01-01$/);
-  assert.match(await page.locator('#ledgerTo').inputValue(),/-12-31$/);
+  const from=await page.locator('#ledgerFrom').inputValue(),today=await page.evaluate(()=>proISO(new Date()));
+  assert.match(from,/-01-01$/);
+  assert.equal(await page.locator('#ledgerTo').inputValue(),from.slice(0,4)===today.slice(0,4)?today:from.slice(0,4)+'-12-31');
  }));
 }
 
