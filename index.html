@@ -2526,8 +2526,9 @@ function renderProDashboard(inc,exp){
   capital.innerHTML='<h3>Капитал и накопления</h3>'+(isCurrent?'<div class="pro-row"><span>Чистый капитал</span><strong>'+esc(fmt(liquid+saved+invested-overview.debt))+'</strong></div>':'')+'<div class="pro-row"><span>Накопления</span><strong>'+esc(fmt(saved))+'</strong></div><div class="pro-row"><span>'+(balances.past?'Инвестиции · учётная сумма':'Инвестиции')+'</span><strong>'+esc(fmt(invested))+'</strong></div>'+(isCurrent?'<div class="pro-row"><span>Учтённые долги</span><strong>'+esc(fmt(overview.debt))+'</strong></div>':'')+'<button type="button" class="pro-link" id="homeCapitalOpen">Счета и капитал →</button>';
   $('proDashboard').append(capital);$('homeCapitalOpen').onclick=()=>{viewMode='cap';render();proScrollTop();};
   applyWidgetLayout('home','proDashboard',{current:isCurrent});
-  const root=$('proDashboard'),firstWidget=[...root.children].find(el=>el.classList.contains('pro-block')&&!el.hidden);
-  if(firstWidget?.id==='proMonthFlow')firstWidget.after(root.querySelector('.pro-actions'));
+  const root=$('proDashboard');
+  // Keep the primary daily action directly after the balance, independent of widget order.
+  root.querySelector('.pro-hero').after(root.querySelector('.pro-actions'));
   renderExpenseCategories($('proCategories'),breakdown);
   $('proDashboard').querySelectorAll('.pro-big,.pro-hero-foot strong,.pro-flow strong,.pro-row strong').forEach(e=>e.classList.add('pro-sensitive'));
   if(!DEMO_MODE&&DB.txs.length===0&&DB.plans.length===0){
