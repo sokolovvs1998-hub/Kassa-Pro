@@ -418,6 +418,66 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
  }));
 }
 
+for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390]])test(name+' presents a direct payment route and a compact planning overview',async()=>withPage(engine,width,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ await page.locator('#proUpcomingOpen').click();
+ assert.equal(await page.locator('#plansList').isVisible(),true);
+ await page.locator('#tabCap').click();
+ assert.equal(await page.locator('.plan-overview-hero h2').count(),0);
+ assert.equal(await page.locator('#proPlanSectionTitle').isVisible(),false);
+ assert.equal(await page.locator('#planManage').isVisible(),true);
+ await page.locator('#planManage').click();
+ assert.equal(await page.locator('#plansList').isVisible(),true);
+ await page.locator('#tabHistory').click();
+ await page.locator('#proHistoryFilters [data-filter="exp"]').click();
+ assert.equal(await page.locator('#proHistorySummary > div').count(),1);
+ assert.match(await page.locator('#proHistorySummary').textContent(),/Расходы/);
+ await page.locator('#proHistoryFilters [data-filter="transfer"]').click();
+ assert.equal(await page.locator('#proHistorySummary').isVisible(),false);
+ await page.locator('#tabMonth').click();
+ await page.locator('#proAdd').click();
+ await page.locator('[data-express="invest"]').click();
+ await page.locator('#cancelBtn').click();
+ await page.locator('#proAdd').click();
+ assert.equal(await page.locator('#segExp').getAttribute('aria-pressed'),'true');
+}));
+
+if(process.env.KASSA_STUDIO_SCREENSHOTS==='1')for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]])test(name+' design matrix keeps navigation and primary screens within the viewport',async()=>withPage(engine,390,async(page,base)=>{
+ const folder=path.join(root,'artifacts','studio');await fs.mkdir(folder,{recursive:true});
+ await page.goto(base+'?demo=1');
+ const tabs=['tabMonth','tabHistory','tabYear','tabCap','tabSet'];
+ const capture=async(label,items)=>{
+  for(const tab of items){
+   await page.locator('#'+tab).click();
+   const fit=await page.evaluate(()=>{const s=document.querySelector('#proScroll'),n=document.querySelector('.mode-tabs');return s.scrollWidth<=s.clientWidth+1&&s.getBoundingClientRect().bottom<=n.getBoundingClientRect().top+1;});
+   assert.ok(fit,name+' '+label+' '+tab+' has horizontal overflow or overlapping navigation');
+   await page.screenshot({path:path.join(folder,name+'-'+label+'-'+tab+'.png'),animations:'disabled'});
+  }
+ };
+ for(const width of [320,360,390,412,430,760]){await page.setViewportSize({width,height:844});await capture('light-'+width,tabs);}
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(()=>{DB.settings.theme='dark';applyTheme();render();});await capture('dark-390',tabs);
+ await page.evaluate(()=>{DB.settings.theme='light';DB.settings.proFont='xl';DB.settings.proSimple=false;applyTheme();render();});await capture('xl-390',tabs);
+ await page.evaluate(()=>{DB.settings.proSimple=true;render();});await capture('simple-xl-390',['tabMonth','tabHistory','tabCap','tabSet']);
+ await page.locator('#tabMonth').click();await page.locator('#proAdd').click();
+ await page.screenshot({path:path.join(folder,name+'-simple-xl-390-entry.png'),animations:'disabled'});
+}));
+
+test('Home keeps the last actual entry from an older month and respects saved palette shape',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base);
+ await page.evaluate(()=>{
+   const key='kassa_pro_v2',db=JSON.parse(localStorage.getItem(key)),now=new Date(),old=proISO(new Date(now.getFullYear(),now.getMonth()-1,20)),future=proISO(new Date(now.getFullYear(),now.getMonth()+1,20));
+   db.txs=[{id:'older-entry',date:old,type:'exp',sum:345,cat:'Еда'},{id:'scheduled-entry',date:future,type:'exp',sum:900,cat:'Будущее'}];db.settings.palette='graphite';db.settings.theme='dark';localStorage.setItem(key,JSON.stringify(db));
+ });
+ await page.reload();
+ assert.match(await page.locator('#proRecent').textContent(),/Еда/);
+ assert.doesNotMatch(await page.locator('#proRecent').textContent(),/Будущее/);
+ const shape=await page.locator('#proDashboard .pro-hero').evaluate(el=>({radius:getComputedStyle(el).borderRadius,background:getComputedStyle(el).backgroundImage,color:getComputedStyle(el).backgroundColor,token:getComputedStyle(document.documentElement).getPropertyValue('--radius').trim()}));
+ assert.equal(shape.radius,shape.token);
+ assert.equal(shape.background,'none');
+ assert.equal(shape.color,'rgb(10, 11, 12)');
+}));
+
 for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390]]){
  test(name+' annual analytics charts precede month list and allow keyboard drilldown',async()=>withPage(engine,width,async(page,base)=>{
   await page.goto(base+'?demo=1');
