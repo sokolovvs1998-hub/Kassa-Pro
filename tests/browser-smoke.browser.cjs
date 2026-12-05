@@ -80,7 +80,7 @@ for(const [name,engine,width] of [['Chromium',chromium,390],['WebKit',webkit,360
   const cats=await page.locator('#history .tx-cat').allTextContents();
   assert.ok(cats.length>0);
   assert.ok(cats.every(c=>c===category));
-  await page.locator('#ledgerAdvanced summary').click();
+  await page.locator('#ledgerAdvanced > summary').click();
   await page.locator('#proHistoryCategory').selectOption('');
   assert.equal(await page.locator('#proHistoryCategory').inputValue(),'');
   await page.locator('#ledgerMode').selectOption('all');
@@ -929,10 +929,10 @@ test('compact ledger keeps filters and export available without occupying the in
  assert.equal(await page.locator('#ledgerBulk').evaluate(el=>el.parentElement.id),'ledgerAdvanced');
  assert.equal(await page.locator('#ledgerMode').isVisible(),false);
  const before=await page.evaluate(()=>JSON.stringify(DB.txs));
- await page.locator('#ledgerAdvanced summary').click();
+ await page.locator('#ledgerAdvanced > summary').click();
  await page.locator('#ledgerMode').selectOption('all');
  assert.equal(await page.locator('#ledgerFilterBadge').innerText(),'Активно: 1');
- await page.locator('#ledgerAdvanced summary').click();
+ await page.locator('#ledgerAdvanced > summary').click();
  assert.match(await page.locator('#proHistoryMeta').innerText(),/всё время/);
  assert.equal(await page.evaluate(()=>JSON.stringify(DB.txs)),before);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
