@@ -1142,6 +1142,39 @@ body[data-density=compact] #setView .more-page-head{display:flex;align-items:cen
 body[data-density=compact] #setView .pro-settings-row{min-height:44px;padding:6px 0;gap:6px}body[data-density=compact] #setView .backup button{min-height:44px;padding:7px 9px;min-width:0;white-space:normal;overflow-wrap:anywhere}
 body[data-density=compact] #setView .field{margin-bottom:8px}body[data-density=compact] #setView .pro-form{gap:6px}body[data-density=compact] #setView .card{margin-top:6px}
 @media(max-width:350px){.expense-chart-row.annual-category{grid-template-columns:minmax(0,1fr) auto}.expense-chart-row small{grid-column:2}.expense-chart-track{grid-column:1/-1}#setView .pro-settings-row select{max-width:50%}body[data-density=compact] #setView .more-page-head{flex-wrap:wrap}}
+
+/* Compact day-to-day navigation: keep controls accessible, expose advanced filters on request. */
+#ledgerAdvanced{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 10px;margin:4px 0 8px;min-width:0}
+#ledgerAdvanced summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-weight:600;list-style:none}
+#ledgerAdvanced summary::-webkit-details-marker{display:none}
+#ledgerAdvanced summary:after{content:'⌄';margin-left:auto;color:var(--ink2)}
+#ledgerAdvanced[open] summary:after{content:'⌃'}
+#ledgerFilterBadge{color:var(--sav);font-weight:600;font-size:12px}
+#ledgerAdvanced .v3-history-account{min-width:0;gap:8px;margin:4px 0}
+#ledgerAdvanced .v3-history-account label{min-width:0;flex:0 1 76px;overflow-wrap:anywhere}
+#ledgerAdvanced .v3-compare-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+#ledgerAdvanced .v3-compare-inputs input{width:100%;min-width:0}
+#ledgerAdvanced .v3-compare-inputs button{grid-column:1/-1}
+#ledgerAdvanced #ledgerDateError:empty{display:none}
+#ledgerAdvanced .v3-ledger-actions{margin:8px 0;grid-template-columns:repeat(2,minmax(0,1fr))}
+#ledgerAdvanced .v3-ledger-actions button{min-width:0;overflow-wrap:anywhere;white-space:normal;min-height:44px}
+body.pro-home #ledgerAdvanced,body.pro-tools #ledgerAdvanced{display:none!important}
+body[data-density=compact].pro-home #proDashboard .pro-hero{padding:14px 14px 12px;border-radius:20px;box-shadow:none}
+body[data-density=compact].pro-home #proDashboard .hero-overline{display:none}
+body[data-density=compact].pro-home #proDashboard .pro-actions{gap:5px}
+body[data-density=compact].pro-home #proDashboard .pro-actions button:not(#proAdd){min-height:46px;flex-direction:row;gap:4px;padding:5px 3px;border-radius:12px;box-shadow:none;overflow-wrap:anywhere}
+body[data-density=compact].pro-home #proDashboard .pro-actions button:not(#proAdd) svg{width:20px;height:20px;flex:0 0 20px;padding:0}
+body[data-density=compact].pro-home #proDashboard #proAdd{min-height:48px}
+body[data-density=compact] .home-recent-row{min-height:48px;padding:5px 0;gap:7px}
+body[data-density=compact] .home-recent-icon{height:30px;flex-basis:30px;border-radius:9px}
+body[data-density=compact] #proHistorySummary{margin:7px 0;gap:6px}
+body[data-density=compact] #proHistorySummary>div{padding:8px;border-radius:12px}
+body[data-density=compact] #proHistoryAdd{min-height:44px;margin:4px 0!important}
+body[data-density=compact] .pro-history-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:0 0 4px;overflow:visible}
+body[data-density=compact] .pro-history-filters button{min-width:0;white-space:normal;min-height:44px;padding:4px}
+@media(min-width:390px){body[data-density=compact][data-font=normal] .pro-history-filters{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:350px){body[data-density=compact].pro-home #proDashboard .pro-actions button:not(#proAdd){flex-direction:column;gap:2px}}
+body[data-density=compact] .annual-category{min-width:0}
 </style>
 </head>
 <body>
@@ -1207,7 +1240,7 @@ body[data-density=compact] #setView .field{margin-bottom:8px}body[data-density=c
       <input type="text" id="searchIn" placeholder="Поиск в выбранном месяце…">
       <button class="search-clear" id="searchClear" aria-label="Очистить">✕</button>
     </div>
-    <div id="proHistoryFilters" class="pro-history-filters"></div><div class="v3-history-account"><label for="proHistoryAccount">Счёт</label><select id="proHistoryAccount"></select></div><div class="v3-history-account"><label for="proHistoryCategory">Категория</label><select id="proHistoryCategory"></select></div><div class="v3-history-account"><label for="ledgerMode">Период</label><select id="ledgerMode"><option value="month">Выбранный месяц</option><option value="year">Выбранный год</option><option value="all">Всё время</option><option value="custom">Свои даты</option></select></div><div id="ledgerDates" class="v3-compare-inputs" hidden><label>С<input id="ledgerFrom" type="date"></label><label>По<input id="ledgerTo" type="date"></label><button type="button" class="pro-switch" id="ledgerApply">Применить</button></div><p class="pro-caption" id="ledgerDateError" role="status"></p><div id="proHistoryMeta" class="pro-history-meta"></div><div class="v3-ledger-actions"><button type="button" class="pro-switch" id="ledgerExport">↓ CSV по фильтрам</button><button type="button" class="pro-switch" id="ledgerClear">Сбросить фильтры</button></div><div id="proHistorySummary" class="v3-history-summary"></div><details id="ledgerBulk" class="pro-block" hidden></details><div class="pro-block" id="proTransferReview"></div><button class="pro-switch" id="proHistoryAdd" style="width:100%;margin:8px 0">＋ Записать операцию</button><div id="history"></div>
+    <div id="proHistoryFilters" class="pro-history-filters"></div><details id="ledgerAdvanced" class="ledger-advanced"><summary><span>Фильтры и экспорт</span><small id="ledgerFilterBadge"></small></summary><div class="v3-history-account"><label for="proHistoryAccount">Счёт</label><select id="proHistoryAccount"></select></div><div class="v3-history-account"><label for="proHistoryCategory">Категория</label><select id="proHistoryCategory"></select></div><div class="v3-history-account"><label for="ledgerMode">Период</label><select id="ledgerMode"><option value="month">Выбранный месяц</option><option value="year">Выбранный год</option><option value="all">Всё время</option><option value="custom">Свои даты</option></select></div><div id="ledgerDates" class="v3-compare-inputs" hidden><label>С<input id="ledgerFrom" type="date"></label><label>По<input id="ledgerTo" type="date"></label><button type="button" class="pro-switch" id="ledgerApply">Применить</button></div><p class="pro-caption" id="ledgerDateError" role="status"></p><div class="v3-ledger-actions"><button type="button" class="pro-switch" id="ledgerExport">↓ CSV по фильтрам</button><button type="button" class="pro-switch" id="ledgerClear">Сбросить фильтры</button></div></details><div id="proHistoryMeta" class="pro-history-meta"></div><div id="proHistorySummary" class="v3-history-summary"></div><details id="ledgerBulk" class="pro-block" hidden></details><div class="pro-block" id="proTransferReview"></div><button class="pro-switch" id="proHistoryAdd" style="width:100%;margin:8px 0">＋ Записать операцию</button><div id="history"></div>
   </div>
 
   <div id="proPlanView" style="display:none"><section id="proPlanNav" aria-label="Разделы финансового плана"></section><section id="proPlanning" class="pro-plans"></section></div>
@@ -3218,7 +3251,7 @@ function renderHistory(scope){
   const mode=$('ledgerMode'),from=$('ledgerFrom'),to=$('ledgerTo'),error=$('ledgerDateError');
   mode.value=ledgerMode;$('ledgerDates').hidden=ledgerMode!=='custom';
   from.value=ledgerFrom||first;to.value=ledgerTo||last;error.textContent='';
-  mode.onchange=()=>{ledgerMode=mode.value;if(ledgerMode==='custom'){ledgerFrom=from.value;ledgerTo=to.value;}render();};
+  mode.onchange=()=>{const requested=mode.value;if(requested==='custom'){try{KassaFinance.ledgerScope([],{mode:'custom',from:from.value,to:to.value});ledgerFrom=from.value;ledgerTo=to.value;}catch(e){mode.value=ledgerMode;error.textContent=e.message;return;}}ledgerMode=requested;render();};
   $('ledgerApply').onclick=()=>{try{KassaFinance.ledgerScope([],{mode:'custom',from:from.value,to:to.value});ledgerFrom=from.value;ledgerTo=to.value;render();}catch(e){error.textContent=e.message;}};
   if(ledgerMode!=='month')scope=KassaFinance.ledgerScope(DB.txs,{mode:ledgerMode,year:viewYear,month:viewMonth,from:ledgerFrom,to:ledgerTo});
   $('ledgerClear').onclick=()=>{ledgerMode='month';ledgerFrom='';ledgerTo='';proHistoryFilter='all';proHistoryAccount='';proHistoryCategory=null;searchQ='';$('searchIn').value='';$('searchClear').style.display='none';render();};
@@ -3244,7 +3277,9 @@ function renderHistory(scope){
   const list=result.groups.flatMap(g=>g.rows);
   $('ledgerExport').disabled=!result.count;
   $('ledgerExport').onclick=()=>exportTransactions(list,'kassa-operations-'+proISO(new Date())+'.csv');
-  $('proHistoryMeta').textContent=result.count+' из '+scope.length+' операций · '+period;
+  const activeFilters=[ledgerMode!=='month'?period:'',proHistoryAccount?(proHistoryAccount==='@wallet'?'Кошелёк':DB.accounts.find(a=>a.id===proHistoryAccount)?.name):'',proHistoryCategory||''].filter(Boolean);
+  $('ledgerFilterBadge').textContent=activeFilters.length?'Активно: '+activeFilters.length:'';
+  $('proHistoryMeta').textContent=result.count+' из '+scope.length+' операций · '+period+(proHistoryCategory?' · '+proHistoryCategory:'')+(proHistoryAccount?' · '+(proHistoryAccount==='@wallet'?'Кошелёк':DB.accounts.find(a=>a.id===proHistoryAccount)?.name||''):'');
   $('proHistorySummary').innerHTML='<div><small>Доходы</small><strong class="pro-sensitive" style="color:var(--inc)">'+esc(fmt(result.income))+'</strong></div><div><small>Расходы</small><strong class="pro-sensitive" style="color:var(--exp)">'+esc(fmt(result.expense))+'</strong></div>';
   renderProTransfers(scope);renderBulkCategory(list);
   if (!list.length){
