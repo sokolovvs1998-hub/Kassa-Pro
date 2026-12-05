@@ -745,8 +745,8 @@ test('Chromium Express Entry keeps renamed account IDs and refuses a deleted rem
 test('Chromium Express Entry supports future dates, serial entry and configurable quick amounts',async()=>withPage(chromium,390,async(page,base)=>{
  await page.goto(base);await page.locator('#proDashboard').waitFor();
  await page.evaluate(()=>openMore('appearance'));await page.locator('#expressQuickAmounts').fill('250, 750, 1500');await page.locator('#expressSettingsSave').click();
- await page.evaluate(()=>openTxSheet(null));assert.deepEqual(await page.locator('#quickAmounts button').allTextContents(),['+250','+750','+1 500']);
- await page.locator('[data-quick-amount="750"]').click();const future='2027-01-15';await page.locator('[data-date-choice="other"]').click();await page.locator('#date').fill(future);
+ await page.evaluate(()=>openTxSheet(null));assert.deepEqual(await page.locator('#quickAmounts button').allTextContents(),['250','750','1 500']);
+ await page.locator('#amount').fill('100');await page.locator('[data-quick-amount="750"]').click();assert.equal(await page.locator('#amount').inputValue(),'750','Quick amount replaces the value, not adds to it');const future='2027-01-15';await page.locator('[data-date-choice="other"]').click();await page.locator('#date').fill(future);
  const before=await page.evaluate(()=>DB.txs.length);await page.locator('#saveMoreBtn').click();
  assert.equal(await page.locator('#sheetWrap').isVisible(),true);assert.equal(await page.locator('#amount').inputValue(),'');assert.equal(await page.evaluate(()=>DB.txs.at(-1).date),future);
  await page.locator('#amount').fill('100');await page.locator('#saveBtn').click();assert.equal(await page.evaluate(()=>DB.txs.length),before+2);
