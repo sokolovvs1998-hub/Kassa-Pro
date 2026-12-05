@@ -31,6 +31,30 @@ async function withPage(engine,width,fn,webRoot=root){
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
 }
 for(const [name,engine,width] of [['Chromium',chromium,390],['WebKit',webkit,360]]){
+ test(name+' first-run path keeps the example separate from personal data',async()=>withPage(engine,width,async(page,base)=>{
+  await page.goto(base);
+  assert.match(await page.locator('#gettingStarted').innerText(),/Начни с денег/);
+  await page.locator('#startPrimary').click();
+  assert.equal(await page.locator('#accWrap').isVisible(),true);
+  await page.locator('#accName').fill('Моя карта');
+  await page.locator('#accStart').fill('3000');
+  await page.locator('#accSaveBtn').click();
+  assert.match(await page.locator('#gettingStarted').innerText(),/Добавь первую трату/);
+  const personal=await page.evaluate(()=>localStorage.getItem('kassa_pro_v2'));
+  await page.locator('#startRestore').click();
+  assert.equal(await page.locator('#importBtn').isVisible(),true);
+  await page.locator('#tabMonth').click();
+  await page.locator('#startDemo').click();
+  await page.locator('#proDemoBadge').waitFor({state:'visible'});
+  assert.equal(await page.evaluate(()=>localStorage.getItem('kassa_pro_v2')),personal);
+  assert.equal(await page.locator('#gettingStarted').count(),0);
+  await page.locator('#proDemoBadge').click();
+  await page.locator('#gettingStarted').waitFor();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('kassa_pro_v2')),personal);
+  await page.locator('#startPrimary').click();
+  assert.equal(await page.locator('#sheetWrap').isVisible(),true);
+  assert.equal(await page.locator('#segExp').getAttribute('aria-pressed'),'true');
+ }));
  test(name+' fresh start, isolated demo, widget configuration and analytics',async()=>withPage(engine,width,async(page,base)=>{
   await page.goto(base);
   await page.locator('#proDashboard').waitFor();
