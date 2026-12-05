@@ -852,6 +852,33 @@ test('Daily First shows actual liquid cash and expenses in both modes, excluding
  assert.equal(await page.locator('#history .tx-cat').first().innerText(),'Продукты');
 }));
 
+for(const [name,engine,width] of [['Chromium',chromium,390],['WebKit',webkit,360]])test(name+' keeps scheduled entries in forecast and history but out of factual analytics',async()=>withPage(engine,width,async(page,base)=>{
+ await page.goto(base);
+ await page.evaluate(()=>{
+   const key='kassa_pro_v2',db=JSON.parse(localStorage.getItem(key)),now=new Date(),today=proISO(now),future=proISO(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1));
+   db.txs=[{id:'actual-income',type:'inc',sum:500,cat:'Зарплата',date:today},{id:'actual-expense',type:'exp',sum:125,cat:'Еда',date:today},{id:'future-income',type:'inc',sum:1234,cat:'Поступление',date:future},{id:'future-expense',type:'exp',sum:999,cat:'Покупка',date:future}];
+   db.plans=[];db.settings={...db.settings,handStart:1000,cur:'₽',proSimple:false};localStorage.setItem(key,JSON.stringify(db));
+ });
+ await page.reload();
+ assert.match(await page.locator('#proTrendDetail').textContent(),/500/);
+ assert.match(await page.locator('#proTrendDetail').textContent(),/125/);
+ assert.doesNotMatch(await page.locator('#proTrendDetail').textContent(),/1\s?234|999/);
+ await page.locator('#tabYear').click();
+ const annual=await page.locator('#proYearSummary').textContent();
+ assert.match(annual,/500/);assert.match(annual,/125/);assert.doesNotMatch(annual,/1\s?234|999/);
+ assert.doesNotMatch(await page.locator('#yearAnalysis').textContent(),/999|1\s?234/);
+ await page.locator('#tabCap').click();
+ const fact=await page.locator('#proPlanFact').textContent();
+ assert.match(fact,/Получено\s*500/);assert.match(fact,/Потрачено\s*125/);
+ assert.doesNotMatch(fact,/999|1\s?234/);
+ assert.equal(await page.evaluate(()=>proProjection().events.filter(e=>e.recorded).length),2);
+ await page.locator('#tabHistory').click();
+ await page.locator('#ledgerAdvanced > summary').click();
+ await page.locator('#ledgerMode').selectOption('all');
+ assert.match(await page.locator('#proHistoryMeta').textContent(),/4 из 4 операций/);
+ assert.equal(await page.evaluate(()=>DB.txs.length),4);
+}));
+
 test('receipt paste populates adaptive form without saving and checks fiscal duplicates',async()=>withPage(chromium,390,async(page,base)=>{
  await page.goto(base);
  const count=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('kassa_pro_v2')).txs.length);

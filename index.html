@@ -2156,7 +2156,7 @@ function proProjection(horizon=30){
 }
 function proDebts(){return Array.isArray(DB.settings.proDebts)?DB.settings.proDebts:[];}
 function proNetCapital(){return handTotal()+kindTotal('sav')+DB.accounts.filter(a=>a.kind==='inv').reduce((s,a)=>s+(KassaFinance.hasInvestmentValue(a)?a.value*rateOf(a.cur||DB.settings.cur):accBalanceBase(a)),0)-proDebts().reduce((s,d)=>s+Number(d.balance||0),0)-(Array.isArray(DB.settings.proCreditLines)?DB.settings.proCreditLines:[]).reduce((s,l)=>s+Number(l.used||0),0);}
-function proPlanFact(year,month){const tx=monthTx(year,month);const sum=(items,type)=>items.filter(t=>t.type===type).reduce((n,t)=>n+Number(t.sum||0),0);return {income:sum(tx,'inc'),expense:sum(tx,'exp'),plannedIncome:sum(DB.plans,'inc'),plannedExpense:sum(DB.plans,'exp')};}
+function proPlanFact(year,month){const today=proISO(new Date()),tx=monthTx(year,month).filter(t=>t.date<=today);const sum=(items,type)=>items.filter(t=>t.type===type).reduce((n,t)=>n+Number(t.sum||0),0);return {income:sum(tx,'inc'),expense:sum(tx,'exp'),plannedIncome:sum(DB.plans,'inc'),plannedExpense:sum(DB.plans,'exp')};}
 function proLoanCalculate(principal,annual,months,extra){return KassaFinance.calculateLoan(principal,annual,months,extra);}
 function renderLoanManager(box,debts){
   const today=proISO(new Date()),row=(k,v)=>'<div class="pro-row"><span>'+esc(k)+'</span><strong class="pro-sensitive">'+esc(v)+'</strong></div>';
@@ -2245,7 +2245,7 @@ function renderProPlanning(){
   const p=proProjection(), debts=proDebts();
   const now=new Date(),pf=proPlanFact(now.getFullYear(),now.getMonth());
   const row=(k,v)=>'<div class="pro-row"><span>'+esc(k)+'</span><strong class="pro-sensitive">'+esc(v)+'</strong></div>';
-  $('proPlanning').innerHTML='<div class="pro-block" id="proPlanFact"><h3>План и факт · '+esc(MONTHS[now.getMonth()])+'</h3>'+row('Доходы по плану',fmt(pf.plannedIncome))+row('Получено',fmt(pf.income))+row('Расходы по плану',fmt(pf.plannedExpense))+row('Потрачено',fmt(pf.expense))+row('Разница расходов с планом',signFmt(pf.plannedExpense-pf.expense))+'<p class="pro-caption">План — сумма регулярных платежей. Факт — все записанные операции текущего месяца, поэтому незапланированные покупки тоже учитываются.</p></div>'+'<div class="pro-block" id="proForecast30"></div>'+
+  $('proPlanning').innerHTML='<div class="pro-block" id="proPlanFact"><h3>План и факт · '+esc(MONTHS[now.getMonth()])+'</h3>'+row('Доходы по плану',fmt(pf.plannedIncome))+row('Получено',fmt(pf.income))+row('Расходы по плану',fmt(pf.plannedExpense))+row('Потрачено',fmt(pf.expense))+row('Разница расходов с планом',signFmt(pf.plannedExpense-pf.expense))+'<p class="pro-caption">План — сумма регулярных платежей. Факт — операции текущего месяца по сегодня, включая незапланированные покупки. Записи на будущие даты участвуют в прогнозе.</p></div>'+'<div class="pro-block" id="proForecast30"></div>'+
 
   '<div class="pro-block" id="proPlanPayments"><h3>Ближайшие платежи</h3>'+(p.events.length?p.events.slice(0,15).map(e=>row(e.date.slice(8)+'.'+e.date.slice(5,7)+' · '+e.name,(e.type==='inc'?'+':'−')+fmt(e.sum))).join(''):'<p class="pro-empty">Добавь зарплату и обязательные платежи.</p>')+'<button class="pro-switch" id="proEditPlans">Управлять платежами</button></div>'+
   '<div class="pro-block" id="proDailyPlan"><h3>Бюджет до поступления</h3>'+row('Доступно',fmt(p.available))+row('Обязательные расходы',fmt(p.obligations))+row('Неснижаемый резерв',fmt(p.reserve))+row('Расчёт на день',p.next?fmt(p.daily):'Укажи доход')+'<div class="pro-form"><label for="proReserve">Резерв, который нельзя тратить</label><input id="proReserve" type="number" min="0" step="0.01" value="'+p.reserve+'"><button class="pro-switch" id="proSaveReserve">Сохранить резерв</button></div></div>'+
@@ -2354,7 +2354,8 @@ function proMonthBalances(year,month,now=new Date()){
   return {liquid:(DB.settings.handStart||0)+txs.reduce((sum,t)=>sum+flow(t),0)+total('cash'),saved:total('sav'),invested:chosen<current?total('inv'):DB.accounts.filter(a=>a.kind==='inv').reduce((sum,a)=>sum+(KassaFinance.hasInvestmentValue(a)?a.value*rateOf(a.cur||DB.settings.cur):Math.round(((a.start||0)+accBalance(a,txs))*rateOf(a.cur||DB.settings.cur)*100)/100),0),past:chosen<current,future:chosen>current,cutoff};
 }
 function proTrendData(year,month){
-  return Array.from({length:6},(_,i)=>{const d=new Date(year,month-5+i,1),y=d.getFullYear(),m=d.getMonth(),summary=KassaFinance.monthSummary(DB.txs,y,m);return {year:y,month:m,income:summary.income,expense:summary.expense};});
+  const actual=proActualTxs();
+  return Array.from({length:6},(_,i)=>{const d=new Date(year,month-5+i,1),y=d.getFullYear(),m=d.getMonth(),summary=KassaFinance.monthSummary(actual,y,m);return {year:y,month:m,income:summary.income,expense:summary.expense};});
 }
 function proTrendScale(rows){
   const max=Math.max(1,...rows.flatMap(r=>[r.income,r.expense]));
@@ -2386,8 +2387,9 @@ function renderProTrend(){
   return box;
 }
 function openExpenseRange(range,category){
-    if(range.from>range.to)return;
-    ledgerMode='custom';ledgerFrom=range.from;ledgerTo=range.to;proHistoryFilter='exp';proHistoryAccount='';proHistoryCategory=category;searchQ='';
+    const to=range.to<proISO(new Date())?range.to:proISO(new Date());
+    if(range.from>to)return;
+    ledgerMode='custom';ledgerFrom=range.from;ledgerTo=to;proHistoryFilter='exp';proHistoryAccount='';proHistoryCategory=category;searchQ='';
     $('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();
   }
 function openExpenseCategory(category){
@@ -3190,8 +3192,8 @@ function renderPeriodComparison(){
 function renderYear(){
   const mi = Array(12).fill(0), me = Array(12).fill(0), mp = Array(12).fill(0);
   const byCat = Object.create(null);
-  DB.txs.forEach(t => {
-    if (!t.date.startsWith(viewYear+'-')) return;
+  const yTx=proActualTxs().filter(t=>t.date.startsWith(viewYear+'-'));
+  yTx.forEach(t => {
     const m = Number(t.date.slice(5,7))-1;
     if (t.type==='inc') mi[m] += t.sum;
     else if (t.type==='exp'){
@@ -3202,7 +3204,7 @@ function renderYear(){
   });
   const max = Math.max(...mi, ...me, 1);
   const yearInc=mi.reduce((n,v)=>n+v,0),yearExp=me.reduce((n,v)=>n+v,0);
-  $('proYearSummary').innerHTML='<div class="pro-year-total"><div class="pro-kicker">Итог '+viewYear+' года · записанные операции</div><div class="pro-big pro-sensitive" style="color:'+(yearInc-yearExp>=0?'var(--inc)':'var(--exp)')+'">'+esc(signFmt(yearInc-yearExp))+'</div><div class="pro-flow"><div><span class="pro-kicker">Доходы</span><strong class="pro-sensitive" style="color:var(--inc)">'+esc(fmt(yearInc))+'</strong></div><div><span class="pro-kicker">Расходы</span><strong class="pro-sensitive" style="color:var(--exp)">'+esc(fmt(yearExp))+'</strong></div></div></div>';
+  $('proYearSummary').innerHTML='<div class="pro-year-total"><div class="pro-kicker">Итог '+viewYear+' года · операции по сегодня</div><div class="pro-big pro-sensitive" style="color:'+(yearInc-yearExp>=0?'var(--inc)':'var(--exp)')+'">'+esc(signFmt(yearInc-yearExp))+'</div><div class="pro-flow"><div><span class="pro-kicker">Доходы</span><strong class="pro-sensitive" style="color:var(--inc)">'+esc(fmt(yearInc))+'</strong></div><div><span class="pro-kicker">Расходы</span><strong class="pro-sensitive" style="color:var(--exp)">'+esc(fmt(yearExp))+'</strong></div></div></div>';
   $('proYearMonths').innerHTML=mi.map((v,m)=>'<button data-month="'+m+'"><span>'+esc(MONTHS[m].charAt(0).toUpperCase()+MONTHS[m].slice(1))+'</span><strong class="pro-sensitive" style="color:'+(v-me[m]>=0?'var(--inc)':'var(--exp)')+'">'+esc(signFmt(v-me[m]))+' ›</strong><small class="pro-sensitive">Доходы '+esc(fmt(v))+' · Расходы '+esc(fmt(me[m]))+'</small><span class="pro-mini-pair" aria-hidden="true"><i style="width:'+v/max*48+'%;background:var(--inc)"></i><i style="width:'+me[m]/max*48+'%;background:var(--exp)"></i></span></button>').join('');
   $('proYearMonths').querySelectorAll('button').forEach(b=>b.onclick=()=>{viewMonth=Number(b.dataset.month);proPage='home';viewMode='month';render();proScrollTop();});
   const now = new Date();
@@ -3235,7 +3237,6 @@ function renderYear(){
   renderExpenseAnalytics($('yearCats'),cats,yearExp,category=>openExpenseRange({from:viewYear+'-01-01',to:viewYear+'-12-31'},category));
 
 
-  const yTx = DB.txs.filter(t => new Date(t.date+'T00:00').getFullYear()===viewYear);
   const yInc = yTx.filter(t=>t.type==='inc').reduce((s,t)=>s+t.sum,0);
   const yExp = yTx.filter(t=>t.type==='exp').reduce((s,t)=>s+t.sum,0);
   const yPut = putOf(yTx);
