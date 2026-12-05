@@ -2396,7 +2396,7 @@ function renderExpenseCategories(box,{rows,total}){
 let homeDensitySummaries={};
 function configureHomeDensity({inc,exp,avg,totalLimit,used,breakdown,recent,projection,overview}){
   homeDensitySummaries={
-    daily:['Свободно до поступления',projection.next?fmt(projection.daily)+' / день':'Нет даты дохода',projection.next?'До '+projection.next.date.slice(8)+'.'+projection.next.date.slice(5,7):'Добавь ожидаемый доход'],
+    daily:['Бюджет на день',projection.next?fmt(projection.daily)+' / день':'Нет даты дохода',projection.next?'До '+projection.next.date.slice(8)+'.'+projection.next.date.slice(5,7):'Добавь ожидаемый доход'],
     month:['Расходы за месяц',fmt(exp),'Доходы '+fmt(inc)+' · разница '+signFmt(inc-exp)],
     trend:['Динамика за полгода',fmt(exp),'Расходы выбранного месяца · '+MONTHS[viewMonth]],
     payments:['Ближайшие платежи',overview.payments.length?fmt(overview.payments.reduce((n,x)=>n+x.sum,0)):'Нет платежей',overview.payments.length?'Первые '+overview.payments.length+' обязательства':'На ближайшие 30 дней'],
@@ -2463,7 +2463,7 @@ function renderProDashboard(inc,exp){
   const action=(id,icon,label)=>'<button id="'+id+'">'+proIcon(icon)+label+'</button>';
   $('proDashboard').innerHTML='<div class="pro-hero"><div class="hero-overline"><span>МОИ ФИНАНСЫ</span><span class="hero-led" aria-hidden="true"></span></div><div class="pro-kicker">'+(balances.past?'Расчётный остаток на '+balances.cutoff.slice(8)+'.'+balances.cutoff.slice(5,7):balances.future?'Текущий остаток (не прогноз)':'Доступно сейчас')+'</div><div class="pro-big num" id="homeAvailable">'+esc(fmt(liquid))+'</div><p class="daily-first-caption">Деньги на денежных счетах и в кошельке</p>'+(isCurrent&&projection.next?'<div class="daily-first-free"><span>Свободно до '+esc(projection.next.date.slice(8)+'.'+projection.next.date.slice(5,7))+' · с учётом платежей и резерва</span><strong class="pro-sensitive">'+esc(fmt(Math.max(0,projection.free)))+'</strong>'+(projection.free<0?'<small class="pro-sensitive">Не хватает '+esc(fmt(-projection.free))+'</small>':'')+'</div>':'')+(balances.past?'<p class="daily-first-caption">По операциям до конца месяца. Начальные остатки без даты и текущие курсы могут влиять на расчёт.</p>':'')+'</div>'+
   '<div class="pro-actions">'+action('proAdd','plus','Записать операцию')+action('proBank','bank','Выписка')+action('proAccounts','wallet','Счета')+action('proTools','more','Ещё')+'</div>'+
-  '<div class="pro-block" id="proDaily"><h3>Свободно до поступления</h3><div class="pro-big pro-sensitive">'+esc(projection.next?fmt(projection.daily)+' / день':'—')+'</div><p class="pro-caption">'+(projection.next?'До дохода '+projection.next.date.slice(8)+'.'+projection.next.date.slice(5,7)+' · обязательства '+esc(fmt(projection.obligations)):'Добавь ожидаемый доход и обязательные платежи.')+'</p><button class="pro-link" id="proGoPlan">План и симулятор покупки →</button></div>'+
+  '<div class="pro-block" id="proDaily"><h3>Бюджет на день</h3><div class="pro-big pro-sensitive">'+esc(projection.next?fmt(projection.daily)+' / день':'—')+'</div><p class="pro-caption">'+(projection.next?'До дохода '+projection.next.date.slice(8)+'.'+projection.next.date.slice(5,7)+' · обязательства '+esc(fmt(projection.obligations)):'Добавь ожидаемый доход и обязательные платежи.')+'</p><button class="pro-link" id="proGoPlan">План и симулятор покупки →</button></div>'+
   '<div class="pro-block" id="proMonthFlow"><h3>'+(balances.future?'Фактические расходы · будущий месяц':'Расходы за месяц')+'</h3><div class="daily-first-expense pro-big pro-sensitive" id="homeActualExpense">'+esc(fmt(exp))+'</div><div class="pro-row"><span>Доходы за месяц</span><strong style="color:var(--inc)">'+esc(fmt(inc))+'</strong></div><div class="pro-row"><span>Разница доходов и расходов</span><strong>'+esc(signFmt(inc-exp))+'</strong></div></div>'+
   '<div class="pro-block" id="proCategories"><h3>Куда уходят деньги</h3></div>'+
   '<div class="pro-block" id="proBudget"><h3>Контроль бюджета</h3><div class="pro-row"><span>Расходы в день</span><strong>'+esc(fmt(avg))+'</strong></div><div class="pro-row"><span>Остаток по лимитам</span><strong>'+esc(totalLimit?fmt(totalLimit-used):'Не заданы')+'</strong></div>'+(totalLimit?'<div class="home-budget-meter"><div class="pro-track"><i style="width:'+budgetPercent(totalLimit)+'%;background:var(--'+(used>totalLimit?'exp':'sav')+')"></i></div><p class="pro-caption pro-sensitive">Использовано '+Math.round(used/totalLimit*100)+'% · '+esc(fmt(used))+' из '+esc(fmt(totalLimit))+'</p></div>':'')+'<button class="pro-link" id="proLimits">Настроить лимиты →</button></div>'+
@@ -2486,7 +2486,6 @@ function renderProDashboard(inc,exp){
   const future=allScope.length-scope.length;
   if(future){const p=document.createElement('p');p.className='pro-caption';p.textContent='Будущих записей: '+future+'. Они не включены в фактические расходы и доходы.';$('proMonthFlow').appendChild(p);}
   if(!isCurrent){const b=document.createElement('button');b.className='pro-link';b.textContent='Вернуться в текущий месяц';b.onclick=()=>{viewYear=now.getFullYear();viewMonth=now.getMonth();render();proScrollTop();};$('proDashboard').prepend(b);}
-  if(isCurrent&&projection.next&&projection.free<0){const p=document.createElement('p');p.className='pro-caption';p.textContent='До ближайшего поступления не хватает '+fmt(-projection.free)+' по записанному плану.';$('proDaily').appendChild(p);}
   const payments=document.createElement('section');payments.id='proUpcomingV3';payments.className='pro-block';
   payments.innerHTML='<h3>Ближайшие платежи по плану</h3>'+(overview.payments.length?overview.payments.map(e=>'<div class="v3-payment"><div><strong>'+esc(e.name)+'</strong><small>'+esc(e.day===0?'Сегодня / просрочено':e.date.slice(8)+'.'+e.date.slice(5,7))+'</small></div><b class="pro-sensitive">'+esc(fmt(e.sum))+'</b></div>').join(''):'<p class="pro-caption">Нет запланированных расходов на ближайшие 30 дней.</p>')+'<button class="pro-link" id="proUpcomingOpen">Все планы →</button>';
   $('proDashboard').insertBefore(payments,$('proCategories'));
@@ -2508,10 +2507,10 @@ function renderProDashboard(inc,exp){
         'top-category':()=>['Главная статья расходов','«'+esc(x.category)+'» — '+money(x.amount)+' ('+x.share+'% расходов месяца).','analytics']
       };
       const [title,body,target]=messages[x.id]();
-      return '<div class="v3-insight '+x.level+'"><span class="v3-insight-dot" aria-hidden="true"></span><div><h4>'+title+'</h4><p>'+body+'</p><button class="pro-link" data-insight="'+target+'">'+({plan:'Открыть план',budget:'Проверить лимиты',analytics:'Посмотреть аналитику'})[target]+' →</button></div></div>';
+      return '<div class="v3-insight '+x.level+'" data-insight-id="'+esc(x.id)+'"><span class="v3-insight-dot" aria-hidden="true"></span><div><h4>'+title+'</h4><p>'+body+'</p><button class="pro-link" data-insight="'+target+'">'+({plan:'Открыть план',budget:'Проверить лимиты',analytics:'Посмотреть аналитику'})[target]+' →</button></div></div>';
     };
     const ranked=insights.map((x,i)=>({x,i})).sort((a,b)=>(a.x.level==='warn'?0:1)-(b.x.level==='warn'?0:1)||a.i-b.i).map(v=>v.x);
-    assistant.innerHTML='<div class="v3-assistant-head"><h3>Финансовые подсказки</h3><span>Локально</span></div><div class="v3-insights">'+ranked.slice(0,2).map(renderInsight).join('')+(ranked.length>2?'<details class="home-insight-more"><summary>Ещё подсказки · '+(ranked.length-2)+'</summary>'+ranked.slice(2).map(renderInsight).join('')+'</details>':'')+'</div>';
+    assistant.innerHTML='<div class="v3-assistant-head"><h3>Финансовые подсказки</h3></div><div class="v3-insights">'+ranked.slice(0,2).map(renderInsight).join('')+(ranked.length>2?'<details class="home-insight-more"><summary>Ещё подсказки · '+(ranked.length-2)+'</summary>'+ranked.slice(2).map(renderInsight).join('')+'</details>':'')+'</div>';
     $('proDashboard').insertBefore(assistant,$('proDashboard').querySelector('.pro-actions').nextSibling);
     assistant.querySelectorAll('[data-insight]').forEach(b=>b.onclick=()=>{const t=b.dataset.insight;if(t==='plan')$('tabCap').click();else if(t==='budget')$('budgetBtn').click();else $('tabYear').click();});
 
@@ -2527,6 +2526,14 @@ function renderProDashboard(inc,exp){
   $('proDashboard').append(capital);$('homeCapitalOpen').onclick=()=>{viewMode='cap';render();proScrollTop();};
   applyWidgetLayout('home','proDashboard',{current:isCurrent});
   const root=$('proDashboard');
+  // Suppress repeated informational insights only when their dedicated widget is visible.
+  const dailyWidget=$('proDaily'),assistantWidget=$('proAssistant');
+  if(isCurrent&&dailyWidget&&!dailyWidget.hidden&&assistantWidget){
+    assistantWidget.querySelectorAll('[data-insight-id="daily"],[data-insight-id="no-income"]').forEach(el=>el.remove());
+    const more=assistantWidget.querySelector('.home-insight-more');
+    if(more){const count=more.querySelectorAll('.v3-insight').length;if(count)more.querySelector('summary').textContent='Ещё подсказки · '+count;else more.remove();}
+    if(!assistantWidget.querySelector('.v3-insight'))assistantWidget.hidden=true;
+  }
   // Keep the primary daily action directly after the balance, independent of widget order.
   root.querySelector('.pro-hero').after(root.querySelector('.pro-actions'));
   renderExpenseCategories($('proCategories'),breakdown);
