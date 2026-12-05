@@ -816,3 +816,28 @@ test('compact entry fits mobile widths, keeps keyboard opt-in and searches 100 c
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  assert.equal(await page.locator('#saveBtn').isVisible(),true);
 }));
+
+test('analytics offers ring, bars and list without changing the ledger',async()=>withPage(chromium,320,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ await page.locator('#tabYear').click();
+ assert.equal(await page.locator('#yearCats .expense-ring').isVisible(),true);
+ const before=await page.evaluate(()=>JSON.stringify(DB.txs));
+ await page.locator('#yearCats [data-chart-mode=bars]').click();
+ assert.equal(await page.locator('#yearCats .expense-ring').count(),0);
+ assert.ok(await page.locator('#yearCats .expense-chart-track').count()>0);
+ await page.locator('#yearCats [data-chart-mode=list]').click();
+ assert.equal(await page.locator('#yearCats .expense-chart-track').count(),0);
+ assert.equal(await page.evaluate(()=>JSON.stringify(DB.txs)),before);
+ await page.locator('#tabSet').click();
+ await page.locator('[data-more-panel=appearance]').first().click();
+ await page.locator('#expressPrefType').selectOption('inc');
+ assert.equal(await page.locator('#expressDefaultSourceField').isVisible(),false);
+ await page.locator('#expressPrefType').selectOption('exp');
+ await page.locator('#expressDefaultSource').selectOption('@auto');
+ await page.locator('#expressSettingsSave').click();
+ assert.equal(await page.locator('#expressDefaultSource').inputValue(),'@auto');
+ for(const font of ['normal','large','xl']){
+  await page.locator('#proFont').selectOption(font);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ }
+}));
