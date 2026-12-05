@@ -54,6 +54,11 @@ for(const [name,engine,width] of [['Chromium',chromium,390],['WebKit',webkit,360
   await page.locator('#startPrimary').click();
   assert.equal(await page.locator('#sheetWrap').isVisible(),true);
   assert.equal(await page.locator('#segExp').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#accountChoose').innerText(),'Моя карта');
+  await page.locator('#amount').fill('100');
+  await page.locator('#saveBtn').click();
+  assert.equal(await page.locator('#gettingStarted').count(),0);
+  assert.equal((await page.evaluate(()=>JSON.parse(localStorage.getItem('kassa_pro_v2')).txs)).length,1);
  }));
  test(name+' fresh start, isolated demo, widget configuration and analytics',async()=>withPage(engine,width,async(page,base)=>{
   await page.goto(base);

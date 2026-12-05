@@ -2535,7 +2535,11 @@ function renderProDashboard(inc,exp){
     const hasMoney=DB.accounts.some(a=>a.kind==='cash')||Number(DB.settings.handStart)>0;
     starter.innerHTML='<h2>'+(hasMoney?'Добавь первую трату':'Начни с денег, которые есть сейчас')+'</h2><p>'+(hasMoney?'Запиши одну покупку. После неё увидишь, куда уходят деньги.':'Укажи остаток хотя бы на одном счёте, чтобы обзор показывал твои деньги. Потом добавь первую покупку.')+'</p><div class="getting-started-actions"><button type="button" id="startPrimary">'+(hasMoney?'Записать покупку':'Указать остаток на счёте')+'</button><button type="button" id="startDemo">Посмотреть пример с вымышленными данными</button><button type="button" id="startRestore">У меня уже есть резервная копия</button></div><p class="getting-started-note">Без регистрации. Пример хранится отдельно от твоих записей.</p>';
     $('proDashboard').prepend(starter);
-    $('startPrimary').onclick=hasMoney?()=>{openTxSheet(null);setExpressType('exp',true);}:()=>openAccSheet(null);
+    $('startPrimary').onclick=hasMoney?()=>{
+      openTxSheet(null);setExpressType('exp',true);
+      const cash=DB.accounts.filter(a=>a.kind==='cash');
+      if(cash.length===1){formSource=cash[0].id;formCur=cash[0].cur||DB.settings.cur;renderCurChips();renderAccChips();updateTxSummary();}
+    }:()=>openAccSheet(null);
     $('startDemo').onclick=()=>switchDemo(true);
     $('startRestore').onclick=()=>openMore('data');
   }
