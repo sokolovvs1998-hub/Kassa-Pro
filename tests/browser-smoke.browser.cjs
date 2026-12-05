@@ -71,7 +71,7 @@ for(const [name,engine,width] of [['Chromium',chromium,390],['WebKit',webkit,360
   const category=await categoryButton.locator('span').evaluate(el=>el.firstChild.textContent);
   await categoryButton.click();
   assert.equal(await page.locator('#proHistoryFilters [data-filter="exp"]').getAttribute('aria-pressed'),'true');
-  assert.equal(await page.locator('#proHistoryCategory option:checked').innerText(),category);
+  assert.equal(await page.locator('#proHistoryCategory option:checked').textContent(),category);
   const cats=await page.locator('#history .tx-cat').allTextContents();
   assert.ok(cats.length>0);
   assert.ok(cats.every(c=>c===category));
@@ -185,7 +185,7 @@ if(process.env.KASSA_REACT_SMOKE==='1'){
    const category=page.locator('[data-kassa-react="expenses"] .v3-category-drill').first();
    const name=await category.locator('span').evaluate(el=>el.firstChild.textContent);
    await category.click();
-   assert.equal(await page.locator('#proHistoryCategory option:checked').innerText(),name);
+   assert.equal(await page.locator('#proHistoryCategory option:checked').textContent(),name);
    await page.locator('#tabMonth').click();
    await page.locator('[data-kassa-react="trend"] .pro-chart-month').first().click();
    assert.equal(await page.locator('[data-kassa-react="trend"] .pro-chart-month').first().getAttribute('aria-pressed'),'true');
@@ -553,7 +553,7 @@ for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]]){
   const category=await button.getAttribute('data-category');
   await button.click();
   assert.equal(await page.locator('#ledgerMode').inputValue(),'custom');
-  assert.equal(await page.locator('#proHistoryCategory option:checked').innerText(),category);
+  assert.equal(await page.locator('#proHistoryCategory option:checked').textContent(),category);
   assert.match(await page.locator('#ledgerFrom').inputValue(),/-01-01$/);
   assert.match(await page.locator('#ledgerTo').inputValue(),/-12-31$/);
  }));
