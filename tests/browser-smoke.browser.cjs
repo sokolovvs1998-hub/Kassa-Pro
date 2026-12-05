@@ -479,7 +479,7 @@ test('Home keeps the last actual entry from an older month and respects saved pa
 }));
 
 for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390]]){
- test(name+' annual analytics charts precede month list and allow keyboard drilldown',async()=>withPage(engine,width,async(page,base)=>{
+ test(name+' annual analytics charts open source operations and keep monthly overview',async()=>withPage(engine,width,async(page,base)=>{
   await page.goto(base+'?demo=1');
   await page.locator('#tabYear').click();
   assert.equal(await page.locator('#ybars button.ycol').count(),12);
@@ -488,6 +488,11 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
   const before=await page.evaluate(()=>JSON.parse(localStorage.getItem('kassa_pro_v2_demo')).txs);
   await page.locator('#ybars button').first().focus();
   await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#screenTitle').innerText(),'История');
+  assert.equal(await page.locator('#ledgerMode').inputValue(),'month');
+  assert.match(await page.locator('#proHistoryMeta').innerText(),/январь/i);
+  await page.locator('#tabYear').click();
+  await page.locator('#proYearMonths button').first().click();
   assert.equal(await page.locator('#screenTitle').innerText(),'Обзор');
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('kassa_pro_v2_demo')).txs),before);
  }));

@@ -1056,7 +1056,7 @@ body[data-font=xl] .pro-block h3,body[data-font=xl] .more-entry-text strong{font
 .annual-chart .ycol:focus-visible{outline:2px solid var(--sav);outline-offset:-2px}
 .annual-chart .ycol i{min-height:0;max-width:16px}
 .annual-labels{gap:3px}
-.annual-labels span{font-size:clamp(8px,2.4vw,11px);min-width:0;white-space:nowrap}
+.annual-labels span{font-size:clamp(10px,2.5vw,12px);font-weight:600;min-width:0;white-space:nowrap}
 .annual-category-list{display:grid;gap:14px}
 .annual-category{display:grid;gap:7px;min-width:0}
 .annual-category-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:14px}
@@ -1278,7 +1278,7 @@ body[data-density=compact] .annual-category{min-width:0}
     <section id="proYearSummary" class="pro-year-summary"></section>
     <h2>Доходы и расходы по месяцам</h2>
     <div class="card">
-      <p class="pro-caption annual-chart-hint">Нажми на столбик, чтобы открыть месяц.</p><div class="ybars annual-chart" id="ybars" aria-label="Доходы и расходы по месяцам"></div>
+      <p class="pro-caption annual-chart-hint">Нажми на столбик, чтобы увидеть операции месяца.</p><div class="ybars annual-chart" id="ybars" aria-label="Доходы и расходы по месяцам"></div>
       <div class="ylabels annual-labels" aria-hidden="true"><span>Янв</span><span>Фев</span><span>Мар</span><span>Апр</span><span>Май</span><span>Июн</span><span>Июл</span><span>Авг</span><span>Сен</span><span>Окт</span><span>Ноя</span><span>Дек</span></div>
       <div class="legend">
         <span><i style="background:var(--inc)"></i>Доходы</span>
@@ -3209,14 +3209,14 @@ function renderYear(){
   const now = new Date();
   $('ybars').innerHTML = mi.map((v,k)=>{
     const cur = viewYear===now.getFullYear() && k===now.getMonth();
-    return `<button type="button" class="ycol ${cur?'cur':''}" data-m="${k}" title="${esc(DB.settings.proPrivacy?MONTHS[k]:'Доходы '+fmt(v)+', расходы '+fmt(me[k]))}" aria-label="${esc('Открыть месяц: '+MONTHS[k]+' '+viewYear+(DB.settings.proPrivacy?'':'. '+'Доходы '+fmt(v)+', расходы '+fmt(me[k])))}">
+    return `<button type="button" class="ycol ${cur?'cur':''}" data-m="${k}" title="${esc(DB.settings.proPrivacy?MONTHS[k]:'Доходы '+fmt(v)+', расходы '+fmt(me[k]))}" aria-label="${esc('Операции за '+MONTHS[k]+' '+viewYear+(DB.settings.proPrivacy?'':'. '+'Доходы '+fmt(v)+', расходы '+fmt(me[k])))}">
       <i class="yi" aria-hidden="true" style="height:${v/max*100}%;${v===0?'display:none':''}"></i>
       <i class="ye" aria-hidden="true" style="height:${me[k]/max*100}%;${me[k]===0?'display:none':''}"></i>
     </button>`;
   }).join('');
   $('ybars').querySelectorAll('.ycol').forEach(c => c.onclick = () => {
-    viewMonth = +c.dataset.m; proPage='home'; viewMode='month'; render();
-    proScrollTop();
+    viewMonth=+c.dataset.m;ledgerMode='month';ledgerFrom='';ledgerTo='';proHistoryFilter='all';proHistoryAccount='';proHistoryCategory=null;searchQ='';
+    $('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();
   });
 
   // отложено по месяцам
