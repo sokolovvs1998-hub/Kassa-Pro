@@ -449,9 +449,9 @@ if(process.env.KASSA_STUDIO_SCREENSHOTS==='1')for(const [name,engine] of [['Chro
  const capture=async(label,items)=>{
   for(const tab of items){
    await page.locator('#'+tab).click();
-   const fit=await page.evaluate(()=>{const s=document.querySelector('#proScroll'),n=document.querySelector('.mode-tabs');return s.scrollWidth<=s.clientWidth+1&&s.getBoundingClientRect().bottom<=n.getBoundingClientRect().top+1;});
-   assert.ok(fit,name+' '+label+' '+tab+' has horizontal overflow or overlapping navigation');
+   const fit=await page.evaluate(()=>{const s=document.querySelector('#proScroll'),n=document.querySelector('.mode-tabs');return {scrollWidth:s.scrollWidth,clientWidth:s.clientWidth,scrollBottom:s.getBoundingClientRect().bottom,navTop:n.getBoundingClientRect().top};});
    await page.screenshot({path:path.join(folder,name+'-'+label+'-'+tab+'.png'),animations:'disabled'});
+   assert.ok(fit.scrollWidth<=fit.clientWidth+1&&fit.scrollBottom<=fit.navTop+1,name+' '+label+' '+tab+' '+JSON.stringify(fit));
   }
  };
  for(const width of [320,360,390,412,430,760]){await page.setViewportSize({width,height:844});await capture('light-'+width,tabs);}
