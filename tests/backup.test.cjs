@@ -21,6 +21,16 @@ const assert=require('node:assert/strict');
 const core=require('../src/finance/core.js');
 for(const r of testBackup(core))test(r.name,()=>assert.ok(r.ok,r.error));
 
+test('malformed scheduled payments cannot enter a restored database',()=>{
+ const base={txs:[],plans:[{name:'Аренда',type:'exp',sum:12000,day:5}],accounts:[]};
+ assert.equal(core.validateBackup(base).plans[0].name,'Аренда','legacy plans without IDs remain readable');
+ for(const patch of [{name:''},{type:'move'},{sum:'слово'},{sum:0},{sum:'Infinity'},{day:0},{day:32},{day:'завтра'},{id:''},{shift:'later'}]){
+  const invalid=structuredClone(base);Object.assign(invalid.plans[0],patch);
+  assert.throws(()=>core.validateBackup(invalid),/регулярный платёж/,JSON.stringify(patch));
+ }
+ assert.equal(base.plans[0].sum,12000,'validation does not mutate the source');
+});
+
 function testBackupIntegration(html,core){
  const results=[];
  function check(name,fn){try{if(!fn())throw Error("assertion failed");results.push({name,ok:true});}catch(e){results.push({name,ok:false,error:e.message});}}

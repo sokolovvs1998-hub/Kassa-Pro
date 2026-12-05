@@ -105,6 +105,15 @@
     for(const k of ['plans','templates','rules']){
       if(data[k]?.some(item=>!record(item)))throw Error('Некорректная запись в разделе '+k);
     }
+    for(const plan of data.plans||[]){
+      const amount=Number(plan.sum),day=Number(plan.day);
+      if(typeof plan.name!=='string'||!plan.name.trim()||!['inc','exp'].includes(plan.type)||
+         !['number','string'].includes(typeof plan.sum)||!['number','string'].includes(typeof plan.day)||
+         !Number.isFinite(amount)||amount<=0||!Number.isInteger(day)||day<1||day>31||
+         (plan.id!==undefined&&!id(plan.id))||
+         (plan.shift!==undefined&&!['none','before','after'].includes(plan.shift)))
+        throw Error('Некорректный регулярный платёж: проверь название, сумму и день месяца');
+    }
     parseAccountAmount(data.settings?.handStart);
     const accounts=new Set(),ids=new Set();
     for(const a of data.accounts||[]){
