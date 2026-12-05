@@ -779,7 +779,7 @@ test('Chromium account reconciliation corrects today without rewriting opening h
   DB.txs.push({id:'purchase',type:'exp',sum:100,cat:'Еда',date:proISO(new Date()),src:'salary-card'});
   save();render();
  });
- await page.locator('#tabCap').click();
+ await page.locator('#proAccounts').click();
  await page.locator('#capList .acc[data-id="salary-card"]').click();
  assert.match(await page.locator('#accStartLabel').textContent(),/Начальный остаток/);
  assert.equal(await page.locator('#accStart').inputValue(),'3000');
@@ -795,7 +795,7 @@ test('Chromium account reconciliation corrects today without rewriting opening h
  assert.equal(await page.evaluate(()=>DB.accounts.find(a=>a.id==='salary-card').start),3000);
  assert.equal(await page.evaluate(()=>DB.txs.find(t=>t.id==='purchase').sum),100);
  assert.equal(await page.evaluate(()=>balanceWithout('salary-card',null)),2800);
- await page.locator('#tabCap').click();await page.locator('#proWalletEdit').click();
+ await page.locator('#proWalletEdit').click();
  assert.match(await page.locator('label[for="handStart"]').textContent(),/Начальный остаток наличных/);
  await page.locator('#handReconcileBtn').click();
  assert.equal(await page.locator('#reconcileDialog').evaluate(el=>el.open),true);
@@ -925,6 +925,8 @@ test('compact ledger keeps filters and export available without occupying the in
  await page.goto(base+'?demo=1');
  await page.locator('#tabHistory').click();
  assert.equal(await page.locator('#ledgerAdvanced').evaluate(el=>el.open),false);
+ assert.equal(await page.locator('#ledgerBulk').isVisible(),false);
+ assert.equal(await page.locator('#ledgerBulk').evaluate(el=>el.parentElement.id),'ledgerAdvanced');
  assert.equal(await page.locator('#ledgerMode').isVisible(),false);
  const before=await page.evaluate(()=>JSON.stringify(DB.txs));
  await page.locator('#ledgerAdvanced summary').click();

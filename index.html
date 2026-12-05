@@ -1171,7 +1171,7 @@ body[data-density=compact] #proHistorySummary{margin:7px 0;gap:6px}
 body[data-density=compact] #proHistorySummary>div{padding:8px;border-radius:12px}
 body[data-density=compact] #proHistoryAdd{min-height:44px;margin:4px 0!important}
 body[data-density=compact] .pro-history-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:0 0 4px;overflow:visible}
-body[data-density=compact] .pro-history-filters button{min-width:0;white-space:normal;min-height:44px;padding:4px}
+body[data-density=compact] .pro-history-filters button{min-width:0;white-space:normal;overflow-wrap:anywhere;min-height:44px;padding:4px;line-height:1.2}
 @media(min-width:390px){body[data-density=compact][data-font=normal] .pro-history-filters{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:350px){body[data-density=compact].pro-home #proDashboard .pro-actions button:not(#proAdd){flex-direction:column;gap:2px}}
 body[data-density=compact] .annual-category{min-width:0}
@@ -1193,6 +1193,7 @@ body[data-density=compact] .annual-category{min-width:0}
 #snack{width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box;flex-wrap:wrap}
 #snack span{min-width:0;overflow-wrap:anywhere}
 #accStartHint[hidden],#accReconcileBtn[hidden]{display:none!important}
+#ledgerAdvanced #ledgerBulk{box-shadow:none;padding:10px;margin:6px 0}
 </style>
 </head>
 <body>
@@ -1258,7 +1259,7 @@ body[data-density=compact] .annual-category{min-width:0}
       <input type="text" id="searchIn" placeholder="Поиск в выбранном месяце…">
       <button class="search-clear" id="searchClear" aria-label="Очистить">✕</button>
     </div>
-    <div id="proHistoryFilters" class="pro-history-filters"></div><details id="ledgerAdvanced" class="ledger-advanced"><summary><span>Фильтры и экспорт</span><small id="ledgerFilterBadge"></small></summary><div class="v3-history-account"><label for="proHistoryAccount">Счёт</label><select id="proHistoryAccount"></select></div><div class="v3-history-account"><label for="proHistoryCategory">Категория</label><select id="proHistoryCategory"></select></div><div class="v3-history-account"><label for="ledgerMode">Период</label><select id="ledgerMode"><option value="month">Выбранный месяц</option><option value="year">Выбранный год</option><option value="all">Всё время</option><option value="custom">Свои даты</option></select></div><div id="ledgerDates" class="v3-compare-inputs" hidden><label>С<input id="ledgerFrom" type="date"></label><label>По<input id="ledgerTo" type="date"></label><button type="button" class="pro-switch" id="ledgerApply">Применить</button></div><p class="pro-caption" id="ledgerDateError" role="status"></p><div class="v3-ledger-actions"><button type="button" class="pro-switch" id="ledgerExport">↓ CSV по фильтрам</button><button type="button" class="pro-switch" id="ledgerClear">Сбросить фильтры</button></div></details><div id="proHistoryMeta" class="pro-history-meta"></div><div id="proHistorySummary" class="v3-history-summary"></div><details id="ledgerBulk" class="pro-block" hidden></details><div class="pro-block" id="proTransferReview"></div><button class="pro-switch" id="proHistoryAdd" style="width:100%;margin:8px 0">＋ Записать операцию</button><div id="history"></div>
+    <div id="proHistoryFilters" class="pro-history-filters"></div><details id="ledgerAdvanced" class="ledger-advanced"><summary><span>Фильтры и экспорт</span><small id="ledgerFilterBadge"></small></summary><div class="v3-history-account"><label for="proHistoryAccount">Счёт</label><select id="proHistoryAccount"></select></div><div class="v3-history-account"><label for="proHistoryCategory">Категория</label><select id="proHistoryCategory"></select></div><div class="v3-history-account"><label for="ledgerMode">Период</label><select id="ledgerMode"><option value="month">Выбранный месяц</option><option value="year">Выбранный год</option><option value="all">Всё время</option><option value="custom">Свои даты</option></select></div><div id="ledgerDates" class="v3-compare-inputs" hidden><label>С<input id="ledgerFrom" type="date"></label><label>По<input id="ledgerTo" type="date"></label><button type="button" class="pro-switch" id="ledgerApply">Применить</button></div><p class="pro-caption" id="ledgerDateError" role="status"></p><div class="v3-ledger-actions"><button type="button" class="pro-switch" id="ledgerExport">↓ CSV по фильтрам</button><button type="button" class="pro-switch" id="ledgerClear">Сбросить фильтры</button></div><details id="ledgerBulk" class="pro-block" hidden></details></details><div id="proHistoryMeta" class="pro-history-meta"></div><div id="proHistorySummary" class="v3-history-summary"></div><div class="pro-block" id="proTransferReview"></div><button class="pro-switch" id="proHistoryAdd" style="width:100%;margin:8px 0">＋ Записать операцию</button><div id="history"></div>
   </div>
 
   <div id="proPlanView" style="display:none"><section id="proPlanNav" aria-label="Разделы финансового плана"></section><section id="proPlanning" class="pro-plans"></section></div>
@@ -3902,6 +3903,7 @@ function setAccLabels(){
   const c = accCurPick;
   $('accStartLabel').textContent = (editingAccId?'Начальный остаток':'Остаток при добавлении') + ', ' + c;
   $('accStartHint').hidden=!editingAccId;
+  $('accStartHint').textContent=accKind==='inv'?'Изменение начального вложения пересчитает историю. Текущую стоимость укажи ниже.':'Это начальная сумма. Её изменение пересчитает остатки за прошлые даты. Чтобы проверить сумму сегодня, используй сверку.';
   const ex = $('accExtraLabel').parentElement;
   if (accKind==='cash'){ ex.style.display = 'none'; }
   else {
