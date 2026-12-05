@@ -1336,11 +1336,6 @@ body[data-density="comfortable"] .express-sheet{padding:16px;max-height:96dvh}bo
       <label for="amount">Сумма</label>
       <div class="tx-amount-wrap"><input class="amount-in num" id="amount" type="text" inputmode="decimal" placeholder="0" autocomplete="off"><span id="txAmountUnit"></span></div>
       <div class="quick-amounts" id="quickAmounts" aria-label="Быстрые суммы"></div>
-      <details id="txCurrencyChoice"><summary>Валюта и курс</summary><div id="txCurrencyField"><div class="chips" id="curChips" style="margin-top:8px"></div></div>
-      <div id="rateField" style="display:none;margin-top:8px">
-        <label for="rate" style="display:block;font-size:12px;color:var(--ink2);margin-bottom:6px;text-transform:uppercase;letter-spacing:.8px" id="rateLabel">Курс</label>
-        <input type="text" inputmode="decimal" class="num" id="rate" placeholder="Например: 92,5">
-      </div></details>
     </div>
     <div class="express-utility"><button type="button" id="scanReceiptBtn">▣ Сканировать чек</button><button type="button" id="txRepeat">Повторить предыдущую</button><button type="button" id="txTemplates">Шаблоны</button></div>
     <div class="field" id="categoryField">
@@ -1362,7 +1357,13 @@ body[data-density="comfortable"] .express-sheet{padding:16px;max-height:96dvh}bo
       <label for="note">Заметка (необязательно)</label>
       <input type="text" id="note" placeholder="Например: обед с коллегами">
     </div>
-    </div><div class="tx-save-footer"><p id="txFormSummary" aria-live="polite" hidden></p><p id="txFormError" role="alert" hidden></p>
+    </div>
+    <details id="txCurrencyChoice"><summary>Валюта и курс</summary><div id="txCurrencyField"><div class="chips" id="curChips" style="margin-top:8px"></div></div>
+      <div id="rateField" style="display:none;margin-top:8px">
+        <label for="rate" style="display:block;font-size:12px;color:var(--ink2);margin-bottom:6px;text-transform:uppercase;letter-spacing:.8px" id="rateLabel">Курс</label>
+        <input type="text" inputmode="decimal" class="num" id="rate" placeholder="Например: 92,5">
+      </div></details>
+    <div class="tx-save-footer"><p id="txFormSummary" aria-live="polite" hidden></p><p id="txFormError" role="alert" hidden></p>
     <div class="tx-save-actions"><button class="save-btn" id="saveBtn">Записать</button><button type="button" class="tx-save-more" id="saveMoreBtn" aria-label="Сохранить и добавить ещё" title="Сохранить и добавить ещё">＋</button></div></div>
     <button class="danger-btn" id="txDeleteBtn">Удалить запись</button>
     <button class="cancel-btn" id="cancelBtn">Отмена</button>
