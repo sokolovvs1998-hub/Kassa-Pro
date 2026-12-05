@@ -518,10 +518,10 @@ test('Chromium balance forms preserve drafts and allow one successful retry',asy
 }));
 
 for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]]){
- test(name+' focuses new amounts and opens the selected annual expense category',async()=>withPage(engine,360,async(page,base)=>{
+ test(name+' keeps keyboard opt-in and opens the selected annual expense category',async()=>withPage(engine,360,async(page,base)=>{
   await page.goto(base+'?demo=1');
   await page.locator('#proAdd').click();
-  assert.equal(await page.locator('#amount').evaluate(el=>el===document.activeElement),true);
+  assert.equal(await page.locator('#amount').evaluate(el=>el===document.activeElement),false);
   await page.locator('#cancelBtn').click();
   await page.locator('#tabYear').click();
   const button=page.locator('#yearCats [data-category]').first();
