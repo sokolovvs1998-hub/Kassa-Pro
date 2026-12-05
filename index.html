@@ -1115,6 +1115,8 @@ body.pro-simple #sheetWrap .chip{min-height:44px}
 #scanFields details{border-top:1px solid var(--line)}
 #sheetWrap .needs-review{outline:2px solid #bc7900;outline-offset:-2px}
 .scan-options{display:grid;gap:8px;margin:12px 0}.scan-options label{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid currentColor;border-radius:12px;min-height:48px;cursor:pointer}.scan-options input{flex:0 0 auto;width:22px;height:22px}.scan-options span{display:grid;gap:4px}.scan-options small{font-size:12px;opacity:.75;line-height:1.4}#receiptDialog{max-height:88dvh;overflow-y:auto}#scanPreview,#scanFields img{max-width:100%;height:auto;object-fit:contain}
+.express-sheet{padding:10px 12px calc(10px + env(safe-area-inset-bottom));max-height:calc(var(--web-app-height,100dvh) - 12px);overflow-y:auto;overscroll-behavior:contain}.express-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}.express-head h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;margin:0;font-size:18px}.express-types{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:7px}.express-types button,.express-types button[aria-pressed]{min-height:44px;padding:3px 4px;font-size:11px;border-radius:10px}.express-types button span{display:inline;font-size:15px;margin:0 4px 0 0}.express-sheet .field{margin:5px 0}.express-sheet .field>label{margin-bottom:3px}.express-sheet .amount-in{font-size:30px;padding:3px 8px;min-height:45px;text-align:left}.express-sheet .tx-amount-wrap{border-width:1px;border-radius:12px;padding-right:10px}.quick-amounts{gap:4px;padding:3px 0}.quick-amounts button,.date-choices button,.express-utility button{min-height:44px;padding:6px;font-size:12px;border-radius:9px}.express-utility{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:5px 0}.express-utility button{min-width:0;white-space:normal;line-height:1.15}.sav-hint,#txFormSummary{display:none!important}.compact-choice{width:100%;min-height:44px;text-align:left;padding:7px 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--card);font:inherit;font-weight:650}.compact-choice:after{content:'⌄';float:right}.express-sheet #chips,.express-sheet #accChips,.express-sheet #moveChips{display:none}.express-sheet #txExtras{border:0;padding:0;margin:3px 0}.express-sheet #note{min-height:44px}.express-sheet #txCurrencyChoice{margin-top:4px}.express-sheet #txCurrencyChoice summary{min-height:40px;padding:7px 0;font-size:13px;color:var(--ink2)}.express-sheet .tx-save-footer{position:sticky;bottom:calc(-10px - env(safe-area-inset-bottom));padding:5px 0 calc(6px + env(safe-area-inset-bottom));background:var(--card);box-shadow:0 -4px 12px var(--card)}.express-sheet .tx-save-actions .save-btn,.express-sheet .tx-save-more{min-height:44px}.express-sheet .danger-btn,.express-sheet .cancel-btn{min-height:44px;margin-top:5px}.compact-picker{width:min(94vw,480px);max-height:85dvh;margin:auto;padding:14px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink)}.compact-picker::backdrop{background:#0008}.picker-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.picker-head button{min-width:44px;min-height:44px}.compact-picker input{width:100%;min-height:44px;margin-bottom:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px}.compact-picker #pickerList{max-height:60dvh;overflow-y:auto}.compact-picker .picker-row{display:flex;align-items:center;min-height:44px;border-bottom:1px solid var(--line)}.compact-picker .picker-row button:first-child{flex:1;min-height:44px;text-align:left;border:0;background:transparent;color:var(--ink);font:inherit}.compact-picker .picker-row button:last-child{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--sav)}.compact-picker small{display:block;color:var(--ink2)}.express-sheet #txCurrencyChoice:not([open]) #rateField{display:none!important}
+body[data-density="comfortable"] .express-sheet{padding:16px;max-height:96dvh}body[data-density="comfortable"] .express-types button{min-height:56px;font-size:13px}body[data-density="comfortable"] .express-sheet .amount-in{font-size:38px;min-height:60px}body[data-density="comfortable"] .compact-choice{min-height:52px}body[data-density="comfortable"] .express-utility button{min-height:52px}body[data-density="comfortable"] .pro-card,body[data-density="comfortable"] .card{padding:18px}body[data-density="compact"] .pro-card,body[data-density="compact"] .card{padding:12px}body[data-density="compact"] .pro-block{margin-bottom:12px}body[data-font="xl"] .express-types button{font-size:13px;min-height:56px}body[data-font="xl"] .express-sheet .amount-in{font-size:34px}
 </style>
 </head>
 <body>
@@ -1229,7 +1231,7 @@ body.pro-simple #sheetWrap .chip{min-height:44px}
     <div id="morePanelHeader" class="more-page-head" hidden><button type="button" id="moreBack">‹ Все разделы</button><h2 id="morePanelTitle"></h2></div>
     <section class="more-panel" data-more-section="appearance" hidden><h2>Режим приложения</h2><div class="card"><div class="pro-settings-row"><label for="proMode">Простой режим</label><input type="checkbox" role="switch" id="proMode"></div><button id="proViewHome" class="pro-switch">Посмотреть главную</button><p class="hint">Простой режим оставляет баланс, доходы, расходы, счета, историю и платежи. Расширенные инструменты скрыты, данные сохраняются.</p></div>
 <h2>Быстрый ввод</h2><div class="card"><label for="expressPrefType">Тип операции</label><select id="expressPrefType"><option value="exp">Расход</option><option value="inc">Доход</option><option value="save">В копилку</option><option value="invest">В инвестиции</option><option value="move">Перевод</option><option value="take">Из копилки</option><option value="divest">Из инвестиций</option></select><div class="field" id="expressDefaultSourceField"><label for="expressDefaultSource">Счёт списания по умолчанию</label><select id="expressDefaultSource"></select></div><div class="field" id="expressDefaultDestinationField"><label for="expressDefaultDestination">Счёт зачисления по умолчанию</label><select id="expressDefaultDestination"></select></div><div class="field"><label for="expressQuickAmounts">Быстрые суммы через запятую</label><input id="expressQuickAmounts" type="text" inputmode="decimal" placeholder="500, 1000, 3000"></div><button type="button" class="pro-switch" id="expressSettingsSave">Сохранить быстрый ввод</button><p class="pro-caption">Звёздочки счетов и категорий настраиваются прямо в форме. Удалённый счёт не заменяется автоматически: приложение попросит выбрать новый.</p></div>
-<h2>Внешний вид и конфиденциальность</h2><div class="card" id="proSecurityCard" style="display:none"><div class="pro-settings-row"><label for="proBio">Защита входа (лицо, отпечаток или PIN)</label><input type="checkbox" role="switch" id="proBio"></div><p class="pro-caption" id="proBioHint">Проверка при новом запуске приложения средствами Android.</p></div><div class="card"><div class="pro-settings-row"><label for="proFont">Размер шрифта</label><select id="proFont"><option value="normal">Обычный</option><option value="large">Крупный</option><option value="xl">Очень крупный</option></select></div><div class="pro-settings-row"><label for="proPrivacy">Скрывать суммы главной</label><input type="checkbox" role="switch" id="proPrivacy"></div><button class="pro-switch" id="proOpenCapital">Все счета и капитал</button></div>
+<h2>Внешний вид и конфиденциальность</h2><div class="card" id="proSecurityCard" style="display:none"><div class="pro-settings-row"><label for="proBio">Защита входа (лицо, отпечаток или PIN)</label><input type="checkbox" role="switch" id="proBio"></div><p class="pro-caption" id="proBioHint">Проверка при новом запуске приложения средствами Android.</p></div><div class="card"><div class="pro-settings-row"><label for="proFont">Размер шрифта</label><select id="proFont"><option value="normal">Обычный</option><option value="large">Крупный</option><option value="xl">Очень крупный</option></select></div><div class="pro-settings-row"><label for="proDensity">Плотность интерфейса</label><select id="proDensity"><option value="compact">Компактный</option><option value="comfortable">Комфортный</option></select></div><div class="pro-settings-row"><label for="proPrivacy">Скрывать суммы главной</label><input type="checkbox" role="switch" id="proPrivacy"></div><button class="pro-switch" id="proOpenCapital">Все счета и капитал</button></div>
 <h2>Оформление</h2>
     <div class="backup">
       <button id="palBtn">🎨 Цветовая схема</button>
@@ -1332,34 +1334,35 @@ body.pro-simple #sheetWrap .chip{min-height:44px}
     </div>
     <div class="field">
       <label for="amount">Сумма</label>
-      <div class="tx-amount-wrap"><input class="amount-in num" id="amount" type="text" inputmode="decimal" placeholder="0" autocomplete="off"><span id="txAmountUnit"></span></div><div id="txCurrencyField" hidden><div class="chips" id="curChips" style="margin-top:8px"></div></div>
+      <div class="tx-amount-wrap"><input class="amount-in num" id="amount" type="text" inputmode="decimal" placeholder="0" autocomplete="off"><span id="txAmountUnit"></span></div>
       <div class="quick-amounts" id="quickAmounts" aria-label="Быстрые суммы"></div>
+      <details id="txCurrencyChoice"><summary>Валюта и курс</summary><div id="txCurrencyField"><div class="chips" id="curChips" style="margin-top:8px"></div></div>
       <div id="rateField" style="display:none;margin-top:8px">
         <label for="rate" style="display:block;font-size:12px;color:var(--ink2);margin-bottom:6px;text-transform:uppercase;letter-spacing:.8px" id="rateLabel">Курс</label>
         <input type="text" inputmode="decimal" class="num" id="rate" placeholder="Например: 92,5">
-      </div>
+      </div></details>
     </div>
     <div class="express-utility"><button type="button" id="scanReceiptBtn">▣ Сканировать чек</button><button type="button" id="txRepeat">Повторить предыдущую</button><button type="button" id="txTemplates">Шаблоны</button></div>
     <div class="field" id="categoryField">
       <label id="chipsLabel">Категория</label>
-      <div class="chips" id="chips"></div>
+      <button type="button" class="compact-choice" id="categoryChoose" aria-haspopup="dialog">Выбрать категорию</button><div class="chips" id="chips"></div>
     </div>
     <div class="field" id="accField" style="display:none">
       <label id="accLabel">Счёт</label>
-      <div class="express-accounts" id="accChips"></div>
+      <button type="button" class="compact-choice" id="accountChoose">Выбрать счёт</button><div class="express-accounts" id="accChips"></div>
     </div>
     <div class="field" id="moveField" style="display:none">
       <label id="moveLabel">Куда</label>
-      <div class="express-accounts" id="moveChips"></div>
+      <button type="button" class="compact-choice" id="destinationChoose">Выбрать счёт назначения</button><div class="express-accounts" id="moveChips"></div>
     </div>
     <div class="field"><label>Дата</label><div class="date-choices"><button type="button" data-date-choice="today">Сегодня</button><button type="button" data-date-choice="yesterday">Вчера</button><button type="button" data-date-choice="other">Другая дата</button></div><input type="date" id="date" hidden style="margin-top:8px"></div>
     <p id="scanHint" hidden style="border-inline-start:3px solid #ce8720;padding-left:10px;overflow-wrap:anywhere"></p>
     <details id="scanDetails" class="tx-extras" hidden><summary>Чек, товары и категории</summary><div id="scanFields"></div></details>
-    <details id="txExtras" class="tx-extras"><summary>Дополнительные параметры <span id="txExtrasSummary"></span></summary><button type="button" class="pro-link" id="txCurrencyToggle">Выбрать валюту операции</button><div class="field">
+    <div id="txExtras" class="tx-extras"><div class="field">
       <label for="note">Заметка (необязательно)</label>
       <input type="text" id="note" placeholder="Например: обед с коллегами">
     </div>
-    </details><div class="tx-save-footer"><p id="txFormSummary" aria-live="polite"></p><p id="txFormError" role="alert" hidden></p>
+    </div><div class="tx-save-footer"><p id="txFormSummary" aria-live="polite" hidden></p><p id="txFormError" role="alert" hidden></p>
     <div class="tx-save-actions"><button class="save-btn" id="saveBtn">Записать</button><button type="button" class="tx-save-more" id="saveMoreBtn" aria-label="Сохранить и добавить ещё" title="Сохранить и добавить ещё">＋</button></div></div>
     <button class="danger-btn" id="txDeleteBtn">Удалить запись</button>
     <button class="cancel-btn" id="cancelBtn">Отмена</button>
@@ -1367,6 +1370,7 @@ body.pro-simple #sheetWrap .chip{min-height:44px}
 </div>
 
 <!-- Local fiscal QR entry: camera in Android, paste fallback everywhere. -->
+<dialog id="compactPicker" class="compact-picker"><div class="picker-head"><strong id="pickerTitle">Выбор</strong><button type="button" id="pickerClose" aria-label="Закрыть">×</button></div><input id="pickerSearch" type="search" placeholder="Найти" aria-label="Поиск"><div id="pickerList"></div></dialog>
 <dialog id="receiptDialog" style="width:min(92vw,460px);margin:auto;padding:20px;border-radius:20px">
   <h3>Smart Scan · покупка</h3>
   <p class="pro-caption">Чтение на устройстве. Сними чек целиком на тёмном фоне или выбери скриншот.</p>
@@ -1940,7 +1944,7 @@ function renderView(){
   refreshBackupReceipt();
   document.body.classList.toggle('kassa-demo',DEMO_MODE);
   $("proModeTag").textContent=DB.settings.proSimple?"ПРОСТОЙ РЕЖИМ":"РАСШИРЕННЫЙ РЕЖИМ";
-  document.body.dataset.font=DB.settings.proFont||'normal';
+  document.body.dataset.font=DB.settings.proFont||'normal';document.body.dataset.density=DB.settings.proDensity==='comfortable'?'comfortable':'compact';
   document.body.classList.toggle('pro-privacy',!!DB.settings.proPrivacy);
   const title=viewMode==='set'?'Ещё':viewMode==='year'?'Аналитика':viewMode==='cap'?'Капитал':viewMode==='plan'?'Планы':proPage==='ledger'?'История':proPage==='tools'?(TOOL_TITLES[toolSection]||'Инструменты'):'Обзор';
   $('screenTitle').textContent=title;
@@ -3359,7 +3363,6 @@ function updateTxSummary(){
   const amount=$('amount').value.trim(),date=$('date').value;
   const currencies=selectedCurrencies();
   $('txAmountUnit').textContent=currencies.from;
-  $('txExtrasSummary').textContent=(date===proISO(new Date())?'Сегодня':date?date.split('-').reverse().join('.'):'')+($('note').value.trim()?' · заметка':'')+(formCur!==DB.settings.cur?' · '+formCur:'');
   const source=accountOption(formSource),dest=accountOption(formDestination),route=expressMode==='exp'?(source?.name||'Счёт не выбран'):expressMode==='inc'?(dest?.name||'Счёт не выбран'):(source?.name||'Источник не выбран')+' → '+(dest?.name||'Назначение не выбрано');
   $('txFormSummary').textContent=expressLabel()+' · '+route+(formCat&&['exp','inc'].includes(expressMode)?' · '+formCat:'')+(amount?' · '+amount+' '+currencies.from:'');
   document.querySelectorAll('[data-date-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.dateChoice===formDateChoice)));
@@ -3377,7 +3380,7 @@ function closeTxSheet(){
   if(txFocus?.isConnected)txFocus.focus({preventScroll:true});
 }
 $('expressClose').onclick=closeTxSheet;
-$('txCurrencyToggle').onclick=()=>{$('txCurrencyField').hidden=false;$('txCurrencyField').scrollIntoView({block:'nearest'});};
+// Currency options stay in their own collapsible row.
 for(const id of ['amount','date','note','rate'])$(id).addEventListener('input',()=>{updateTxSummary();persistDraft();$('txFormError').hidden=true;});
 
 let formCur = '₽';
@@ -3385,9 +3388,10 @@ function updateAmountCur(){
   const currencies=selectedCurrencies(),c=currencies.from,cross=c!==currencies.to;
   const lbl = document.querySelector('label[for="amount"]');
   if (lbl) lbl.textContent = 'Сумма' + (c!==DB.settings.cur ? ', ' + c : '');
-  $('txCurrencyToggle').hidden=!['exp','inc'].includes(expressMode);
+  $('txCurrencyField').hidden=!['exp','inc'].includes(expressMode);
   if(cross&&!['exp','inc'].includes(expressMode)){
     $('rateField').style.display='block';$('rateLabel').textContent='Курс: 1 '+c+' = ? '+currencies.to;
+    $('txCurrencyChoice').open=true;
   }else if(!['exp','inc'].includes(expressMode))$('rateField').style.display='none';
   updateTxSummary();
 }
@@ -3406,7 +3410,7 @@ function renderCurChips(){
     $('rateLabel').textContent = 'Курс: 1 ' + formCur + ' = ? ' + base;
     if (!$('rate').value) $('rate').value = DB.settings.rates[formCur] || '';
   }
-  $('txCurrencyField').hidden=!(foreign||!$('txCurrencyField').hidden);updateTxSummary();
+  if(foreign)$('txCurrencyChoice').open=true;updateTxSummary();
 }
 
 function renderChips(){
@@ -3436,7 +3440,39 @@ function renderChips(){
     save(); renderChips();
   };
   renderAccChips();
+  $('categoryChoose').textContent=formCat||'Выбрать категорию';
 }
+function showCompactPicker(kind){
+  const dialog=$('compactPicker'),list=$('pickerList'),search=$('pickerSearch');
+  $('pickerTitle').textContent=kind==='category'?'Категория':kind==='source'?'Счёт списания':'Счёт зачисления';
+  search.value='';
+  const draw=()=>{
+    list.replaceChildren();const query=search.value.trim().toLocaleLowerCase('ru-RU');
+    const row=(label,detail,choose,pin,pinned)=>{
+      const wrap=document.createElement('div');wrap.className='picker-row';
+      const main=document.createElement('button');main.type='button';main.textContent=label;
+      if(detail){const small=document.createElement('small');small.textContent=detail;main.append(small);}
+      main.onclick=()=>{choose();dialog.close();};wrap.append(main);
+      if(pin){const favorite=document.createElement('button');favorite.type='button';favorite.textContent=pinned?'★':'☆';favorite.setAttribute('aria-label',(pinned?'Убрать из избранного ':'В избранное ')+label);favorite.onclick=()=>{pin();draw();};wrap.append(favorite);}
+      list.append(wrap);
+    };
+    if(kind==='category'){
+      const prefs=expressConfig(),pins=prefs.pinnedCategories[expressMode]||[],categories=getCats(expressMode);
+      const ranked=KassaFinance.rankCategories(DB.txs,expressMode,categories,pins);
+      for(const name of ranked.filter(n=>n.toLocaleLowerCase('ru-RU').includes(query)))row(name,pins.includes(name)?'Избранное':'',()=>{formCat=name;renderChips();persistDraft();},()=>toggleCategoryPin(name),pins.includes(name));
+      if(!query||!categories.some(c=>c.n.toLocaleLowerCase('ru-RU')===query))row('＋ Создать «'+(search.value.trim()||'категорию')+'»','',()=>{const name=(search.value.trim()||prompt('Название категории:')||'').trim();if(!name)return;if(categories.some(c=>c.n.toLocaleLowerCase('ru-RU')===name.toLocaleLowerCase('ru-RU')))return;const next={...DB,customCats:{...DB.customCats,[expressMode]:[...DB.customCats[expressMode],{n:name,i:'🏷'}]}};try{storage.save(next);DB=next;formCat=name;renderChips();persistDraft();}catch(e){txError('Категория не сохранена: '+e.message);}},null,false);
+    }else{
+      const {sources,destinations}=ensureExpressAccounts(false),side=kind==='source'?'source':'destination';
+      const choices=side==='source'?sources:destinations,pins=expressConfig().pinnedAccounts;
+      for(const a of choices.filter(a=>a.name.toLocaleLowerCase('ru-RU').includes(query)))row(a.name,(a.cur||DB.settings.cur)+' · '+accountAmount(a),()=>{const button=[...sheetWrap.querySelectorAll('.express-account')].find(b=>b.dataset.side===side&&b.dataset.account===a.id);button?.click();},a.id?()=>toggleAccountPin(a.id):null,pins.includes(a.id));
+    }
+  };
+  search.oninput=draw;draw();dialog.showModal();
+}
+$('pickerClose').onclick=()=>$('compactPicker').close();
+$('categoryChoose').onclick=()=>showCompactPicker('category');
+$('accountChoose').onclick=()=>showCompactPicker(expressMode==='inc'?'destination':'source');
+$('destinationChoose').onclick=()=>showCompactPicker('destination');
 function toggleCategoryPin(name){
   const next=JSON.parse(JSON.stringify(DB)),cfg=next.settings.expressEntry||(next.settings.expressEntry={}),pins=cfg.pinnedCategories||(cfg.pinnedCategories={exp:[],inc:[]}),list=Array.isArray(pins[expressMode])?pins[expressMode]:[];
   pins[expressMode]=list.includes(name)?list.filter(x=>x!==name):[...list,name];
@@ -3451,6 +3487,8 @@ function renderAccChips(){
   if(hasSource&&hasDestination)$('moveChips').innerHTML=accountButtons(destinations,formDestination,'destination');
   sheetWrap.querySelectorAll('.express-account').forEach(card=>{card.onclick=()=>{const side=card.dataset.side;if(side==='source')formSource=card.dataset.account;else formDestination=card.dataset.account;if(formSource===formDestination&&formSource!==''){if(side==='source')formDestination=null;else formSource=null;}if(['exp','inc'].includes(expressMode)){const chosen=accountOption(expressMode==='exp'?formSource:formDestination);if(!scanDraft&&!formReceipt)formCur=chosen?.cur||DB.settings.cur;renderCurChips();}renderAccChips();persistDraft();};});
   sheetWrap.querySelectorAll('[data-account-pin]').forEach(b=>b.onclick=e=>{e.stopPropagation();toggleAccountPin(b.dataset.accountPin);});
+  $('accountChoose').textContent=(hasSource?accountOption(formSource):accountOption(formDestination))?.name||((hasSource?formSource:formDestination)===''?'Наличные':'Выбрать счёт');
+  $('destinationChoose').textContent=accountOption(formDestination)?.name||(formDestination===''?'Наличные':'Выбрать счёт');
 }
 function toggleAccountPin(id){
   const next=JSON.parse(JSON.stringify(DB)),cfg=next.settings.expressEntry||(next.settings.expressEntry={}),pins=Array.isArray(cfg.pinnedAccounts)?cfg.pinnedAccounts:[];cfg.pinnedAccounts=pins.includes(id)?pins.filter(x=>x!==id):[...pins,id];
@@ -3478,7 +3516,7 @@ function openTxSheet(t){
   editingId = t ? t.id : null;formSource='';formDestination='';formReceipt=null;initScanForm(t);
   if(t?.receiptQr){try{formReceipt=KassaFinance.parseFiscalReceipt(t.receiptQr);}catch(e){}}
   renderScanFields();
-  $('txExtras').open=!!(t&&(t.note||t.date!==proISO(new Date())||t.fx||t.exchange));$('txCurrencyField').hidden=!(t&&t.fx);$('txFormError').hidden=true;
+  $('txCurrencyChoice').open=!!(t&&(t.fx||t.exchange));$('txFormError').hidden=true;
   $('txTitle').textContent = t ? 'Изменить запись' : 'Новая операция';
   $('txDeleteBtn').style.display = t ? 'block' : 'none';
   $('note').value = t ? (t.note||'') : '';
@@ -3514,7 +3552,7 @@ function openTxSheet(t){
   let draft=null;try{draft=JSON.parse(localStorage.getItem(EXPRESS_DRAFT_KEY));}catch(e){}
   $('txDraftBar').hidden=!!t||!draft;
   updateTxSummary();sheetWrap.classList.add('open');sheetWrap.querySelector('.sheet').scrollTop=0;
-  if(!t)$('amount').focus({preventScroll:true});
+  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
 }
 $('addBtn').onclick = () => openTxSheet(null);
 $('cancelBtn').onclick = closeTxSheet;
@@ -3526,7 +3564,7 @@ $('txDraftRestore').onclick=()=>{
   expressMode=['exp','inc','save','invest','move','withdraw'].includes(d.mode)?d.mode:'exp';withdrawType=d.withdrawType==='divest'?'divest':'take';formCat=typeof d.category==='string'?d.category:BASE_CATS[expressMode]?.[0]?.n||'';formSource=d.source;formDestination=d.destination;formCur=d.currency||DB.settings.cur;
   $('amount').value=d.amount||'';$('note').value=d.note||'';$('date').value=d.date??proISO(new Date());initScanForm(d);formDateChoice=$('date').value===proISO(new Date())?'today':$('date').value===yesterdayISO()?'yesterday':'other';$('rate').value=d.rate||'';formReceipt=null;if(d.receiptQr){try{formReceipt=KassaFinance.parseFiscalReceipt(d.receiptQr);}catch(e){}}
   const missing=[formSource,formDestination].filter(id=>id&& !accById(id));if(missing.length){formSource=missing.includes(formSource)?null:formSource;formDestination=missing.includes(formDestination)?null:formDestination;txError('Счёт из черновика удалён. Выбери счёт вручную.');}
-  setExpressType(expressMode,false);$('txDraftBar').hidden=true;$('amount').focus({preventScroll:true});
+  setExpressType(expressMode,false);$('txDraftBar').hidden=true;
 };
 $('txRepeat').onclick=()=>{const t=DB.txs.slice().reverse().find(x=>!x.proOriginals&&x.type!=='adjust');if(!t){txError('В истории пока нет операции для повтора.');return;}openTxSheet(t);editingId=null;formReceipt=null;initScanForm(null);formDateChoice='today';$('txTitle').textContent='Повтор операции';$('txDeleteBtn').style.display='none';$('date').value=proISO(new Date());setExpressType(expressMode,false);};
 $('txTemplates').onclick=()=>{$('tplBtn').click();};
@@ -3664,7 +3702,7 @@ function saveExpress(){
   const origin=txOriginalView;
   if(!editingId&&origin?.viewMode==='month'&&origin.proPage==='home'){const d=new Date(rec.date+'T00:00');viewYear=d.getFullYear();viewMonth=d.getMonth();}
   clearDraft();const added=!editingId;txSaving=false;$('saveBtn').disabled=false;$('saveMoreBtn').disabled=false;render();
-  if(saveAndContinue&&added){saveAndContinue=false;editingId=null;formReceipt=null;initScanForm(null);$('amount').value='';$('note').value='';$('date').value=proISO(new Date());formDateChoice='today';setExpressType(expressMode,false);$('amount').focus({preventScroll:true});showAddedUndo(rec);return;}
+  if(saveAndContinue&&added){saveAndContinue=false;editingId=null;formReceipt=null;initScanForm(null);$('amount').value='';$('note').value='';$('date').value=proISO(new Date());formDateChoice='today';setExpressType(expressMode,false);$('amount').blur();showAddedUndo(rec);return;}
   saveAndContinue=false;closeTxSheet();clearDraft();if(added)showAddedUndo(rec);
 }
 $('saveBtn').onclick=()=>{saveAndContinue=false;saveExpress();};
@@ -5245,8 +5283,9 @@ function renderSettings(){
   if(moreSection==='diagnostics')renderDataAudit();
   if(moreSection==='appearance')renderExpressSettings();
 
-  $('proFont').value=DB.settings.proFont||'normal';$('proPrivacy').checked=!!DB.settings.proPrivacy;
+  $('proFont').value=DB.settings.proFont||'normal';$('proDensity').value=DB.settings.proDensity==='comfortable'?'comfortable':'compact';$('proPrivacy').checked=!!DB.settings.proPrivacy;
   $('proFont').onchange=()=>{DB.settings.proFont=$('proFont').value;save();render();};
+  $('proDensity').onchange=()=>{const next={...DB,settings:{...DB.settings,proDensity:$('proDensity').value}};try{storage.save(next);DB=next;render();}catch(e){alert('Настройка не сохранена: '+e.message);}};
   $('proPrivacy').onchange=()=>{DB.settings.proPrivacy=$('proPrivacy').checked;save();render();};
   $('proOpenCapital').onclick=()=>{viewMode='cap';render();proScrollTop();};
   $('proMode').checked=!!DB.settings.proSimple;

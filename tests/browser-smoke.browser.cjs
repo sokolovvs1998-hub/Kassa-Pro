@@ -271,12 +271,12 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
  test(name+' compact entry validates amount, preserves edits and returns to origin',async()=>withPage(engine,width,async(page,base)=>{
   await page.goto(base+'?demo=1');
   await page.locator('#proAdd').click();
-  assert.equal(await page.locator('#txExtras').getAttribute('open'),null);
+  assert.equal(await page.locator('#txExtras').isVisible(),true);
+  assert.notEqual(await page.locator('#amount').evaluate(el=>document.activeElement===el),true);
   await page.locator('#amount').fill('12abc');
   await page.locator('#saveBtn').click();
   assert.equal(await page.locator('#txFormError').isVisible(),true);
   await page.locator('#amount').fill('123,45');
-  await page.locator('#txExtras summary').click();
   await page.locator('#note').fill('Проверка быстрой записи');
   await page.locator('#saveBtn').click();
   await page.locator('#sheetWrap').waitFor({state:'hidden'});
@@ -285,7 +285,7 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
   await page.locator('#tabHistory').click();
   await page.locator('#searchIn').fill('Проверка быстрой записи');
   await page.locator('#history .tx').first().click();
-  assert.ok(await page.locator('#txExtras').evaluate(el=>el.open));
+  assert.ok(await page.locator('#note').isVisible());
   await page.locator('#amount').fill('124,50');
   await page.locator('#saveBtn').click();
   await page.locator('#sheetWrap').waitFor({state:'hidden'});
@@ -729,7 +729,7 @@ test('Chromium Express Entry keeps the complete draft when durable storage rejec
  });
  await page.goto(base);await page.locator('#proDashboard').waitFor();
  const before=await page.evaluate(()=>DB.txs.length);
- await page.evaluate(()=>openTxSheet(null));await page.locator('#amount').fill('4321');await page.locator('#txExtras summary').click();await page.locator('#note').fill('Сохранить черновик');
+ await page.evaluate(()=>openTxSheet(null));await page.locator('#amount').fill('4321');await page.locator('#note').fill('Сохранить черновик');
  await page.evaluate(()=>window.failFinanceWrite=true);await page.locator('#saveBtn').click();
  assert.equal(await page.locator('#sheetWrap').isVisible(),true);assert.equal(await page.locator('#amount').inputValue(),'4321');assert.equal(await page.locator('#note').inputValue(),'Сохранить черновик');
  assert.match(await page.locator('#txFormError').textContent(),/не сохранена/i);assert.equal(await page.evaluate(()=>DB.txs.length),before);
@@ -784,12 +784,35 @@ test('receipt paste populates adaptive form without saving and checks fiscal dup
  await page.locator('#receiptRaw').fill(qr);await page.locator('#receiptParse').click();
  assert.equal(await page.locator('#amount').inputValue(),'123,45');
  assert.equal(await count(),before);
- await page.locator('#accChips .express-account[data-account=""]').click();
- await page.locator('#chips .chip[data-c]').first().click();
+ await page.locator('#accountChoose').click();await page.locator('#pickerList .picker-row').first().locator('button').first().click();
+ await page.locator('#categoryChoose').click();await page.locator('#pickerList .picker-row').first().locator('button').first().click();
  await page.locator('#saveBtn').click();
  assert.equal(await count(),before+1);
  await page.locator('#proAdd').click();await page.locator('#scanReceiptBtn').click();
  await page.locator('#receiptRaw').fill(qr);await page.locator('#receiptParse').click();
  assert.match(await page.locator('#receiptError').innerText(),/уже записан/);
  assert.equal(await count(),before+1);
+}));
+
+test('compact entry fits mobile widths, keeps keyboard opt-in and searches 100 categories',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ await page.evaluate(()=>{DB.customCats.exp=Array.from({length:100},(_,i)=>({n:'Категория '+String(i).padStart(3,'0'),i:'🏷'}));save();});
+ for(const width of [320,360,390,412,480]){
+  await page.setViewportSize({width,height:820});await page.locator('#proAdd').click();
+  assert.equal(await page.locator('#amount').evaluate(el=>document.activeElement===el),false);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  assert.equal(await page.locator('#txTitle').evaluate(el=>el.getClientRects()[0].height<35),true);
+  await page.locator('#categoryChoose').click();await page.locator('#pickerSearch').fill('Категория 099');
+  assert.equal(await page.locator('#pickerList .picker-row').count(),1);
+  await page.locator('#pickerList .picker-row button').first().click();
+  assert.match(await page.locator('#categoryChoose').innerText(),/099/);
+  await page.locator('#accountChoose').click();await page.locator('#pickerList .picker-row button').first().click();
+  await page.locator('#amount').click();assert.equal(await page.locator('#amount').evaluate(el=>document.activeElement===el),true);
+  await page.locator('#amount').fill('250');await page.locator('#note').click();
+  assert.equal(await page.locator('#amount').evaluate(el=>document.activeElement===el),false);
+  await page.locator('#expressClose').click();
+ }
+ await page.evaluate(()=>{DB.settings.proFont='xl';render();});await page.locator('#proAdd').click();
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ assert.equal(await page.locator('#saveBtn').isVisible(),true);
 }));
