@@ -1400,7 +1400,7 @@ body[data-density=compact] .annual-category{min-width:0}
     <div class="field">
       <label for="amount">Сумма</label>
       <div class="tx-amount-wrap"><input class="amount-in num" id="amount" type="text" inputmode="decimal" placeholder="0" autocomplete="off"><span id="txAmountUnit"></span></div>
-      <div class="quick-amounts" id="quickAmounts" aria-label="Быстрые суммы"></div>
+      <div class="quick-amounts" id="quickAmounts" role="group" aria-label="Готовые суммы"></div>
     </div>
     <div class="express-utility"><button type="button" id="scanReceiptBtn">▣ Сканировать чек</button><button type="button" id="txRepeat">Повторить предыдущую</button><button type="button" id="txTemplates">Шаблоны</button></div>
     <div class="field" id="categoryField">
@@ -2512,7 +2512,7 @@ function renderProDashboard(inc,exp){
     const ranked=insights.map((x,i)=>({x,i})).sort((a,b)=>(a.x.level==='warn'?0:1)-(b.x.level==='warn'?0:1)||a.i-b.i).map(v=>v.x);
     assistant.innerHTML='<div class="v3-assistant-head"><h3>Финансовые подсказки</h3></div><div class="v3-insights">'+ranked.slice(0,2).map(renderInsight).join('')+(ranked.length>2?'<details class="home-insight-more"><summary>Ещё подсказки · '+(ranked.length-2)+'</summary>'+ranked.slice(2).map(renderInsight).join('')+'</details>':'')+'</div>';
     $('proDashboard').insertBefore(assistant,$('proDashboard').querySelector('.pro-actions').nextSibling);
-    assistant.querySelectorAll('[data-insight]').forEach(b=>b.onclick=()=>{const t=b.dataset.insight;if(t==='plan')$('tabCap').click();else if(t==='budget')$('budgetBtn').click();else $('tabYear').click();});
+    assistant.querySelectorAll('[data-insight]').forEach(b=>b.onclick=()=>{const t=b.dataset.insight;if(t==='plan')openPlanSection('forecast');else if(t==='budget')$('budgetBtn').click();else $('tabYear').click();});
 
   }
   $('proUpcomingOpen').onclick=()=>$('tabCap').click();
@@ -2551,7 +2551,7 @@ function renderProDashboard(inc,exp){
     $('startDemo').onclick=()=>switchDemo(true);
     $('startRestore').onclick=()=>openMore('data');
   }
-  $('proGoPlan').onclick=()=>$('tabCap').click();
+  $('proGoPlan').onclick=()=>openPlanSection('forecast');
   $('proAdd').onclick=()=>$('addBtn').click();
   $('proBank').onclick=()=>$('bankBtn').click();
   $('proAccounts').onclick=()=>{viewMode='cap';render();proScrollTop();};
@@ -3568,9 +3568,9 @@ function setExpressType(mode,reset=true){
   $('saveBtn').textContent=editingId?'Сохранить изменения':'Записать '+expressLabel().toLocaleLowerCase('ru-RU');
   updateTxSummary();
 }
-document.querySelectorAll('[data-express]').forEach(b=>b.onclick=()=>setExpressType(b.dataset.express));
-$('withdrawChoices').querySelectorAll('button').forEach(b=>b.onclick=()=>{withdrawType=b.dataset.withdraw;setExpressType('withdraw');});
-function renderQuickAmounts(){$('quickAmounts').innerHTML=expressConfig().quickAmounts.map(n=>`<button type="button" data-quick-amount="${n}">+${esc(moneyFormatter.format(n))}</button>`).join('');$('quickAmounts').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('amount').value=String(b.dataset.quickAmount);updateTxSummary();persistDraft();});}
+document.querySelectorAll('[data-express]').forEach(b=>b.onclick=()=>{if(b.dataset.express===expressMode)return;if((scanDraft||formReceipt)&&b.dataset.express!=='exp'){txError('Сначала убери привязку чека.');return;}setExpressType(b.dataset.express);$('txFormError').hidden=true;persistDraft();});
+$('withdrawChoices').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(withdrawType===b.dataset.withdraw)return;withdrawType=b.dataset.withdraw;setExpressType('withdraw');$('txFormError').hidden=true;persistDraft();});
+function renderQuickAmounts(){$('quickAmounts').innerHTML=expressConfig().quickAmounts.map(n=>`<button type="button" data-quick-amount="${n}" aria-label="Установить сумму ${esc(moneyFormatter.format(n))}">${esc(moneyFormatter.format(n))}</button>`).join('');$('quickAmounts').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('amount').value=String(b.dataset.quickAmount);updateTxSummary();persistDraft();});}
 document.querySelectorAll('[data-date-choice]').forEach(b=>b.onclick=()=>{const choice=b.dataset.dateChoice;formDateChoice=choice;$('date').value=choice==='today'?proISO(new Date()):choice==='yesterday'?yesterdayISO():$('date').value||proISO(new Date());updateTxSummary();if(choice==='other')$('date').showPicker?.();persistDraft();});
 
 function openTxSheet(t){
@@ -4070,7 +4070,8 @@ $('budgetSaveBtn').onclick = () => {
 $('tabMonth').onclick = () => { proPage='home';viewMode='month';render();proScrollTop(); };
 $('tabHistory').onclick=()=>{proPage='ledger';viewMode='month';render();proScrollTop();};
 $('tabYear').onclick  = () => { viewMode='year';render();proScrollTop(); };
-$('tabCap').onclick   = () => { planSection='overview';viewMode='plan';render();proScrollTop(); };
+function openPlanSection(section='overview'){if(!PLAN_SECTIONS[section])return;planSection=section;viewMode='plan';render();proScrollTop();}
+$('tabCap').onclick   = () => openPlanSection();
 $('tabSet').onclick   = () => openMore();
 $('toolBack').onclick=()=>$('tabSet').click();
 [['tabMonth','home','Главная'],['tabHistory','history','История'],['tabYear','chart','Аналитика'],['tabCap','calendar','Планы'],['tabSet','settings','Ещё']].forEach(([id,ico,label])=>{$(id).innerHTML=proIcon(ico)+label;});
