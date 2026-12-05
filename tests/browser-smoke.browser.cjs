@@ -449,7 +449,7 @@ if(process.env.KASSA_STUDIO_SCREENSHOTS==='1')for(const [name,engine] of [['Chro
  const capture=async(label,items)=>{
   for(const tab of items){
    await page.locator('#'+tab).click();
-   const fit=await page.evaluate(()=>{const s=document.querySelector('#proScroll'),n=document.querySelector('.mode-tabs');return {scrollWidth:s.scrollWidth,clientWidth:s.clientWidth,scrollBottom:s.getBoundingClientRect().bottom,navTop:n.getBoundingClientRect().top};});
+   const fit=await page.evaluate(()=>{const s=document.querySelector('#proScroll'),n=document.querySelector('.mode-tabs'),right=s.getBoundingClientRect().right;return {scrollWidth:s.scrollWidth,clientWidth:s.clientWidth,scrollBottom:s.getBoundingClientRect().bottom,navTop:n.getBoundingClientRect().top,overflow:[...s.querySelectorAll('*')].filter(el=>el.getBoundingClientRect().right>right+1).slice(0,8).map(el=>[el.tagName,el.id,el.className?.baseVal||el.className,Math.round(el.getBoundingClientRect().right-right)])};});
    await page.screenshot({path:path.join(folder,name+'-'+label+'-'+tab+'.png'),animations:'disabled'});
    assert.ok(fit.scrollWidth<=fit.clientWidth+1&&fit.scrollBottom<=fit.navTop+1,name+' '+label+' '+tab+' '+JSON.stringify(fit));
   }
