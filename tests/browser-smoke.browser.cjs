@@ -301,6 +301,8 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
  test(name+' compact entry validates amount, preserves edits and returns to origin',async()=>withPage(engine,width,async(page,base)=>{
   await page.goto(base+'?demo=1');
   await page.locator('#proAdd').click();
+  assert.equal(await page.locator('#txExtras').isVisible(),false);
+  await page.locator('#txOptional summary').click();
   assert.equal(await page.locator('#txExtras').isVisible(),true);
   assert.notEqual(await page.locator('#amount').evaluate(el=>document.activeElement===el),true);
   await page.locator('#amount').fill('12abc');
@@ -720,7 +722,7 @@ test('Chromium variable templates can prefill complex operations with live accou
 
 test('Chromium Express Entry restores drafts, blocks duplicate taps and safely undoes a new record',async()=>withPage(chromium,390,async(page,base)=>{
  await page.goto(base);await page.locator('#proDashboard').waitFor();
- await page.evaluate(()=>openTxSheet(null));await page.locator('#amount').fill('777');await page.locator('[data-date-choice="yesterday"]').click();
+ await page.evaluate(()=>openTxSheet(null));await page.locator('#amount').fill('777');await page.locator('#txOptional summary').click();await page.locator('[data-date-choice="yesterday"]').click();
  await page.locator('#expressClose').click();await page.evaluate(()=>openTxSheet(null));
  assert.equal(await page.locator('#txDraftBar').isVisible(),true);await page.locator('#txDraftRestore').click();
  assert.equal(await page.locator('#amount').inputValue(),'777');assert.equal(await page.locator('#date').inputValue(),await page.evaluate(()=>yesterdayISO()));
@@ -746,10 +748,57 @@ test('Chromium Express Entry supports future dates, serial entry and configurabl
  await page.goto(base);await page.locator('#proDashboard').waitFor();
  await page.evaluate(()=>openMore('appearance'));await page.locator('#expressQuickAmounts').fill('250, 750, 1500');await page.locator('#expressSettingsSave').click();
  await page.evaluate(()=>openTxSheet(null));assert.deepEqual(await page.locator('#quickAmounts button').allTextContents(),['250','750','1 500']);
- await page.locator('#amount').fill('100');await page.locator('[data-quick-amount="750"]').click();assert.equal(await page.locator('#amount').inputValue(),'750','Quick amount replaces the value, not adds to it');const future='2027-01-15';await page.locator('[data-date-choice="other"]').click();await page.locator('#date').fill(future);
+ await page.locator('#amount').fill('100');await page.locator('[data-quick-amount="750"]').click();assert.equal(await page.locator('#amount').inputValue(),'750','Quick amount replaces the value, not adds to it');const future='2027-01-15';await page.locator('#txOptional summary').click();await page.locator('[data-date-choice="other"]').click();await page.locator('#date').fill(future);
  const before=await page.evaluate(()=>DB.txs.length);await page.locator('#saveMoreBtn').click();
  assert.equal(await page.locator('#sheetWrap').isVisible(),true);assert.equal(await page.locator('#amount').inputValue(),'');assert.equal(await page.evaluate(()=>DB.txs.at(-1).date),future);
  await page.locator('#amount').fill('100');await page.locator('#saveBtn').click();assert.equal(await page.evaluate(()=>DB.txs.length),before+2);
+}));
+
+test('Chromium recent category and saved receipt lead straight to correcting the entry',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ const before=await page.evaluate(()=>DB.txs.length);
+ await page.locator('#proAdd').click();
+ const recent=page.locator('#quickCategories button').first();
+ assert.equal(await recent.isVisible(),true);
+ const chosen=await recent.textContent();await recent.click();
+ assert.equal(await page.locator('#categoryChoose').textContent(),chosen);
+ await page.locator('#amount').fill('42');await page.locator('#saveBtn').click();
+ assert.match(await page.locator('#snack').textContent(),/Записано:/);
+ await page.locator('#snackEdit').click();
+ assert.equal(await page.locator('#sheetWrap').isVisible(),true);
+ await page.locator('#amount').fill('43');await page.locator('#saveBtn').click();
+ assert.equal(await page.evaluate(()=>DB.txs.length),before+1);
+ assert.equal(await page.evaluate(()=>DB.txs.at(-1).sum),43);
+ assert.match(await page.locator('#snack').textContent(),/Изменения сохранены/);
+}));
+
+test('Chromium account reconciliation corrects today without rewriting opening history',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base);
+ await page.evaluate(()=>{
+  DB.accounts.push({id:'salary-card',name:'Карта',kind:'cash',start:3000,cur:'₽'});
+  DB.txs.push({id:'purchase',type:'exp',sum:100,cat:'Еда',date:proISO(new Date()),src:'salary-card'});
+  save();render();
+ });
+ await page.locator('#tabCap').click();
+ await page.locator('#capList .acc[data-id="salary-card"]').click();
+ assert.match(await page.locator('#accStartLabel').textContent(),/Начальный остаток/);
+ assert.equal(await page.locator('#accStart').inputValue(),'3000');
+ await page.locator('#accStart').fill('3200');await page.evaluate(()=>window.confirm=()=>false);
+ await page.locator('#accSaveBtn').click();
+ assert.equal(await page.evaluate(()=>DB.accounts.find(a=>a.id==='salary-card').start),3000);
+ await page.locator('#accStart').fill('3000');
+ await page.locator('#accReconcileBtn').click();
+ assert.match(await page.locator('#reconcileExpected').textContent(),/2\s?900/);
+ await page.locator('#reconcileActual').fill('2800');
+ assert.equal(await page.locator('#adjustBalance').isVisible(),true);
+ await page.evaluate(()=>window.confirm=()=>true);await page.locator('#adjustBalance').click();
+ assert.equal(await page.evaluate(()=>DB.accounts.find(a=>a.id==='salary-card').start),3000);
+ assert.equal(await page.evaluate(()=>DB.txs.find(t=>t.id==='purchase').sum),100);
+ assert.equal(await page.evaluate(()=>balanceWithout('salary-card',null)),2800);
+ await page.locator('#tabCap').click();await page.locator('#proWalletEdit').click();
+ assert.match(await page.locator('label[for="handStart"]').textContent(),/Начальный остаток наличных/);
+ await page.locator('#handReconcileBtn').click();
+ assert.equal(await page.locator('#reconcileDialog').evaluate(el=>el.open),true);
 }));
 
 test('Chromium Express Entry keeps the complete draft when durable storage rejects a write',async()=>withPage(chromium,390,async(page,base)=>{
@@ -759,7 +808,7 @@ test('Chromium Express Entry keeps the complete draft when durable storage rejec
  });
  await page.goto(base);await page.locator('#proDashboard').waitFor();
  const before=await page.evaluate(()=>DB.txs.length);
- await page.evaluate(()=>openTxSheet(null));await page.locator('#amount').fill('4321');await page.locator('#note').fill('Сохранить черновик');
+ await page.evaluate(()=>openTxSheet(null));await page.locator('#amount').fill('4321');await page.locator('#txOptional summary').click();await page.locator('#note').fill('Сохранить черновик');
  await page.evaluate(()=>window.failFinanceWrite=true);await page.locator('#saveBtn').click();
  assert.equal(await page.locator('#sheetWrap').isVisible(),true);assert.equal(await page.locator('#amount').inputValue(),'4321');assert.equal(await page.locator('#note').inputValue(),'Сохранить черновик');
  assert.match(await page.locator('#txFormError').textContent(),/не сохранена/i);assert.equal(await page.evaluate(()=>DB.txs.length),before);
@@ -838,7 +887,7 @@ test('compact entry fits mobile widths, keeps keyboard opt-in and searches 100 c
   assert.match(await page.locator('#categoryChoose').innerText(),/099/);
   await page.locator('#accountChoose').click();await page.locator('#pickerList .picker-row button').first().click();
   await page.locator('#amount').click();assert.equal(await page.locator('#amount').evaluate(el=>document.activeElement===el),true);
-  await page.locator('#amount').fill('250');await page.locator('#note').click();
+  await page.locator('#amount').fill('250');await page.locator('#txOptional summary').click();await page.locator('#note').click();
   assert.equal(await page.locator('#amount').evaluate(el=>document.activeElement===el),false);
   await page.locator('#expressClose').click();
  }
