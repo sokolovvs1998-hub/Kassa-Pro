@@ -5,7 +5,7 @@ const path=require('node:path');
 const http=require('node:http');
 const {chromium,webkit}=require('playwright');
 const root=path.resolve(__dirname,'..');
-async function withPage(engine,width,fn,webRoot=root){
+async function withPage(engine,width,fn,webRoot=root,serviceWorkers='block'){
  const server=http.createServer(async(req,res)=>{
   try{
    const url=new URL(req.url,'http://localhost'),file=path.resolve(webRoot,'.'+(url.pathname==='/'?'/index.html':url.pathname));
@@ -20,7 +20,7 @@ async function withPage(engine,width,fn,webRoot=root){
   const launchOptions={headless:true};
   if(engine===chromium&&process.env.KASSA_CHROMIUM_PATH)launchOptions.executablePath=process.env.KASSA_CHROMIUM_PATH;
   browser=await engine.launch(launchOptions);
-  const context=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block',acceptDownloads:true});
+  const context=await browser.newContext({viewport:{width,height:844},serviceWorkers,acceptDownloads:true});
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('dialog',d=>d.accept());
@@ -1500,3 +1500,25 @@ test('Financial help and risk messages match actual cash terminology',async()=>w
  assert.match(result.help,/иностранная валюта считаются отдельно/);
  assert.match(result.example,/12 000 ₽/);
 }));
+
+test('Chromium cached app opens, records and edits expenses completely offline',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+ await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ await page.evaluate(()=>{
+  DB.accounts=[];DB.plans=[];DB.txs=[];DB.settings.cur='₽';DB.settings.handStart=1000;DB.settings.proReserve=0;DB.settings.proCreditLines=[];DB.settings.expressEntry={};save();render();
+ });
+ await page.context().setOffline(true);
+ try{
+  await page.reload();await page.locator('#proDashboard').waitFor();
+  assert.equal(await page.evaluate(()=>everydayMoney()),1000);
+  await page.evaluate(()=>openTxSheet(null));await page.locator('#amount').fill('123.45');await page.locator('#saveBtn').click();
+  assert.equal(await page.evaluate(()=>everydayMoney()),876.55);
+  await page.reload();
+  assert.equal(await page.evaluate(()=>DB.txs.length),1);
+  await page.evaluate(()=>openTxSheet(DB.txs[0]));await page.locator('#amount').fill('100');await page.locator('#saveBtn').click();
+  assert.equal(await page.evaluate(()=>everydayMoney()),900);
+  await page.reload();
+  assert.deepEqual(await page.evaluate(()=>({count:DB.txs.length,cash:everydayMoney()})),{count:1,cash:900});
+ }finally{await page.context().setOffline(false);}
+},root,'allow'));
