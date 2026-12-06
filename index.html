@@ -3353,17 +3353,18 @@ function renderDue(){
     const p = DB.plans.find(x=>x.id===b.dataset.id);
     const now = new Date();
     const e = effDate(p, now.getFullYear(), now.getMonth());
-    DB.txs.push({ id: uid(), type: p.type, sum: p.sum,
-      cat: p.type==='inc' ? 'Зарплата' : 'Другое',
-      note: p.name + ' (по плану)',
-      planId:p.id,planMonth:ym,date: proISO(e) });
-    p.lastDone = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
-    save(); render();
+    if(!p||KassaFinance.planOccurrenceDone(p,ym,DB.txs,proISO(e)))return;
+    const record={id:uid(),type:p.type,sum:p.sum,cat:p.type==='inc'?'Зарплата':'Другое',note:p.name+' (по плану)',planId:p.id,planMonth:ym,date:proISO(e)};
+    const next={...DB,txs:[...DB.txs,record]};
+    try{storage.save(next);DB=next;storageDirty=false;$('storageWarning').hidden=true;render();showAddedUndo(record);}
+    catch(e){if(e.code==='STALE_STORAGE')storageWarning(e);alert('Платёж не записан: '+e.message);}
   });
   box.querySelectorAll('.tx-del').forEach(b => b.onclick = () => {
     const p = DB.plans.find(x=>x.id===b.dataset.id);
-    p.lastDone = ym;
-    save(); render();
+    if(!p)return;
+    const next={...DB,plans:DB.plans.map(x=>x.id===p.id?{...x,lastDone:ym}:x)};
+    try{storage.save(next);DB=next;storageDirty=false;$('storageWarning').hidden=true;render();}
+    catch(e){if(e.code==='STALE_STORAGE')storageWarning(e);alert('Не удалось пропустить платёж: '+e.message);}
   });
 }
 
@@ -3993,9 +3994,17 @@ function renderHistory(scope){
 
 // ---- Отмена удаления ----
 let lastDeleted = null, snackTimer = null, undoAction=null;
+// Old versions set lastDone even when they created a linked operation. Clear
+// that redundant marker if the linked operation disappears; explicit skips
+// without a linked transaction remain intact.
+function releasePlanOccurrence(next,record){
+  if(!record?.planId||!record.planMonth)return next;
+  if(next.txs.some(t=>t.planId===record.planId&&t.planMonth===record.planMonth&&t.type===record.type))return next;
+  return {...next,plans:next.plans.map(p=>p.id===record.planId&&p.lastDone===record.planMonth?{...p,lastDone:''}:p)};
+}
 function deleteTx(id){
   const record=DB.txs.find(t=>t.id===id);if(!record)return false;
-  const next=withoutReconciliationRecord({...DB,txs:DB.txs.filter(t=>t.id!==id)},record);
+  const next=releasePlanOccurrence(withoutReconciliationRecord({...DB,txs:DB.txs.filter(t=>t.id!==id)},record),record);
   try{storage.save(next);DB=next;storageDirty=false;$('storageWarning').hidden=true;lastDeleted=record;undoAction={type:'deleted',record};render();}catch(e){if(e.code==='STALE_STORAGE')storageWarning(e);alert('Запись не удалена: '+e.message);return false;}
   if (lastDeleted){
     const s = $('snack');
@@ -4011,7 +4020,7 @@ $('undoBtn').onclick = () => {
   let next;
   if(undoAction.type==='deleted')next={...DB,txs:[...DB.txs,undoAction.record]};
   else {const current=DB.txs.find(t=>t.id===undoAction.record.id);if(!current){$('snack').style.display='none';undoAction=null;return;}if(JSON.stringify(current)!==JSON.stringify(undoAction.record)){alert('Операция уже изменена. Отмена не выполнена.');$('snack').style.display='none';undoAction=null;return;}next={...DB,txs:DB.txs.filter(t=>t.id!==undoAction.record.id)};}
-  if(undoAction.type==='added')next=withoutReconciliationRecord(next,undoAction.record);
+  if(undoAction.type==='added')next=releasePlanOccurrence(withoutReconciliationRecord(next,undoAction.record),undoAction.record);
   try{storage.save(next);DB=next;lastDeleted=null;undoAction=null;$('snack').style.display='none';render();}catch(e){if(e.code==='STALE_STORAGE')storageWarning(e);alert('Не удалось отменить: '+e.message);}
 };
 $('snackEdit').onclick=()=>{const r=undoAction?.type==='added'&&DB.txs.find(t=>t.id===undoAction.record.id);if(!r)return;$('snack').style.display='none';undoAction=null;openTxSheet(r);};
@@ -4412,16 +4421,17 @@ function saveExpress(){
       // История меняется только с явного согласия.
       const k = merchantKey(rec.note);
       let n = 0;
-      const similar=k?next.txs.filter(t=>t.id!==editingId&&t.type==='exp'&&t.bank&&merchantKey(t.note)===k&&t.cat!==rec.cat):[];
+      const similar=k?next.txs.filter(t=>t.id!==editingId&&t.type==='exp'&&t.bank&&!t.split&&merchantKey(t.note)===k&&t.cat!==rec.cat):[];
       if(similar.length&&confirm('Применить категорию к '+similar.length+' похожим операциям в истории?')) similar.forEach(t => {
-        if (t.id!==editingId && t.type==='exp' && t.bank && merchantKey(t.note)===k && t.cat!==rec.cat){
+        if (t.id!==editingId && t.type==='exp' && t.bank && !t.split && merchantKey(t.note)===k && t.cat!==rec.cat){
           next.txs[next.txs.indexOf(t)]={...t,cat:rec.cat}; n++;
         }
       });
       // Category changes are committed together with the edited record.
     }
-    if(prev&&prev.bank){rec.bank=prev.bank;rec.ref=prev.ref;}if(prev&&prev.proOriginals)rec.proOriginals=prev.proOriginals;if(prev&&prev.type===rec.type&&prev.planId&&prev.planMonth){rec.planId=prev.planId;rec.planMonth=prev.planMonth;}
+    if(prev&&prev.bank){rec.bank=prev.bank;rec.ref=prev.ref;}if(prev&&prev.proOriginals)rec.proOriginals=prev.proOriginals;if(prev&&prev.type===rec.type&&prev.planId&&prev.planMonth&&prev.date.slice(0,7)===rec.date.slice(0,7)){rec.planId=prev.planId;rec.planMonth=prev.planMonth;}
     if (i>=0) next.txs[i] = rec; else next.txs.push(rec);
+    next.plans=releasePlanOccurrence(next,prev).plans;
   } else next.txs.push(rec);
   learnScan(next,rec);expressPreference(next);if(rec.fx&&!editingId&&rec.date===proISO(new Date()))next.settings.rates[rec.fx.cur]=rec.fx.rate;
   try{storage.save(next);DB=next;storageDirty=false;$('storageWarning').hidden=true;if(!editingId)lastExpressCommit={signature,at:Date.now()};}catch(e){if(e.code==='STALE_STORAGE')storageWarning(e);txError('Запись не сохранена: '+e.message);txSaving=false;$('saveBtn').disabled=false;$('saveMoreBtn').disabled=false;return;}
