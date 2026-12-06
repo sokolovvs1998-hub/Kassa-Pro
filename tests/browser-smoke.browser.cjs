@@ -1243,3 +1243,51 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
  await page.locator('#prevM').click();await page.locator('#prevM').click();assert.equal(await read('#homeAvailable'),9000);
  await page.reload();assert.equal(await read('#homeAvailable'),9000);
 }));
+
+
+for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390]])test(name+' long real records keep text, amounts and buttons inside their own rows',async()=>withPage(engine,width,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ await page.evaluate(()=>{
+  const today=proISO(new Date()),label='ОченьДлинноеНазваниеБезПробелов'.repeat(3);
+  DB.settings.cur='₽';DB.settings.handStart=1000000000;DB.settings.proReserve=100000000;DB.settings.proSimple=false;
+  DB.settings.proWidgetOrder={};DB.settings.proWidgetVisibility={};DB.settings.proWidgets={};DB.settings.proWidgetCompact={};
+  DB.accounts=[{id:'wide-card',kind:'cash',name:label,cur:'₽',start:987654321.12}];
+  DB.txs=[{id:'wide-exp',type:'exp',sum:123456789.12,src:'wide-card',date:today,cat:label,note:label}];
+  DB.plans=[{id:'wide-plan',type:'exp',name:label,sum:123456789.12,day:1,shift:'none'},{id:'wide-income',type:'inc',name:label,sum:345678901.23,day:28,shift:'none'}];
+  DB.budgets={[label]:234567890.12};
+  render();
+ });
+ const inspect=async(selector)=>{
+  const result=await page.locator(selector).evaluateAll(rows=>{
+   const visible=el=>el.getClientRects().length>0&&getComputedStyle(el).visibility!=='hidden';
+   const violations=[];
+   const active=rows.filter(visible);
+   for(const row of active){
+    const r=row.getBoundingClientRect();
+    const owner=row.closest('.pro-block,.card,.day-group,.acc,.hybrid-hero-v2');
+    if(owner){const b=owner.getBoundingClientRect();if(r.left<b.left-2||r.right>b.right+2)violations.push(['row',row.className,r.left,b.left,r.right,b.right]);}
+    const children=[...row.children].filter(visible);
+    for(const child of children){
+     const c=child.getBoundingClientRect();
+     if(c.left<r.left-2||c.right>r.right+2||c.top<r.top-2||c.bottom>r.bottom+2)violations.push(['child',row.className,child.className,Math.round(c.right-r.right)]);
+     if(child.matches('span,strong,b,button,div')&&child.clientWidth>0&&child.scrollWidth>child.clientWidth+2&&!child.matches('.tx-ico,.home-recent-icon,.plan-day'))violations.push(['text',row.className,child.className,child.scrollWidth,child.clientWidth]);
+    }
+   }
+   return {count:active.length,violations};
+  });
+  assert.ok(result.count>0,selector+' must contain actual rendered rows');
+  assert.deepEqual(result.violations,[],selector+' '+JSON.stringify(result));
+ };
+ for(const font of ['small','normal','xl']){
+  await page.evaluate(font=>{DB.settings.proFont=font;applyTheme();render();},font);
+  await page.locator('#tabMonth').click();
+  await inspect('.home-recent-row,.v3-payment,.v3-category-drill,.allocation-row');
+  await page.locator('#tabHistory').click();
+  await inspect('#history .tx,#history .day-head');
+  await page.locator('#tabAccounts').click();
+  await inspect('#capList .acc-top');
+  await page.evaluate(()=>openTool('plans'));
+  await inspect('#plansList .plan');
+  await page.locator('#tabMonth').click();
+ }
+}));
