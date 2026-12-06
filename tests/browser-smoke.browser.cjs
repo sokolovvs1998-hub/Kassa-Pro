@@ -1096,8 +1096,9 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
  const read=async id=>Number((await page.locator(id).innerText()).replace(/[^0-9,-]/g,'').replace(',','.'));
  assert.equal(await read('#homeAvailable'),10000);
  assert.equal(await read('#homeFreeCash'),5000);
- assert.equal(await page.locator('#hybridHeroPlan > span').innerText(),'Свободные деньги');
- assert.equal(await page.locator('[data-allocation=free]').getAttribute('aria-label'),'Свободные деньги');
+ assert.equal(await page.locator('#hybridHeroAccounts > span').innerText(),'Свободные деньги');
+ assert.equal(await page.locator('#hybridHeroPlan > span').innerText(),'После платежей и резерва');
+ assert.equal(await page.locator('[data-allocation=free]').getAttribute('aria-label'),'После платежей и резерва');
  const allocation=()=>page.locator('.hybrid-hero-allocation [data-allocation]').evaluateAll(nodes=>nodes.map(el=>[el.dataset.allocation,parseFloat(el.style.width)]));
  assert.deepEqual(await allocation(),[['payments',30],['reserve',20],['free',50]]);
  const fits=await page.locator('.hybrid-hero-v2').evaluate(card=>{const box=card.getBoundingClientRect();return [...card.querySelectorAll('button,.hybrid-hero-breakdown,.hybrid-hero-allocation')].every(el=>{const r=el.getBoundingClientRect();return r.left>=box.left-1&&r.right<=box.right+1;});});
@@ -1107,6 +1108,7 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
  assert.match(await page.locator('.hybrid-hero-v2').innerText(),/после записанных платежей и резерва/);
  await page.evaluate(()=>{DB.settings.proReserve=12000;save();render();});
  assert.equal(await read('#homeFreeCash'),0);
+ assert.equal(await read('#homeAvailable'),10000);
  assert.deepEqual(await allocation(),[['payments',30],['reserve',70],['free',0]]);
  assert.equal(await read('#homeDailyBudget'),0);
  assert.match(await page.locator('.hybrid-hero-shortage').innerText(),/Не хватает/);
@@ -1206,4 +1208,38 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
  assert.doesNotMatch(await page.evaluate(()=>{const s=getSelection();s.selectAllChildren(document.body);const text=s.toString();s.removeAllRanges();return text;}),/₽|Резерв|Расходы/);
  await page.locator('#screenPrivacy').click();
  assert.equal(await page.locator('#sigDetail').isVisible(),false);
+}));
+
+for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390]])test(name+' everyday cash stays actual while future months include dated operations',async()=>withPage(engine,width,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ await page.evaluate(()=>{
+  const now=new Date(),today=proISO(now),next=proISO(new Date(now.getFullYear(),now.getMonth()+1,10)),later=proISO(new Date(now.getFullYear(),now.getMonth()+2,10));
+  DB.settings.cur='₽';DB.settings.handStart=1000;DB.settings.proReserve=500;DB.settings.rates={...DB.settings.rates,'$':90};
+  DB.settings.proCreditLines=[];DB.settings.proDebts=[];DB.plans=[];
+  DB.accounts=[{id:'card',kind:'cash',name:'Карта',cur:'₽',start:9000},{id:'fx',kind:'cash',name:'Доллары',cur:'$',start:100},{id:'sav',kind:'sav',name:'Заначка',cur:'₽',start:50000},{id:'inv',kind:'inv',name:'Инвестиции',cur:'₽',start:20000}];
+  DB.txs=[
+   {id:'today',type:'exp',date:today,sum:1000,src:'card',cat:'Продукты'},
+   {id:'salary',type:'inc',date:next,sum:20000,dst:'card',cat:'Зарплата'},
+   {id:'bill',type:'exp',date:next,sum:4000,src:'card',cat:'Продукты'},
+   {id:'save',type:'save',date:next,sum:2000,src:'card',acc:'sav'},
+   {id:'exchange',type:'move',date:next,sum:900,acc:'card',to:'fx',exchange:{from:900,to:10}},
+   {id:'later',type:'exp',date:later,sum:700,src:'card',cat:'Продукты'}
+  ];
+  save();render();
+ });
+ const read=async id=>Number((await page.locator(id).innerText()).replace(/[^0-9,-]/g,'').replace(',','.'));
+ assert.equal(await read('#homeAvailable'),9000);
+ assert.equal(await read('#homeActualExpense'),1000);
+ assert.equal(await page.locator('#hybridHeroAccounts > span').innerText(),'Свободные деньги');
+ const actual=await page.evaluate(()=>({spending:everydayMoney(),capitalCash:handTotal(),forecast:proProjection(90).available,savings:kindTotal('sav'),card:accBalanceCur(accById('card'))}));
+ assert.deepEqual(actual,{spending:9000,capitalCash:18000,forecast:9000,savings:50000,card:8000});
+ await page.locator('#nextM').click();
+ assert.equal(await read('#homeAvailable'),22100);
+ assert.match(await page.locator('#hybridHeroAccounts').innerText(),/Ожидаемый остаток/);
+ assert.match(await page.locator('.sig-future-totals').innerText(),/20\s?000/);
+ assert.match(await page.locator('.sig-future-totals').innerText(),/4\s?000/);
+ assert.equal(await page.locator('#homeActualExpense').isVisible(),false);
+ await page.locator('#nextM').click();assert.equal(await read('#homeAvailable'),21400);
+ await page.locator('#prevM').click();await page.locator('#prevM').click();assert.equal(await read('#homeAvailable'),9000);
+ await page.reload();assert.equal(await read('#homeAvailable'),9000);
 }));
