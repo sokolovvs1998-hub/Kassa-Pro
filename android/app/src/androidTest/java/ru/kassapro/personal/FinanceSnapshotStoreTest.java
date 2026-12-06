@@ -262,6 +262,38 @@ public class FinanceSnapshotStoreTest {
         try {store.readReceiptPhoto(REAL,digest,"0");fail("Bad checksum accepted");}
         catch(IllegalStateException expected){}
     }
+    @Test public void fullDatabaseRollsBackSnapshotAndRecoveryCopies() throws Exception {
+        String ledger="{\"txs\":[{\"id\":\"old\",\"type\":\"inc\",\"sum\":100,\"date\":\"2026-12-01\"}]}";
+        String old=new org.json.JSONObject().put(REAL,ledger).put(REAL+"_last_good",ledger).put(REAL+"_before_restore",ledger).toString();
+        assertEquals(old,store.compareAndSetDetached(REAL,null,old));
+        android.database.sqlite.SQLiteDatabase db=store.getWritableDatabase();
+        long originalLimit=db.getMaximumSize();
+        long pages;
+        try(android.database.Cursor c=db.rawQuery("PRAGMA page_count",null)){
+            assertTrue(c.moveToFirst());pages=c.getLong(0);
+        }
+        // Constrain the test database, not the device filesystem.
+        // A large replacement must require more pages than the existing file.
+        db.setMaximumSize((pages+2)*db.getPageSize());
+        try{
+            String large=new org.json.JSONObject().put("txs",new org.json.JSONArray()).put("fixture","x".repeat(2_000_000)).toString();
+            String replacement=new org.json.JSONObject().put(REAL,large).put(REAL+"_last_good",ledger).put(REAL+"_before_restore",ledger).toString();
+            try {
+                store.compareAndSetDetached(REAL,old,replacement);
+                fail("Expected SQLITE_FULL while writing a larger snapshot");
+            } catch(android.database.sqlite.SQLiteFullException expected) {
+                // SQLite rolls back the transaction, including the recovery slots.
+            } catch(IllegalStateException expected) {
+                assertEquals("Snapshot write failed",expected.getMessage());
+            }
+            assertEquals(old,store.read(REAL));
+        } finally {db.setMaximumSize(originalLimit);}
+        store.close();store=new FinanceSnapshotStore(context);
+        assertEquals(old,store.read(REAL));
+        String updated=new org.json.JSONObject(old).put(REAL,new org.json.JSONObject(ledger).put("retry",true).toString()).toString();
+        assertEquals(updated,store.compareAndSetDetached(REAL,old,updated));
+        assertEquals(updated,store.read(REAL));
+    }
     @Test(expected=IllegalArgumentException.class) public void invalidScopeRejected() {
         store.read("arbitrary");
     }
