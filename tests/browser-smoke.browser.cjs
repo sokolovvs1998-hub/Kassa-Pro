@@ -1623,3 +1623,15 @@ test('Currency entries round half cents once, preserve historical amounts and re
  });
  assert.deepEqual(result,{amounts:[80.09,80.08,1234.56,0.02],invalid:[true,true,true,true],edited:80.08,changed:160.17,transfer:[1,80.09,80.09]});
 }));
+
+test('Account and month balances use the same half-cent conversion for positive and negative balances',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ const result=await page.evaluate(()=>{
+  DB.txs=[];DB.settings.cur='₽';DB.settings.rates={'$':80.085};DB.settings.handStart=0;
+  const account={id:'fx',kind:'cash',cur:'$',start:1};DB.accounts=[account];
+  const now=new Date(),balances=()=>[accBalanceBase(account),proMonthBalances(now.getFullYear(),now.getMonth(),now).liquid];
+  const credit=balances();account.start=-1;
+  return [credit,balances()];
+ });
+ assert.deepEqual(result,[[80.09,80.09],[-80.09,-80.09]]);
+}));

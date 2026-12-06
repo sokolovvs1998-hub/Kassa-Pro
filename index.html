@@ -2375,7 +2375,14 @@ function rateOf(cur){
 }
 const roundedMoney = n => Math.round(n*100)/100 || 0;
 const accBalanceCur = acc => roundedMoney((acc.start||0) + accBalance(acc));
-const accBalanceBase = acc => Math.round(accBalanceCur(acc) * rateOf(acc.cur||DB.settings.cur) * 100) / 100;
+function balanceInBase(value,cur){
+  const rate=rateOf(cur||DB.settings.cur);
+  if(rate===1)return roundedMoney(value);
+  // Keep legacy balances readable even if an imported value exceeds the entry limit.
+  try{return Math.sign(value)*convertEntryAmount(Math.abs(roundedMoney(value)),rate)||0;}
+  catch{return roundedMoney(value*rate);}
+}
+const accBalanceBase = acc => balanceInBase(accBalanceCur(acc),acc.cur);
 const kindTotal = kind => DB.accounts.filter(a=>a.kind===kind).reduce((s,a)=>s+accBalanceBase(a),0);
 // Кошелёк — деньги, не привязанные ни к какому счёту (наличные, стартовый остаток)
 const walletBalance = () => roundedMoney((DB.settings.handStart||0) + proActualTxs().reduce((s,t)=>s+flow(t),0));
@@ -2632,7 +2639,7 @@ function proProjection(horizon=30){
   return {events,next,days,obligations,reserve,available,free,daily:KassaFinance.cashNavigator(proISO(today),available,events,reserve,Math.min(90,days)).daily,points};
 }
 function proDebts(){return Array.isArray(DB.settings.proDebts)?DB.settings.proDebts:[];}
-function proNetCapital(){return handTotal()+kindTotal('sav')+DB.accounts.filter(a=>a.kind==='inv').reduce((s,a)=>s+(KassaFinance.hasInvestmentValue(a)?a.value*rateOf(a.cur||DB.settings.cur):accBalanceBase(a)),0)-proDebts().reduce((s,d)=>s+Number(d.balance||0),0)-(Array.isArray(DB.settings.proCreditLines)?DB.settings.proCreditLines:[]).reduce((s,l)=>s+Number(l.used||0),0);}
+function proNetCapital(){return handTotal()+kindTotal('sav')+DB.accounts.filter(a=>a.kind==='inv').reduce((s,a)=>s+(KassaFinance.hasInvestmentValue(a)?balanceInBase(a.value,a.cur):accBalanceBase(a)),0)-proDebts().reduce((s,d)=>s+Number(d.balance||0),0)-(Array.isArray(DB.settings.proCreditLines)?DB.settings.proCreditLines:[]).reduce((s,l)=>s+Number(l.used||0),0);}
 function proPlanFact(year,month){const today=proISO(new Date()),tx=monthTx(year,month).filter(t=>t.date<=today);const sum=(items,type)=>items.filter(t=>t.type===type).reduce((n,t)=>n+Number(t.sum||0),0);return {income:sum(tx,'inc'),expense:sum(tx,'exp'),plannedIncome:sum(DB.plans,'inc'),plannedExpense:sum(DB.plans,'exp')};}
 function proLoanCalculate(principal,annual,months,extra){return KassaFinance.calculateLoan(principal,annual,months,extra);}
 function renderLoanManager(box,debts){
@@ -2875,8 +2882,8 @@ function proMonthBalances(year,month,now=new Date()){
   const chosen=year*12+month,current=now.getFullYear()*12+now.getMonth();
   const cutoff=chosen!==current?proISO(new Date(year,month+1,0)):proISO(now);
   const txs=DB.txs.filter(t=>t.date<=cutoff);
-  const total=kind=>DB.accounts.filter(a=>a.kind===kind).reduce((sum,a)=>sum+Math.round(((a.start||0)+accBalance(a,txs))*rateOf(a.cur||DB.settings.cur)*100)/100,0);
-  return {everyday:everydayMoney(txs),liquid:(DB.settings.handStart||0)+txs.reduce((sum,t)=>sum+flow(t),0)+total('cash'),saved:total('sav'),invested:chosen!==current?total('inv'):DB.accounts.filter(a=>a.kind==='inv').reduce((sum,a)=>sum+(KassaFinance.hasInvestmentValue(a)?a.value*rateOf(a.cur||DB.settings.cur):Math.round(((a.start||0)+accBalance(a,txs))*rateOf(a.cur||DB.settings.cur)*100)/100),0),past:chosen<current,future:chosen>current,cutoff};
+  const total=kind=>DB.accounts.filter(a=>a.kind===kind).reduce((sum,a)=>sum+balanceInBase((a.start||0)+accBalance(a,txs),a.cur),0);
+  return {everyday:everydayMoney(txs),liquid:(DB.settings.handStart||0)+txs.reduce((sum,t)=>sum+flow(t),0)+total('cash'),saved:total('sav'),invested:chosen!==current?total('inv'):DB.accounts.filter(a=>a.kind==='inv').reduce((sum,a)=>sum+(KassaFinance.hasInvestmentValue(a)?balanceInBase(a.value,a.cur):balanceInBase((a.start||0)+accBalance(a,txs),a.cur)),0),past:chosen<current,future:chosen>current,cutoff};
 }
 function proTrendData(year,month){
   const actual=proActualTxs();
@@ -3287,7 +3294,7 @@ function renderCapital(){
   });
 
   const hand = handTotal();
-  const invValBase = a => Math.round((KassaFinance.hasInvestmentValue(a) ? a.value : accBalanceCur(a)) * rateOf(a.cur||DB.settings.cur) * 100) / 100;
+  const invValBase = a => balanceInBase(KassaFinance.hasInvestmentValue(a) ? a.value : accBalanceCur(a),a.cur);
   let total = 0;
   if (mix.hand) total += hand;
   if (mix.sav) DB.accounts.filter(a=>a.kind==='sav').forEach(a => total += accBalanceBase(a));
@@ -3445,7 +3452,7 @@ function renderAccounts(){
       if (KassaFinance.hasInvestmentValue(a)){
         const pl = a.value - bal;
         sum = fmtC(a.value, cur);
-        sub = `<div class="acc-sub">вложено ${fmtC(bal,cur)} · <span class="${pl>=0?'pl-pos':'pl-neg'} num">${(pl>0?'+':'')+fmtC(pl,cur)}</span>${rubLine?' · '+('≈ '+fmt(Math.round(a.value*rateOf(cur)*100)/100)):''}</div>`;
+        sub = `<div class="acc-sub">вложено ${fmtC(bal,cur)} · <span class="${pl>=0?'pl-pos':'pl-neg'} num">${(pl>0?'+':'')+fmtC(pl,cur)}</span>${rubLine?' · '+('≈ '+fmt(balanceInBase(a.value,cur))):''}</div>`;
       } else if (bal>0){
         sub = `<div class="acc-sub">тапни, чтобы указать текущую стоимость${rubLine?' · '+rubLine:''}</div>`;
       } else if (rubLine){
@@ -3511,7 +3518,7 @@ $('adjustBalance').onclick=()=>{
   const currency=a.cur||DB.settings.cur, date=proISO(new Date());
   if(!confirm(date+' · '+a.name+' · '+fmtC(r.difference,currency)+'. Записать корректировку?'))return;
   const rec={id:uid(),type:'adjust',acc:reconcileId||undefined,date,delta:r.difference,currency,
-    sum:Math.round(Math.abs(r.difference)*rateOf(currency)*100)/100,cat:'Корректировка остатка',note:fmtC(r.actual,currency)};
+    sum:balanceInBase(Math.abs(r.difference),currency),cat:'Корректировка остатка',note:fmtC(r.actual,currency)};
   const old=Array.isArray(DB.settings.reconciledBalances)?DB.settings.reconciledBalances:[];
   const next={...DB,txs:[...DB.txs,rec],settings:{...DB.settings,reconciledBalances:[...old.filter(x=>x&&x.id!==reconcileId),{id:reconcileId,date,balance:r.actual,adjustmentId:rec.id}]}};
   try{storage.save(next);}catch(e){if(e.code==='STALE_STORAGE')storageWarning(e);$('reconcileResult').textContent=e.message;return;}

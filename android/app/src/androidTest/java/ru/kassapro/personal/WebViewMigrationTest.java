@@ -163,6 +163,7 @@ public class WebViewMigrationTest {
         seedWebView();
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
             ready(scenario);
+            assertEquals("WebView decimal conversion","true",evaluate(scenario,"convertEntryAmount(1,80.085)===80.09 && convertEntryAmount(0.01,1.5)===0.02"));
             assertEquals("Draft step 1","true",evaluate(scenario,"(function(){try{return (function(){clearDraft();openTxSheet(null);setExpressType('exp',true);formSource='';renderAccChips();$('amount').value='125.34';$('note').value='Проверка после перезапуска';$('amount').dispatchEvent(new Event('input',{bubbles:true}));return DB.txs.length===1&&JSON.parse(localStorage.getItem(EXPRESS_DRAFT_KEY)).amount==='125.34';})();}catch(e){return String(e);}})()"));
             String before;
             try(FinanceSnapshotStore persisted=new FinanceSnapshotStore(context)){before=persisted.read(KEY);}
