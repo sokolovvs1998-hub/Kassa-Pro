@@ -77,7 +77,7 @@ for(const [name,engine,width] of [['Chromium',chromium,390],['WebKit',webkit,360
   await categoryButton.click();
   assert.equal(await page.locator('#proHistoryFilters [data-filter="exp"]').getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('#proHistoryCategory option:checked').textContent(),category);
-  const cats=await page.locator('#history .tx-cat').allTextContents();
+  const cats=await page.locator('#history .tx[data-category]').evaluateAll(rows=>rows.map(row=>row.dataset.category));
   assert.ok(cats.length>0);
   assert.ok(cats.every(c=>c===category));
   await page.locator('#ledgerAdvanced > summary').click();
@@ -300,8 +300,9 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
 for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390]]){
  test(name+' compact entry validates amount, preserves edits and returns to origin',async()=>withPage(engine,width,async(page,base)=>{
   await page.goto(base+'?demo=1');
-  await page.locator('#proAdd').click();
-  assert.equal(await page.locator('#txExtras').isVisible(),false);
+  await page.locator('#hybridAdd').click();
+  assert.equal(await page.locator('#txExtras').isVisible(),true);
+  assert.equal(await page.locator('#txOptional').evaluate(el=>el.open),false);
   await page.locator('#txOptional summary').click();
   assert.equal(await page.locator('#txExtras').isVisible(),true);
   assert.notEqual(await page.locator('#amount').evaluate(el=>document.activeElement===el),true);
@@ -397,7 +398,7 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
   await page.goto(base+'?demo=1');
   const folder=path.join(root,'artifacts','studio');
   if(process.env.KASSA_STUDIO_SCREENSHOTS==='1')await fs.mkdir(folder,{recursive:true});
-  for(const [tab,title] of [['tabMonth','Обзор'],['tabHistory','История'],['tabYear','Аналитика'],['tabCap','Планы'],['tabSet','Ещё']]){
+  for(const [tab,title] of [['tabMonth','Обзор'],['tabHistory','История'],['tabYear','Аналитика'],['tabAccounts','Капитал'],['tabCap','Планы'],['tabSet','Настройки']]){
    await page.locator('#'+tab).click();
    assert.equal(await page.locator('#screenTitle').innerText(),title);
    const fit=await page.evaluate(()=>{const s=document.querySelector('#proScroll'),n=document.querySelector('.mode-tabs');return s.scrollWidth<=s.clientWidth+1&&s.getBoundingClientRect().bottom<=n.getBoundingClientRect().top+1;});
@@ -408,7 +409,7 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
   await page.locator('#screenPrivacy').click();
   assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('pro-privacy')),true);
   await page.locator('#screenPrivacy').click();
-  await page.locator('#proAdd').click();
+  await page.locator('#hybridAdd').click();
   assert.equal(await page.locator('#amount').isVisible(),true);
   if(process.env.KASSA_STUDIO_SCREENSHOTS==='1')await page.screenshot({path:path.join(folder,name+'-entry.png'),animations:'disabled'});
   await page.locator('#cancelBtn').click();
@@ -435,17 +436,17 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
  await page.locator('#proHistoryFilters [data-filter="transfer"]').click();
  assert.equal(await page.locator('#proHistorySummary').isVisible(),false);
  await page.locator('#tabMonth').click();
- await page.locator('#proAdd').click();
+ await page.locator('#hybridAdd').click();
  await page.locator('[data-express="invest"]').click();
  await page.locator('#cancelBtn').click();
- await page.locator('#proAdd').click();
+ await page.locator('#hybridAdd').click();
  assert.equal(await page.locator('#segExp').getAttribute('aria-pressed'),'true');
 }));
 
 if(process.env.KASSA_STUDIO_SCREENSHOTS==='1')for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]])test(name+' design matrix keeps navigation and primary screens within the viewport',async()=>withPage(engine,390,async(page,base)=>{
  const folder=path.join(root,'artifacts','studio');await fs.mkdir(folder,{recursive:true});
  await page.goto(base+'?demo=1');
- const tabs=['tabMonth','tabHistory','tabYear','tabCap','tabSet'];
+ const tabs=['tabMonth','tabHistory','tabAccounts','tabYear','tabCap','tabSet'];
  const capture=async(label,items)=>{
   for(const tab of items){
    await page.locator('#'+tab).click();
@@ -459,7 +460,7 @@ if(process.env.KASSA_STUDIO_SCREENSHOTS==='1')for(const [name,engine] of [['Chro
  await page.evaluate(()=>{DB.settings.theme='dark';applyTheme();render();});await capture('dark-390',tabs);
  await page.evaluate(()=>{DB.settings.theme='light';DB.settings.proFont='xl';DB.settings.proSimple=false;applyTheme();render();});await capture('xl-390',tabs);
  await page.evaluate(()=>{DB.settings.proSimple=true;render();});await capture('simple-xl-390',['tabMonth','tabHistory','tabCap','tabSet']);
- await page.locator('#tabMonth').click();await page.locator('#proAdd').click();
+ await page.locator('#tabMonth').click();await page.locator('#hybridAdd').click();
  await page.screenshot({path:path.join(folder,name+'-simple-xl-390-entry.png'),animations:'disabled'});
 }));
 
@@ -474,7 +475,7 @@ test('Home keeps the last actual entry from an older month and respects saved pa
  assert.doesNotMatch(await page.locator('#proRecent').textContent(),/Будущее/);
  const shape=await page.locator('#proDashboard .pro-hero').evaluate(el=>({radius:getComputedStyle(el).borderRadius,background:getComputedStyle(el).backgroundImage,color:getComputedStyle(el).backgroundColor,token:getComputedStyle(document.documentElement).getPropertyValue('--radius').trim()}));
  assert.equal(shape.radius,shape.token);
- assert.equal(shape.background,'none');
+ assert.match(shape.background,/linear-gradient/);
  assert.equal(shape.color,'rgb(10, 11, 12)');
 }));
 
@@ -617,7 +618,7 @@ test('Chromium balance forms preserve drafts and allow one successful retry',asy
 for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]]){
  test(name+' keeps keyboard opt-in and opens the selected annual expense category',async()=>withPage(engine,360,async(page,base)=>{
   await page.goto(base+'?demo=1');
-  await page.locator('#proAdd').click();
+  await page.locator('#hybridAdd').click();
   assert.equal(await page.locator('#amount').evaluate(el=>el===document.activeElement),false);
   await page.locator('#cancelBtn').click();
   await page.locator('#tabYear').click();
@@ -823,7 +824,7 @@ test('Chromium Express Entry supports future dates, serial entry and configurabl
 test('Chromium recent category and saved receipt lead straight to correcting the entry',async()=>withPage(chromium,390,async(page,base)=>{
  await page.goto(base+'?demo=1');
  const before=await page.evaluate(()=>DB.txs.length);
- await page.locator('#proAdd').click();
+ await page.locator('#hybridAdd').click();
  const recent=page.locator('#quickCategories button').first();
  assert.equal(await recent.isVisible(),true);
  const chosen=await recent.textContent();await recent.click();
@@ -845,7 +846,7 @@ test('Chromium account reconciliation corrects today without rewriting opening h
   DB.txs.push({id:'purchase',type:'exp',sum:100,cat:'Еда',date:proISO(new Date()),src:'salary-card'});
   save();render();
  });
- await page.locator('#proAccounts').click();
+ await page.locator('#tabAccounts').click();
  await page.locator('#capList .acc[data-id="salary-card"]').click();
  assert.match(await page.locator('#accStartLabel').textContent(),/Начальный остаток/);
  assert.equal(await page.locator('#accStart').inputValue(),'3000');
@@ -949,19 +950,19 @@ test('receipt paste populates adaptive form without saving and checks fiscal dup
  await page.goto(base);
  const count=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('kassa_pro_v2')).txs.length);
  const before=await count();
- await page.locator('#proAdd').click();
+ await page.locator('#hybridAdd').click();
  await page.locator('#scanReceiptBtn').click();
  const date=await page.evaluate(()=>proISO(new Date()).replace(/-/g,''));
  const qr='t='+date+'T1200&s=123.45&fn=000110000105&i=12345678&fp=123456&n=1';
- await page.locator('#receiptRaw').fill(qr);await page.locator('#receiptParse').click();
+ await page.locator('#receiptAdvanced > summary').click();await page.locator('#receiptRaw').fill(qr);await page.locator('#receiptParse').click();
  assert.equal(await page.locator('#amount').inputValue(),'123,45');
  assert.equal(await count(),before);
  await page.locator('#accountChoose').click();await page.locator('#pickerList .picker-row').first().locator('button').first().click();
  await page.locator('#categoryChoose').click();await page.locator('#pickerList .picker-row').first().locator('button').first().click();
  await page.locator('#saveBtn').click();
  assert.equal(await count(),before+1);
- await page.locator('#proAdd').click();await page.locator('#scanReceiptBtn').click();
- await page.locator('#receiptRaw').fill(qr);await page.locator('#receiptParse').click();
+ await page.locator('#hybridAdd').click();await page.locator('#scanReceiptBtn').click();
+ await page.locator('#receiptAdvanced > summary').click();await page.locator('#receiptRaw').fill(qr);await page.locator('#receiptParse').click();
  assert.match(await page.locator('#receiptError').innerText(),/уже записан/);
  assert.equal(await count(),before+1);
 }));
@@ -970,7 +971,7 @@ test('compact entry fits mobile widths, keeps keyboard opt-in and searches 100 c
  await page.goto(base+'?demo=1');
  await page.evaluate(()=>{DB.customCats.exp=Array.from({length:100},(_,i)=>({n:'Категория '+String(i).padStart(3,'0'),i:'🏷'}));save();});
  for(const width of [320,360,390,412,480]){
-  await page.setViewportSize({width,height:820});await page.locator('#proAdd').click();
+  await page.setViewportSize({width,height:820});await page.locator('#hybridAdd').click();
   assert.equal(await page.locator('#amount').evaluate(el=>document.activeElement===el),false);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.equal(await page.locator('#txTitle').evaluate(el=>el.getClientRects()[0].height<35),true);
@@ -984,7 +985,7 @@ test('compact entry fits mobile widths, keeps keyboard opt-in and searches 100 c
   assert.equal(await page.locator('#amount').evaluate(el=>document.activeElement===el),false);
   await page.locator('#expressClose').click();
  }
- await page.evaluate(()=>{DB.settings.proFont='xl';render();});await page.locator('#proAdd').click();
+ await page.evaluate(()=>{DB.settings.proFont='xl';render();});await page.locator('#hybridAdd').click();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  assert.equal(await page.locator('#saveBtn').isVisible(),true);
 }));
@@ -992,6 +993,8 @@ test('compact entry fits mobile widths, keeps keyboard opt-in and searches 100 c
 test('analytics offers ring, bars and list without changing the ledger',async()=>withPage(chromium,320,async(page,base)=>{
  await page.goto(base+'?demo=1');
  await page.locator('#tabYear').click();
+ assert.equal(await page.locator('#yearCats .expense-ring').isVisible(),false);
+ await page.locator('#yearCats [data-chart-mode=ring]').click();
  assert.equal(await page.locator('#yearCats .expense-ring').isVisible(),true);
  const before=await page.evaluate(()=>JSON.stringify(DB.txs));
  await page.locator('#yearCats [data-chart-mode=bars]').click();
@@ -1008,7 +1011,7 @@ test('analytics offers ring, bars and list without changing the ledger',async()=
  await page.locator('#expressDefaultSource').selectOption('@auto');
  await page.locator('#expressSettingsSave').click();
  assert.equal(await page.locator('#expressDefaultSource').inputValue(),'@auto');
- for(const font of ['normal','large','xl']){
+ for(const font of ['small','normal','large','xl']){
   await page.locator('#proFont').selectOption(font);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  }
@@ -1033,4 +1036,41 @@ test('compact ledger keeps filters and export available without occupying the in
  assert.equal(await page.locator('#ledgerAdvanced').isVisible(),false);
  assert.equal(await page.locator('#homeAvailable').isVisible(),true);
  assert.equal(await page.locator('#homeActualExpense').isVisible(),true);
+}));
+
+
+for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390]])test(name+' iPhone QA: custom banks, diagnostics, small font and scanner disclosure',async()=>withPage(engine,width,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ await page.locator('#hybridHeroAccounts').click();
+ assert.equal(await page.locator('#tabAccounts').getAttribute('aria-current'),'page');
+ await page.locator('#proNewAccount').click();
+ await page.locator('#accBankOther').click();
+ await page.locator('#accBankInput').fill('Газпромбанк');
+ await page.locator('#accName').fill('Тестовый счёт');
+ await page.locator('#accSaveBtn').click();
+ assert.equal(await page.evaluate(()=>DB.accounts.find(a=>a.name==='Тестовый счёт').bank),'Газпромбанк');
+ await page.reload();
+ await page.locator('#tabAccounts').click();
+ await page.locator('#proNewAccount').click();
+ assert.ok(await page.locator('#accBankChips [data-b="Газпромбанк"]').isVisible());
+ await page.locator('#accCancelBtn').click();
+ await page.evaluate(()=>openMore('diagnostics'));
+ const audit=await page.locator('#proDataAudit').evaluate(el=>{const h=el.querySelector('.mini-help-button'),row=el.querySelector('.pro-row'),label=row.querySelector('span');return {help:h.getBoundingClientRect().width,ratio:label.getBoundingClientRect().width/row.getBoundingClientRect().width,height:label.getBoundingClientRect().height};});
+ assert.ok(audit.help<=48&&audit.ratio>.35&&audit.height<80,JSON.stringify(audit));
+ await page.evaluate(()=>openMore('appearance'));
+ await page.locator('#proFont').selectOption('small');
+ assert.equal(await page.locator('body').getAttribute('data-font'),'small');
+ await page.reload();
+ assert.equal(await page.locator('body').getAttribute('data-font'),'small');
+ await page.locator('#tabMonth').click();
+ await page.locator('#hybridScan').click();
+ assert.equal(await page.locator('#receiptRaw').isVisible(),false);
+ assert.equal(await page.locator('#scanPhoto').isVisible(),true);
+ await page.locator('#receiptAdvanced > summary').click();
+ assert.equal(await page.locator('#receiptRaw').isVisible(),true);
+ await page.locator('#receiptCancel').click();
+ await page.locator('#tabCap').click();
+ await page.evaluate(()=>openPlanSection('credit'));
+ const bounds=await page.locator('#proCreditLines input[type=date]').evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length).map(el=>{const p=el.closest('.pro-block').getBoundingClientRect(),b=el.getBoundingClientRect();return b.right<=p.right+1&&b.left>=p.left-1;}));
+ assert.ok(bounds.every(Boolean));
 }));
