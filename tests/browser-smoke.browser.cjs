@@ -1416,3 +1416,73 @@ test('Currency settings cannot relabel recorded money and historical exchange ed
  await page.locator('#amount').fill('10');await page.locator('#rate').fill('95');await page.locator('#saveBtn').click();
  assert.deepEqual(await page.evaluate(()=>({sum:DB.txs.at(-1).sum,exchange:DB.txs.at(-1).exchange,usd:accBalanceCur(accById('usd')),rub:accBalanceCur(accById('rub'))})),{sum:950,exchange:{from:10,to:950},usd:80,rub:950});
 }));
+
+
+for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390]])test(name+' bank import rejects ambiguous currency accounts and retains identical legitimate purchases',async()=>withPage(engine,width,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ await page.evaluate(()=>{
+  DB.settings.cur='₽';DB.settings.handStart=0;DB.accounts=[{id:'rub-card',kind:'cash',cur:'₽',name:'Рублёвый счёт',start:1000,bank:'Сбер'},{id:'usd-card',kind:'cash',cur:'$',name:'Валютный счёт',start:100,bank:'Сбер'}];DB.txs=[];DB.plans=[];save();render();
+ });
+ const date=await page.evaluate(()=>proISO(new Date()));
+ const file={name:'repeat.csv',mimeType:'text/csv',buffer:Buffer.from('Дата;Сумма;Описание\r\n'+date+';-10,25;Магазин\r\n'+date+';-10,25;Магазин')};
+ const before=await page.evaluate(()=>storage.read());
+ await page.locator('#proBank').click();await page.locator('#bankAccChips [data-a="usd-card"]').click();
+ await page.locator('#bankFile').setInputFiles(file);
+ await page.locator('#bankResult').getByText(/только для счетов в основной валюте/).waitFor();
+ assert.equal(await page.locator('#bankImportBtn').isVisible(),false);
+ assert.equal(await page.evaluate(()=>storage.read()),before);
+ await page.locator('#bankAccChips [data-a="rub-card"]').click();await page.locator('#bankFile').setInputFiles(file);
+ await page.locator('[data-import-i]').first().waitFor();assert.equal(await page.locator('[data-import-i]:checked').count(),2);
+ await page.locator('#bankImportBtn').click();await page.locator('#bankWrap').waitFor({state:'hidden'});
+ assert.deepEqual(await page.evaluate(()=>({count:DB.txs.length,rub:accBalanceCur(accById('rub-card')),usd:accBalanceCur(accById('usd-card'))})),{count:2,rub:979.5,usd:100});
+ const after=await page.evaluate(()=>storage.read());
+ await page.reload();await page.locator('#proBank').click();await page.locator('#bankAccChips [data-a="rub-card"]').click();await page.locator('#bankFile').setInputFiles(file);
+ await page.locator('#bankResult').getByText('Нет новых операций для импорта.').waitFor();
+ assert.equal(await page.locator('#bankImportBtn').isVisible(),false);
+ assert.deepEqual(JSON.parse(await page.evaluate(()=>storage.read())).txs,JSON.parse(after).txs);
+}));
+
+test('Storage fault matrix rejects invalid and stale writes and retains rollback copies',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ const outcomes=await page.evaluate(()=>{
+  const core=KassaFinance,key='isolated-test',old={txs:[{id:'one',type:'inc',sum:100,date:'2026-12-01'}]},next={txs:[...old.txs,{id:'two',type:'exp',sum:10,date:'2026-12-02'}]},backup={txs:[]};
+  const output=[];
+  for(const method of ['save','replace','importBatch','guardedBatch']){
+   const suffix=method==='replace'?'_before_restore':method==='guardedBatch'?'_before_transfer':'_before_bank_import';
+   const map=new Map([[key,JSON.stringify(old)],[key+suffix,JSON.stringify(backup)],[key+'_last_good',JSON.stringify(backup)]]);
+   let fault=null;
+   const backend={getItem:k=>map.get(k)??null,setItem:(k,v)=>{if(k===fault)throw Error('Simulated disk failure');map.set(k,v);},removeItem:k=>map.delete(k)};
+   const adapter=core.createStorageAdapter(backend,key);
+   const call=db=>method==='guardedBatch'?adapter.guardedBatch(db,suffix):adapter[method](db);
+   const unchanged=()=>map.get(key)===JSON.stringify(old)&&map.get(key+suffix)===JSON.stringify(backup)&&map.get(key+'_last_good')===JSON.stringify(backup);
+   const rejects=db=>{try{call(db);return false;}catch{return true;}};
+   const invalid=rejects({txs:[...old.txs,...old.txs]})&&unchanged();
+   fault=key;const failed=rejects(next)&&unchanged();fault=null;
+   const external=JSON.stringify({txs:[{id:'external',type:'inc',sum:50,date:'2026-12-03'}]});map.set(key,external);
+   const stale=rejects(next)&&map.get(key)===external;
+   output.push({method,invalid,failed,stale});
+  }
+  return output;
+ });
+ assert.deepEqual(outcomes,['save','replace','importBatch','guardedBatch'].map(method=>({method,invalid:true,failed:true,stale:true})));
+}));
+
+test('Backup validation rejects corrupted dates, duplicate IDs, broken account links and damaged receipt attachments without mutation',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ const result=await page.evaluate(()=>{
+  const core=KassaFinance,original=storage.read(),base={txs:[{id:'a',type:'exp',sum:12.5,date:'2026-12-01',cat:'Еда'}],accounts:[]};
+  const variations=[
+   {txs:[...base.txs,...base.txs]},
+   {txs:[{...base.txs[0],date:'2027-02-29'}]},
+   {txs:[{...base.txs[0],src:'missing'}]},
+   {txs:[{...base.txs[0],sum:-1}]},
+   {txs:[{...base.txs[0],sum:NaN}]},
+   {txs:[{...base.txs[0],smartScan:{items:[],photo:'data:image/jpeg;base64,YQ==',checksum:'invalid'}}]},
+   {txs:[{...base.txs[0],split:[{cat:'A',sum:1},{cat:'B',sum:2}]}]},
+   {txs:base.txs,accounts:[{id:'x',kind:'cash'},{id:'x',kind:'cash'}]}
+  ];
+  const rejects=variations.map(data=>{try{core.validateBackup(data);return false;}catch{return true;}});
+  return {rejects,unchanged:storage.read()===original,valid:core.validateBackup(base).txs[0].sum};
+ });
+ assert.deepEqual(result,{rejects:Array(8).fill(true),unchanged:true,valid:12.5});
+}));
