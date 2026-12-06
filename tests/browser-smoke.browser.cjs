@@ -1245,7 +1245,7 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
 }));
 
 
-for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390]])test(name+' long real records keep text, amounts and buttons inside their own rows',async()=>withPage(engine,width,async(page,base)=>{
+for(const [name,engine,width] of [['Chromium',chromium,320],['Chromium',chromium,412],['WebKit',webkit,390]])test(name+' '+width+'px long real records keep text, amounts and buttons inside their own rows',async()=>withPage(engine,width,async(page,base)=>{
  await page.goto(base+'?demo=1');
  await page.evaluate(()=>{
   const today=proISO(new Date()),label='ОченьДлинноеНазваниеБезПробелов'.repeat(3);
@@ -1278,7 +1278,7 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
   assert.ok(result.count>0,selector+' must contain actual rendered rows');
   assert.deepEqual(result.violations,[],selector+' '+JSON.stringify(result));
  };
- for(const font of ['small','normal','xl']){
+ for(const font of ['small','normal','large','xl']){
   await page.evaluate(font=>{DB.settings.proFont=font;applyTheme();render();},font);
   await page.locator('#tabMonth').click();
   await inspect('.home-recent-row,.v3-payment,.v3-category-drill,.allocation-row');
@@ -1646,4 +1646,24 @@ test('Final audit: fractional cash balances agree across wallet, accounts and se
   return [everydayMoney(),handTotal(),month.liquid].map(n=>Math.round(n*100));
  });
  assert.deepEqual(result,[60,60,60]);
+}));
+
+
+test('Final audit: help describes available PDF reports and scanner fallback needs no technical QR text',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ const result=await page.evaluate(()=>{
+  const faq=[...document.querySelectorAll('details')].find(d=>d.querySelector('summary')?.textContent==='Как выгрузить отчёт в таблицу?');
+  const help=faq?.textContent||'';
+  const original=window.KassaAndroid;
+  try{
+   window.KassaAndroid={scanReceipt(){throw Error('camera unavailable');}};
+   $('receiptCamera').onclick();
+   return {help,hasPdf:!!$('reportPdf'),error:$('receiptError').textContent};
+  }finally{if(original===undefined)delete window.KassaAndroid;else window.KassaAndroid=original;}
+ });
+ assert.equal(result.hasPdf,true);
+ assert.match(result.help,/Сформировать PDF/);
+ assert.doesNotMatch(result.help,/PDF-отчёты пока не реализованы/);
+ assert.match(result.error,/фотографию или скриншот чека/);
+ assert.doesNotMatch(result.error,/Вставь текст QR/);
 }));
