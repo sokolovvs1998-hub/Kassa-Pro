@@ -4,8 +4,10 @@ const scanRoot=new URL('vendor/scan/',document.baseURI).href;
 const scanLoads=new Map();
 function scanScript(name){
  if(!scanLoads.has(name))scanLoads.set(name,new Promise((resolve,reject)=>{
-  const s=document.createElement('script');s.src=scanRoot+name;s.onload=resolve;
-  s.onerror=()=>{scanLoads.delete(name);reject(Error('Нет локального модуля '+name));};document.head.append(s);
+  const s=document.createElement('script');s.src=scanRoot+name;
+  const fail=()=>{clearTimeout(timer);s.remove();scanLoads.delete(name);reject(Error('Не загрузился локальный модуль '+name));};
+  const timer=setTimeout(fail,12000);
+  s.onload=()=>{clearTimeout(timer);resolve();};s.onerror=fail;document.head.append(s);
  }));
  return scanLoads.get(name);
 }
@@ -60,7 +62,19 @@ async function rectify(c){
   const out=document.createElement('canvas');cv.imshow(out,result);return out;
  }finally{objects.reverse().forEach(x=>x.delete());}
 }
-let scanEpoch=0,scanFrame,scanResult,scanStream,activeWorker;
+let scanEpoch=0,scanFrame,scanResult,scanStream,activeWorker,scanController;
+// Every asynchronous stage is bounded; a cancelled scan cannot publish late results.
+function scanAwait(promise,signal,ms,stage){
+ return new Promise((resolve,reject)=>{
+  let timer;
+  const finish=(fn,value)=>{clearTimeout(timer);signal.removeEventListener('abort',cancel);fn(value);};
+  const cancel=()=>finish(reject,Error('Распознавание отменено'));
+  Promise.resolve(promise).then(v=>finish(resolve,v),e=>finish(reject,e));
+  if(signal.aborted){cancel();return;}
+  signal.addEventListener('abort',cancel,{once:true});
+  timer=setTimeout(()=>finish(reject,Error('Превышено время: '+stage)),Math.max(1,ms));
+ });
+}
 // One disposal per worker, even when cancel and the recognition finally block race.
 const scanDisposals=new WeakMap();
 function disposeScanWorker(worker){
@@ -73,7 +87,7 @@ function stopCamera(){
  $('scanVideo').srcObject=null;$('scanLive').hidden=true;
 }
 function invalidateScan(){
- scanEpoch++;stopCamera();void disposeScanWorker(activeWorker);activeWorker=null;
+ scanEpoch++;scanController?.abort();scanController=null;stopCamera();void disposeScanWorker(activeWorker);activeWorker=null;
  scanResult=null;$('scanReview').hidden=true;$('scanText').value='';
 }
 function clearScanFrame(){
@@ -110,48 +124,76 @@ async function readScan(){
  invalidateScan();
  const id=scanEpoch,c=scanFrame,alive=()=>id===scanEpoch&&$('receiptDialog').open;
  if(!c||!alive())return;
+ const controller=new AbortController();scanController=controller;
+ const deadline=Date.now()+75000;
+ const wait=(promise,ms,stage)=>scanAwait(promise,controller.signal,Math.min(ms,deadline-Date.now()),stage);
  $('scanRetry').hidden=false;$('scanPreview').src=c.toDataURL('image/jpeg',.88);
  receiptFailure('Читаю чек на устройстве…');
- let worker;
- try{
-  const pixels=x=>x.getContext('2d').getImageData(0,0,x.width,x.height).data;
-  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',pixels(c))),v=>v.toString(16).padStart(2,'0')).join('');
-  if(!alive())return;
-  let qr=null,image=c,decoder=false;
-  const decode=x=>{try{const code=jsQR(pixels(x),x.width,x.height);return code?KassaFinance.parseFiscalReceipt(code.data):null;}catch{return null;}};
-  const publishQR=()=>{scanResult={qr,hash};if(qr){$('scanReview').hidden=false;describeScan();receiptFailure('QR найден. Можно использовать его, пока читается текст.');}};
-  // Decode the original before any optional OCR or perspective correction.
-  try{await scanScript('jsQR.js');decoder=true;}catch{}
-  if(!alive())return;
-  if(decoder)qr=decode(c);
-  publishQR();
-  if($('scanAuto').checked){try{image=await rectify(c);}catch{image=c;}}
-  if(!alive())return;
-  if(!qr&&decoder&&image!==c){qr=decode(image);publishQR();}
-  // OCR is optional for QR receipts. A failed OCR load must not discard a valid QR.
-  await scanScript('tesseract.min.js');
-  if(!alive())return;
-  worker=await Tesseract.createWorker('rus+eng',1,{workerPath:scanRoot+'worker.min.js',workerBlobURL:false,
-   corePath:scanRoot.slice(0,-1),langPath:scanRoot.slice(0,-1),gzip:false,cacheMethod:'none',errorHandler:()=>{}});
-  if(!alive())return;
-  activeWorker=worker;
-  await worker.setParameters({tessedit_pageseg_mode:'6'});
-  let best;
-  for(const angle of ($('scanAuto').checked?[0,180,90,270]:[0])){
-   const rotated=angle?scanCanvas(image,angle):image;
-   const {data}=await worker.recognize(rotated);
-   if(!alive())return;
-   const t=Receipt.parse(data.text),score=data.confidence+(t.amount?45:0)+(t.date?20:0);
-   if(!best||score>best.score)best={score,rotated,data,t};
-   if(t.amount&&data.confidence>=70)break;
-  }
+ let worker,abandoned=false,best,qr=null,hash;
+ const publishBest=()=>{
   scanResult={qr,hash};
   $('scanPreview').src=best.rotated.toDataURL('image/jpeg',.85);
   $('scanReview').hidden=false;$('scanText').value=best.data.text;
   receiptFailure((qr?'QR найден. ':'Фискальный QR не прочитан. ')+(best.data.confidence<75?'Низкая уверенность. ':'')+'Сверь данные с оригиналом.');
   describeScan();
- }catch(e){if(alive())receiptFailure(scanResult?.qr?'QR прочитан. OCR недоступен: можно использовать QR или повторить распознавание.':'Не удалось прочитать. Повтори без автообработки. '+(e.message||e));}
- finally{if(worker){if(activeWorker===worker)activeWorker=null;await disposeScanWorker(worker);}}
+ };
+ try{
+  const pixels=x=>x.getContext('2d').getImageData(0,0,x.width,x.height).data;
+  hash=Array.from(new Uint8Array(await wait(crypto.subtle.digest('SHA-256',pixels(c)),5000,'проверка фото')),v=>v.toString(16).padStart(2,'0')).join('');
+  if(!alive())return;
+  let decoder=false;
+  const decode=x=>{try{const code=jsQR(pixels(x),x.width,x.height);return code?KassaFinance.parseFiscalReceipt(code.data):null;}catch{return null;}};
+  const publishQR=()=>{scanResult={qr,hash};if(qr){$('scanReview').hidden=false;describeScan();receiptFailure('QR найден. Можно использовать его, пока читается текст.');}};
+  try{await wait(scanScript('jsQR.js'),12000,'загрузка QR');decoder=true;}catch{}
+  if(!alive())return;
+  if(decoder)qr=decode(c);
+  publishQR();
+  // Read the original first. Optional OpenCV startup must not block a clean receipt.
+  await wait(scanScript('tesseract.min.js'),12000,'загрузка OCR');
+  if(!alive())return;
+  if(!qr)receiptFailure('Запускаю локальное распознавание текста…');
+  let rejectWorker;
+  const workerError=new Promise((_,reject)=>{rejectWorker=reject;});
+  workerError.catch(()=>{});
+  const ocr=(promise,ms,stage)=>wait(Promise.race([promise,workerError]),ms,stage);
+  const initializing=Tesseract.createWorker('rus+eng',1,{workerPath:scanRoot+'worker.min.js',workerBlobURL:false,
+   corePath:scanRoot.slice(0,-1),langPath:scanRoot.slice(0,-1),gzip:false,cacheMethod:'none',
+   errorHandler:error=>rejectWorker(Error('Ошибка OCR: '+String(error?.message||error)))});
+  const pendingWorker=initializing.then(w=>{if(abandoned||!alive())void disposeScanWorker(w);return w;});
+  worker=await ocr(pendingWorker,45000,'запуск OCR');
+  if(!alive())return;
+  activeWorker=worker;
+  await ocr(worker.setParameters({tessedit_pageseg_mode:'6'}),8000,'настройка OCR');
+  const recognize=async rotated=>{
+   const {data}=await ocr(worker.recognize(rotated),25000,'чтение текста');
+   if(!alive())return false;
+   const t=Receipt.parse(data.text),score=data.confidence+(t.amount?45:0)+(t.date?20:0);
+   if(!best||score>best.score)best={score,rotated,data,t};
+   return !!t.amount&&data.confidence>=70;
+  };
+  const clean=await recognize(c);
+  if(!alive())return;
+  if(!clean&&$('scanAuto').checked&&Date.now()<deadline){
+   let image=c;
+   try{image=await wait(rectify(c),8000,'автообработка фото');}catch{}
+   if(!alive())return;
+   if(!qr&&decoder&&image!==c){qr=decode(image);publishQR();}
+   for(const angle of (image===c?[180,90,270]:[0,180,90,270])){
+    if(!alive()||Date.now()>=deadline)break;
+    if(await recognize(angle?scanCanvas(image,angle):image))break;
+   }
+  }
+  if(alive()&&best)publishBest();
+ }catch(e){
+  if(alive()){
+   if(best&&best.data.text.trim()){publishBest();receiptFailure('Распознавание завершено частично. Сверь данные с оригиналом.');}
+   else receiptFailure(scanResult?.qr?'QR прочитан. OCR недоступен: можно использовать QR или повторить распознавание.':'Не удалось прочитать. Повтори без автообработки. '+(e.message||e));
+  }
+ }finally{
+  abandoned=true;
+  if(scanController===controller)scanController=null;
+  if(worker){if(activeWorker===worker)activeWorker=null;void disposeScanWorker(worker);}
+ }
 }
 function describeScan(){
  const q=scanResult?.qr,t=Receipt.parse($('scanText').value);
