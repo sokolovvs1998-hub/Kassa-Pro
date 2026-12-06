@@ -1147,3 +1147,38 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
  });
  assert.deepEqual(result,{fallback:true,clean:true,cancelled:true,timeout:true,unchanged:true});
 }));
+
+
+for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390]])test(name+' financial tables and unusually long labels remain within mobile cards',async()=>withPage(engine,width,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ await page.locator('#tabCap').click();
+ await page.locator('[data-plan-section="forecast"]').click();
+ for(const font of ['small','normal','xl']){
+  await page.evaluate(font=>{DB.settings.proFont=font;applyTheme();render();},font);
+  const details=page.locator('#proForecast30 details').filter({has:page.locator('.finance-table-scroll')});
+  await details.locator('summary').click();
+  const result=await page.locator('#proForecast30 .finance-table-scroll').evaluate(el=>{
+   const card=el.closest('.pro-block'),a=el.getBoundingClientRect(),b=card.getBoundingClientRect();
+   const table=el.querySelector('table');
+   const row=document.createElement('div');row.className='pro-row';
+   const label=document.createElement('span');label.textContent='ДлинноеНазваниеБезПробелов'.repeat(7);
+   const value=document.createElement('strong');value.textContent='12345678901234567890 ₽';row.append(label,value);card.append(row);
+   const r=row.getBoundingClientRect(),fits=[label,value].every(node=>{const n=node.getBoundingClientRect();return n.left>=r.left-1&&n.right<=r.right+1&&node.scrollWidth<=node.clientWidth+1;});
+   row.remove();
+   el.scrollLeft=el.scrollWidth;
+   return {contained:a.left>=b.left-1&&a.right<=b.right+1,rows:table.tBodies[0].rows.length,columns:table.tHead.rows[0].cells.length,scroll:el.scrollWidth<=el.clientWidth+1||el.scrollLeft>0,fits};
+  });
+  assert.ok(result.contained&&result.rows>=8&&result.columns===4&&result.scroll&&result.fits,JSON.stringify(result));
+ }
+ await page.locator('[data-plan-section="credit"]').click();
+ for(const [id,value] of [['loanPrincipal','12345678'],['loanAnnual','15'],['loanMonths','120'],['loanExtra','1000']])await page.locator('#'+id).fill(value);
+ await page.locator('#loanRun').click();
+ const schedule=page.locator('#loanResult .v3-loan-schedule');
+ await schedule.locator('summary').click();
+ const fit=await schedule.locator('.finance-table-scroll').evaluate(el=>{
+  const a=el.getBoundingClientRect(),b=el.closest('.pro-block').getBoundingClientRect();
+  el.scrollLeft=el.scrollWidth;
+  return {contained:a.left>=b.left-1&&a.right<=b.right+1,columns:el.querySelector('thead tr').cells.length,rows:el.querySelector('tbody').rows.length,scroll:el.scrollWidth<=el.clientWidth+1||el.scrollLeft>0};
+ });
+ assert.ok(fit.contained&&fit.columns===5&&fit.rows>0&&fit.scroll,JSON.stringify(fit));
+}));
