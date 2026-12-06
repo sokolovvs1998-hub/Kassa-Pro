@@ -5,7 +5,7 @@ const Receipt = (()=>{
   const totals=new Set(), dates=new Set(),items=[],discounts=[];
   const money=s=>Number(s.replace(/\s/g,'').replace(',','.'));
   let time='',store='',payment='';
-  const currencies=[[/₽|руб|RUB/i,'₽'],[/\$|USD/i,'$'],[/€|EUR/i,'€']].filter(([r])=>r.test(text));
+  const currencies=[[/₽|(?:^|[^а-яёa-z])(?:руб(?:ль|ля|лей)?|RUB)(?![а-яёa-z])/i,'₽'],[/\$|(?:^|[^a-z])USD(?![a-z])/i,'$'],[/€|(?:^|[^a-z])EUR(?![a-z])/i,'€']].filter(([r])=>r.test(text));
   const currency=currencies.length===1?currencies[0][1]:'';
   for(const [i,line] of lines.entries()){
    const matches=[...line.matchAll(/\b(\d\d)[./-](\d\d)[./-](20\d\d)\b|\b(20\d\d)-(\d\d)-(\d\d)\b/g)];
@@ -26,9 +26,9 @@ const Receipt = (()=>{
     continue;
    }
    if(matches.length||/чек|receipt|фиск|кассир|инн|фн\s|фд\s|фп\s|терминал|оплата|электронными/i.test(line))continue;
-   const product=line.match(/^(.+?)\s+(?:(\d+(?:[.,]\d+)?)\s*[хx×*]\s*(\d+[.,]\d\d)\s*=?\s*)?[=₽$€]?\s*(\d+[.,]\d\d)\s*(?:₽|\$|€|руб\.?)?$/i);
+   const product=line.match(/^(.+?)\s+(?:(\d+(?:[.,]\d+)?)\s*[хx×*]\s*((?:\d{1,3}(?: \d{3})+|\d+)[.,]\d\d)\s*=?\s*)?[=₽$€]?\s*((?:\d{1,3}(?: \d{3})+|\d+)[.,]\d\d)\s*(?:₽|\$|€|руб\.?)?$/i);
    if(product&&/[a-zа-яё]/i.test(product[1])){
-    items.push({name:product[1],original:product[1],qty:product[2]||'',price:product[3]||'',cost:product[4],cat:''});
+    items.push({name:product[1],original:product[1],qty:product[2]||'',price:(product[3]||'').replace(/ /g,''),cost:product[4].replace(/ /g,''),cat:''});
    }else if(!store&&i<4&&/[a-zа-яё]{3}/i.test(line)&&!/\d|приход|возврат/i.test(line))store=line;
   }
   const fiscal=['ФН','ФД','ФП(?:Д)?'].map(k=>text.match(new RegExp('(?:^|\\s)'+k+'[ №:=]*(\\d+)','im'))?.[1]||'');

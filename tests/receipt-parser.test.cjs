@@ -17,3 +17,15 @@ for(const [label,receipt,expected] of [
 test('OCR two dates on one line require explicit confirmation',()=>{const t=r.parse('04.12.2026 05.12.2026\nИТОГО 100,00');a.equal(t.date,'');a.equal(t.ambiguous,true);});
 test('OCR invalid calendar dates are never accepted',()=>{a.equal(r.parse('31.02.2026\nИТОГО 100,00').date,'');});
 test('OCR recognizes purchase and expense refund variants',()=>{for(const line of ['ВОЗВРАТ ПРИХОДА','ВОЗВРАТ   РАСХОДА','REFUND'])a.equal(r.parse(line+'\nИТОГО 100,00').refund,true);});
+
+test('OCR keeps thousands in line totals and unit prices',()=>{
+ const [one,two]=r.parse('Куртка 1\u202f290,00\nКофе 2 × 1\u00a0234,50 = 2 469,00').items;
+ a.deepEqual([one.name,one.cost],['Куртка','1290,00']);
+ a.deepEqual([two.name,two.qty,two.price,two.cost],['Кофе','2','1234,50','2469,00']);
+});
+test('currency fragments in product names are not currency markers',()=>{
+ const t=r.parse('Рубашка 1290,00\nИТОГО 1290,00 EUR');
+ a.equal(t.currency,'€');a.equal(t.ambiguous,false);
+ a.equal(r.parse('NEURO 10,00\nИТОГО 10,00руб.').currency,'₽');
+ a.equal(r.parse('100 рублей / USD').ambiguous,true);
+});
