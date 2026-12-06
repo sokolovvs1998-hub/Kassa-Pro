@@ -69,7 +69,10 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         acceptAction(getIntent());
-        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        // Allow user screenshots while keeping biometric entry protection unchanged.
+        getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        // The recent-apps preview is separate from intentional screenshots.
+        if(android.os.Build.VERSION.SDK_INT>=33)setRecentsScreenshotEnabled(false);
         if(sqliteBeta())financeStore=new FinanceSnapshotStore(this);
         PaymentReminders.channel(this);
         try{PaymentReminders.schedule(this);}catch(RuntimeException error){android.util.Log.w("KassaReminders","Reminder reschedule unavailable");}
