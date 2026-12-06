@@ -1291,3 +1291,19 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
   await page.locator('#tabMonth').click();
  }
 }));
+
+
+for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]])test(name+' monthly outlook shares dated forecast events and never counts linked future payments twice',async()=>withPage(engine,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ const result=await page.evaluate(()=>{
+  const now=new Date(),today=proISO(now),next=proISO(new Date(now.getFullYear(),now.getMonth()+1,15)),ym=next.slice(0,7);
+  DB.settings.cur='₽';DB.settings.handStart=10000;DB.settings.proReserve=0;DB.settings.proCreditLines=[];DB.accounts=[];
+  DB.plans=[{id:'rent',type:'exp',name:'Аренда',sum:1000,day:15,shift:'none',lastDone:today.slice(0,7)}];
+  DB.txs=[{id:'rent-next',type:'exp',sum:1000,date:next,cat:'Жильё',planId:'rent',planMonth:ym},{id:'income-next',type:'inc',sum:4000,date:next,cat:'Зарплата'}];
+  const m=proMonthlyForecast(now,6),short=proProjection(30);
+  const first=m.ends[0].balance,second=m.ends[1].balance,third=m.ends[2].balance;
+  const sameEvents=JSON.stringify(short.events)===JSON.stringify(m.events.filter(e=>e.day<=30));
+  return {first,second,third,actual:everydayMoney(),sameEvents,linkedCount:m.events.filter(e=>e.date===next&&e.type==='exp').length};
+ });
+ assert.deepEqual(result,{first:10000,second:13000,third:12000,actual:10000,sameEvents:true,linkedCount:1});
+}));
