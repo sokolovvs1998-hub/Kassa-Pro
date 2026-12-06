@@ -1368,3 +1368,26 @@ test('Budget calculations use exact cents and never show phantom shortage',async
  });
  assert.deepEqual(result,{end:0,gap:null,reserveBreach:null,alloc:{cash:0.3,payments:0.1,protectedReserve:0.2,free:0,shortage:0},pulse:'ok',daily:0.29,over:'ok'});
 }));
+
+
+test('Editing and deleting fractional expenses preserves balance and supports safe undo',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ await page.evaluate(()=>{DB.accounts=[];DB.plans=[];DB.txs=[];DB.settings.cur='₽';DB.settings.handStart=0.3;DB.settings.proReserve=0;DB.settings.proCreditLines=[];DB.settings.expressEntry={};save();render();openTxSheet(null);});
+ await page.locator('#amount').fill('0.1');await page.locator('#saveBtn').click();
+ await page.evaluate(()=>openTxSheet(null));await page.locator('#amount').fill('0.2');
+ await page.evaluate(()=>{window.confirm=()=>{throw Error('Unexpected insufficient-funds warning');};});
+ await page.locator('#saveBtn').click();
+ assert.equal(await page.evaluate(()=>walletBalance()),0);
+ assert.equal(await page.evaluate(()=>DB.txs.length),2);
+ await page.evaluate(()=>{window.confirm=()=>true;openTxSheet(DB.txs[1]);});
+ await page.locator('#txDeleteBtn').click();assert.equal(await page.evaluate(()=>walletBalance()),0.2);
+ assert.equal(await page.locator('#undoBtn').isVisible(),true);
+ await page.locator('#undoBtn').click();assert.equal(await page.evaluate(()=>walletBalance()),0);
+ assert.equal(await page.evaluate(()=>DB.txs.length),2);
+ await page.evaluate(()=>openTxSheet(DB.txs[1]));
+ await page.locator('#amount').fill('0.15');await page.locator('#saveBtn').click();
+ assert.equal(await page.evaluate(()=>walletBalance()),0.05);
+ await page.evaluate(()=>openTxSheet(null));await page.locator('#amount').fill('0.01');await page.evaluate(()=>{$('date').value='';formDateChoice='other';updateTxSummary();});
+ await page.locator('#saveBtn').click();assert.match(await page.locator('#txFormError').innerText(),/дату операции/);
+ assert.equal(await page.evaluate(()=>DB.txs.length),2);
+}));
