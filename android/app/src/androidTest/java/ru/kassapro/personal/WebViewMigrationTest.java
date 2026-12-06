@@ -166,11 +166,13 @@ public class WebViewMigrationTest {
             assertEquals("Draft step 1","true",evaluate(scenario,"(function(){try{return (function(){clearDraft();openTxSheet(null);setExpressType('exp',true);formSource='';renderAccChips();$('amount').value='125.34';$('note').value='Проверка после перезапуска';$('amount').dispatchEvent(new Event('input',{bubbles:true}));return DB.txs.length===1&&JSON.parse(localStorage.getItem(EXPRESS_DRAFT_KEY)).amount==='125.34';})();}catch(e){return String(e);}})()"));
             String before;
             try(FinanceSnapshotStore persisted=new FinanceSnapshotStore(context)){before=persisted.read(KEY);}
-            scenario.recreate();
-            ready(scenario);
-            assertEquals("Draft step 2","true",evaluate(scenario,"(function(){try{return (function(){openTxSheet(null);return !$('txDraftBar').hidden&&DB.txs.length===1;})();}catch(e){return String(e);}})()"));
-            assertEquals("Draft step 3","true",evaluate(scenario,"(function(){try{return (function(){$('txDraftRestore').click();return $('amount').value==='125.34'&&$('note').value==='Проверка после перезапуска';})();}catch(e){return String(e);}})()"));
-            try(FinanceSnapshotStore persisted=new FinanceSnapshotStore(context)){assertEquals(before,persisted.read(KEY));}
+            for(int cycle=1;cycle<=3;cycle++){
+                scenario.recreate();
+                ready(scenario);
+                assertEquals("Draft step 2, restart "+cycle,"true",evaluate(scenario,"(function(){try{return (function(){openTxSheet(null);return !$('txDraftBar').hidden&&DB.txs.length===1;})();}catch(e){return String(e);}})()"));
+                assertEquals("Draft step 3, restart "+cycle,"true",evaluate(scenario,"(function(){try{return (function(){$('txDraftRestore').click();return $('amount').value==='125.34'&&$('note').value==='Проверка после перезапуска';})();}catch(e){return String(e);}})()"));
+                try(FinanceSnapshotStore persisted=new FinanceSnapshotStore(context)){assertEquals(before,persisted.read(KEY));}
+            }
             assertEquals("Draft step 4","true",evaluate(scenario,"(function(){try{return (function(){$('saveBtn').click();return DB.txs.length===2&&DB.txs[1].sum===125.34&&DB.txs[1].type==='exp'&&localStorage.getItem(EXPRESS_DRAFT_KEY)===null;})();}catch(e){return String(e);}})()"));
             String committed;
             try(FinanceSnapshotStore persisted=new FinanceSnapshotStore(context)){committed=persisted.read(KEY);assertNotEquals(before,committed);}

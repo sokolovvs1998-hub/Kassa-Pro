@@ -1603,3 +1603,23 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
  assert.match(result.csv,/Запланировано/);
  assert.equal(result.unchanged,true);
 }));
+
+test('Currency entries round half cents once, preserve historical amounts and reject malformed input',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ const result=await page.evaluate(()=>{
+  DB.txs=[];DB.accounts=[];DB.settings.cur='₽';DB.settings.expressEntry={};
+  openTxSheet(null);setExpressType('inc',true);formDestination='';formCur='$';
+  const entry=(amount,rate)=>{$('amount').value=amount;$('rate').value=rate;return buildExpressRecord().rec;};
+  const rejects=(a,r)=>{try{entry(a,r);return false;}catch{return true;}};
+  const t=entry('1','80,085');
+  const amounts=[t.sum,entry('1','80,08499').sum,entry('1\u202f234,56','1').sum,entry('000,01','1,5').sum];
+  const invalid=[rejects('1 2','80'),rejects('1','8 0'),rejects('900719925474099','1'),rejects('1','0,001')];
+  const legacy={...t,sum:80.08};DB.txs.push(legacy);openTxSheet(legacy);$('note').value='Исправлено';
+  const edited=buildExpressRecord().rec.sum,changed=entry('2','80,085').sum;
+  DB.accounts=[{id:'usd',kind:'cash',name:'USD',cur:'$',start:10},{id:'rub',kind:'cash',name:'RUB',cur:'₽',start:0}];
+  openTxSheet(null);setExpressType('move',true);formSource='usd';formDestination='rub';
+  const move=entry('1','80,085');
+  return {amounts,invalid,edited,changed,transfer:[move.exchange.from,move.exchange.to,move.sum]};
+ });
+ assert.deepEqual(result,{amounts:[80.09,80.08,1234.56,0.02],invalid:[true,true,true,true],edited:80.08,changed:160.17,transfer:[1,80.09,80.09]});
+}));

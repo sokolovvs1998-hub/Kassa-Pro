@@ -4342,36 +4342,54 @@ function expressPreference(next){
   const cfg=next.settings.expressEntry||(next.settings.expressEntry={}),last=cfg.lastAccounts||(cfg.lastAccounts={});
   if(expressMode==='exp')last.expSource=formSource;else if(expressMode==='inc')last.incDestination=formDestination;else{const name=expressName();last[name+'Source']=formSource;last[name+'Destination']=formDestination;}
 }
+// Round the decimal rate times integer minor units once, including exact half cents.
+function convertEntryAmount(amount,rate){
+  if(!Number.isFinite(rate)||rate<=0)throw Error('Проверь курс обмена.');
+  const [mantissa,exponent='0']=String(rate).split('e');
+  const [whole,fraction='']=mantissa.split('.');
+  const scale=fraction.length-Number(exponent);
+  const divisor=10n**BigInt(Math.max(0,scale));
+  const units=BigInt(amount.toFixed(2).replace('.',''));
+  const product=units*BigInt(whole+fraction)*10n**BigInt(Math.max(0,-scale));
+  const rounded=(product+divisor/2n)/divisor;
+  const result=Number(rounded)/100;
+  if(rounded>BigInt(Number.MAX_SAFE_INTEGER)||BigInt(result.toFixed(2).replace('.',''))!==rounded)throw Error('Сумма после обмена слишком велика. Проверь сумму и курс.');
+  return result;
+}
 function buildExpressRecord(){
   $('txFormError').hidden=true;
   const raw=$('amount').value.trim().replace(/\s/g,'').replace(',','.');
-  const inputSum=Number(raw);
+  const inputSum=KassaFinance.parseAccountAmount($('amount').value,'сумму операции');
   if(!/^\d+(?:\.\d{1,2})?$/.test(raw)||!Number.isFinite(inputSum)||inputSum<=0)throw Error('Введи положительную сумму, не больше двух знаков после запятой.');
+  const [whole,fraction='']=raw.split('.');
+  const exact=whole.replace(/^0+(?=\d)/,'')+'.'+fraction.padEnd(2,'0');
+  if(!Number.isSafeInteger(Math.round(inputSum*100))||inputSum.toFixed(2)!==exact)throw Error('Сумма слишком велика для точного учёта копеек.');
   const date = $('date').value;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T00:00:00Z'))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date)throw Error('Выбери правильную дату операции.');
   let sum=inputSum,fx=null,exchange=null,accountAmount=null;
   const currencies=selectedCurrencies(),cross=currencies.from!==currencies.to;
   if(['exp','inc'].includes(expressMode)&&formCur !== DB.settings.cur){
-    const rawRate=$('rate').value.trim().replace(/\s/g,'').replace(',','.');const rate=Number(rawRate);
+    const rawRate=$('rate').value.trim().replace(/\s/g,'').replace(',','.');const rate=KassaFinance.parseAccountAmount($('rate').value,'курс обмена');
     if (!/^\d+(?:\.\d+)?$/.test(rawRate)||!Number.isFinite(rate)||rate<=0)throw Error('Введи курс: сколько стоит 1 '+formCur+' в '+DB.settings.cur);
     fx = { cur: formCur, sum, rate };
-    sum = Math.round(sum * rate * 100) / 100;
+    sum = convertEntryAmount(sum,rate);
   }else if(!['exp','inc'].includes(expressMode)){
     let destinationSum=inputSum;
     if(cross){
-      const rawRate=$('rate').value.trim().replace(/\s/g,'').replace(',','.'),rate=Number(rawRate);
+      const rawRate=$('rate').value.trim().replace(/\s/g,'').replace(',','.'),rate=KassaFinance.parseAccountAmount($('rate').value,'курс обмена');
       if(!/^\d+(?:\.\d+)?$/.test(rawRate)||!Number.isFinite(rate)||rate<=0)throw Error('Введи курс: сколько единиц '+currencies.to+' получается за 1 '+currencies.from+'.');
-      destinationSum=Math.round(inputSum*rate*100)/100;
+      destinationSum=convertEntryAmount(inputSum,rate);
       if(!Number.isFinite(destinationSum)||destinationSum<=0)throw Error('После обмена сумма слишком мала или некорректна. Проверь сумму и курс.');
     }
     if(cross||currencies.from!==DB.settings.cur){
       exchange={from:inputSum,to:destinationSum};
-      sum=currencies.from===DB.settings.cur?inputSum:currencies.to===DB.settings.cur?destinationSum:Math.round(inputSum*rateOf(currencies.from)*100)/100;
+      sum=currencies.from===DB.settings.cur?inputSum:currencies.to===DB.settings.cur?destinationSum:convertEntryAmount(inputSum,rateOf(currencies.from));
     }
   }
   if(!Number.isFinite(sum)||sum<=0)throw Error('Проверь сумму после пересчёта валюты.');
   const prevRecord=editingId?DB.txs.find(t=>t.id===editingId):null;
   if(editingId&&!prevRecord)throw Error('Запись больше не найдена.');
+  if(fx&&prevRecord?.fx?.cur===fx.cur&&prevRecord.fx.sum===fx.sum&&prevRecord.fx.rate===fx.rate)sum=prevRecord.sum;
   const rec = { ...prevRecord,id: editingId || uid(), type:expressName(), sum, cat:formCat||expressLabel(), note: $('note').value.trim(), date };
   for(const key of ['fx','exchange','accountAmount','src','dst','acc','to','planId','planMonth'])delete rec[key];
   if (fx) rec.fx = fx;
