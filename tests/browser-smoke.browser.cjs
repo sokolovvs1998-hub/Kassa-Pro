@@ -1522,3 +1522,45 @@ test('Chromium cached app opens, records and edits expenses completely offline',
   assert.deepEqual(await page.evaluate(()=>({count:DB.txs.length,cash:everydayMoney()})),{count:1,cash:900});
  }finally{await page.context().setOffline(false);}
 },root,'allow'));
+
+
+test('Deleting and undoing a linked regular payment reopens and completes the original occurrence',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ const result=await page.evaluate(()=>{
+  const today=proISO(new Date()),month=today.slice(0,7);
+  DB.accounts=[];DB.txs=[{id:'payment',type:'exp',sum:100,date:today,cat:'Другое',note:'Связь (по плану)',planId:'regular',planMonth:month}];
+  DB.plans=[{id:'regular',name:'Связь',type:'exp',day:1,sum:100,lastDone:month},{id:'skipped',name:'Подписка',type:'exp',day:1,sum:50,lastDone:month}];
+  DB.settings.handStart=1000;save();render();
+  const completed=()=>KassaFinance.planOccurrenceDone(DB.plans[0],month,DB.txs,today);
+  const original=completed();
+  deleteTx('payment');const removed={done:completed(),cash:everydayMoney(),skip:DB.plans[1].lastDone===month};
+  $('undoBtn').click();const restored={done:completed(),cash:everydayMoney()};
+  deleteTx('payment');const saved=JSON.parse(storage.read());
+  return {original,removed,restored,persisted:saved.plans[0].lastDone,retainedSkip:saved.plans[1].lastDone===month};
+ });
+ assert.deepEqual(result,{original:true,removed:{done:false,cash:1000,skip:true},restored:{done:true,cash:900},persisted:'',retainedSkip:true});
+}));
+
+test('Regular payment write failure leaves saved and displayed history unchanged; retry and undo are safe',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ const result=await page.evaluate(()=>{
+  const today=proISO(new Date()),month=today.slice(0,7);
+  DB.accounts=[];DB.txs=[];DB.settings.handStart=1000;
+  DB.plans=[{id:'regular',name:'Связь',type:'exp',day:1,sum:100,lastDone:''}];
+  save();render();renderDue();
+  const before=storage.read(),originalSet=Storage.prototype.setItem,originalAlert=window.alert;
+  window.alert=()=>{};
+  let failed;
+  try{
+   Storage.prototype.setItem=function(k,v){if(k===KEY)throw Error('Simulated full disk');return originalSet.call(this,k,v);};
+   $('dueBox').querySelector('.h-due-ok').click();
+   failed=DB.txs.length===0&&DB.plans[0].lastDone===''&&storage.read()===before;
+  }finally{Storage.prototype.setItem=originalSet;window.alert=originalAlert;}
+  $('dueBox').querySelector('.h-due-ok').click();
+  const saved=DB.txs.length===1&&DB.txs[0].planId==='regular'&&KassaFinance.planOccurrenceDone(DB.plans[0],month,DB.txs,today);
+  $('undoBtn').click();
+  const undone=DB.txs.length===0&&!KassaFinance.planOccurrenceDone(DB.plans[0],month,DB.txs,today)&&everydayMoney()===1000;
+  return {failed,saved,undone};
+ });
+ assert.deepEqual(result,{failed:true,saved:true,undone:true});
+}));
