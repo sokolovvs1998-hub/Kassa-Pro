@@ -1667,3 +1667,17 @@ test('Final audit: help describes available PDF reports and scanner fallback nee
  assert.match(result.error,/фотографию или скриншот чека/);
  assert.doesNotMatch(result.error,/Вставь текст QR/);
 }));
+
+
+test('Final audit: contextual help matches forecast horizons and purchase comparison',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ const result=await page.evaluate(()=>({
+  forecast:MINI_HELP.proForecast30,
+  purchase:MINI_HELP.proSimulator,
+  faq:[...document.querySelectorAll('.faq-items details summary')].map(e=>e.textContent.toLowerCase())
+ }));
+ assert.match(result.forecast[1],/7, 30, 60 или 90 дней/);
+ assert.match(result.purchase[1],/трёх вариантов/);
+ assert.ok(result.faq.some(s=>s.includes(result.forecast[3])));
+ assert.ok(result.faq.some(s=>s.includes(result.purchase[3])));
+}));
