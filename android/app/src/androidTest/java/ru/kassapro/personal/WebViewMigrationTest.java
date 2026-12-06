@@ -141,6 +141,27 @@ public class WebViewMigrationTest {
             assertEquals("true",evaluate(scenario,"DB.txs.some(t=>t.id==='fixture-1')"));
         }
     }
+    @Test public void operationDraftAndSavedExpenseSurviveActivityRecreation() throws Exception {
+        seedWebView();
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+            ready(scenario);
+            assertEquals("true",evaluate(scenario,"(function(){clearDraft();openTxSheet(null);setExpressType('exp',true);formSource='';renderAccChips();$('amount').value='125.34';$('note').value='Проверка после перезапуска';$('amount').dispatchEvent(new Event('input',{bubbles:true}));return DB.txs.length===1&&JSON.parse(localStorage.getItem(EXPRESS_DRAFT_KEY)).amount==='125.34';})()"));
+            String before;
+            try(FinanceSnapshotStore persisted=new FinanceSnapshotStore(context)){before=persisted.read(KEY);}
+            scenario.recreate();
+            ready(scenario);
+            assertEquals("true",evaluate(scenario,"(function(){openTxSheet(null);return !$('txDraftBar').hidden&&DB.txs.length===1;})()"));
+            assertEquals("true",evaluate(scenario,"(function(){$('txDraftRestore').click();return $('amount').value==='125.34'&&$('note').value==='Проверка после перезапуска';})()"));
+            try(FinanceSnapshotStore persisted=new FinanceSnapshotStore(context)){assertEquals(before,persisted.read(KEY));}
+            assertEquals("true",evaluate(scenario,"(function(){$('saveBtn').click();return DB.txs.length===2&&DB.txs[1].sum===125.34&&DB.txs[1].type==='exp'&&localStorage.getItem(EXPRESS_DRAFT_KEY)===null;})()"));
+            String committed;
+            try(FinanceSnapshotStore persisted=new FinanceSnapshotStore(context)){committed=persisted.read(KEY);assertNotEquals(before,committed);}
+            scenario.recreate();
+            ready(scenario);
+            assertEquals("true",evaluate(scenario,"DB.txs.length===2&&DB.txs[1].sum===125.34&&DB.txs[1].note==='Проверка после перезапуска'&&localStorage.getItem(EXPRESS_DRAFT_KEY)===null"));
+            try(FinanceSnapshotStore persisted=new FinanceSnapshotStore(context)){assertEquals(committed,persisted.read(KEY));}
+        }
+    }
     @Test public void compactPhotoCommitRestartUndoAndCleanup() throws Exception {
         seedWebView();
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
