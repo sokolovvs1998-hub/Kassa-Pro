@@ -5528,6 +5528,11 @@ async function pdfToText(file){
   }finally{try{await task.destroy();}catch(error){console.warn('PDF cleanup:',error.message);}}
 }
 
+function bankImportAccountAllowed(accountId){
+  if(!accountId)return true;
+  const account=accById(accountId);
+  return !!account&&account.kind==='cash'&&(account.cur||DB.settings.cur)===DB.settings.cur;
+}
 function renderImportReview(found,duplicates,invalid){
   const box=$('bankResult'),possible=bankPending.filter(r=>r.possibleDuplicate).length;
   const stats='<p class="pro-caption">Найдено: '+found+' · Повторы: '+duplicates+(invalid?' · Некорректные строки: '+invalid:'')+'</p>';
@@ -5550,6 +5555,7 @@ $('bankFile').onchange = e => {
   const handle = (text, isPdf) => {
     if(!active())return;
     if(selectedBank!==bankPick||selectedAccount!==bankAccPick){$("bankResult").textContent="Банк или счёт изменился. Выбери файл заново.";return;}
+    if(!bankImportAccountAllowed(selectedAccount)){$('bankResult').textContent='Импорт выписки поддерживается только для счетов в основной валюте. Валютные операции запиши вручную, чтобы сохранить правильные суммы и курс.';return;}
     const p = isPdf ? parseBankText(text) : parseBankCsv(text);
     if (p.err){ $('bankResult').innerHTML = '<div class="plans-empty">⚠️ '+esc(p.err)+'</div>'; return; }
     if (!p.rows.length){ $('bankResult').innerHTML = '<div class="plans-empty">⚠️ Не нашёл операций в файле. Если это PDF-скан (картинка) — прочитать не получится. Попробуй выгрузить CSV, инструкция в FAQ.</div>'; return; }
@@ -5594,6 +5600,7 @@ $('bankFile').onchange = e => {
 };
 $('bankImportBtn').onclick = () => {
   if(!bankPending.length||!proImportTarget||proImportTarget.bank!==bankPick||proImportTarget.account!==bankAccPick){alert('Выбери выписку заново: банк или счёт изменился.');return;}
+  if(!bankImportAccountAllowed(bankAccPick)){alert('Выбранный счёт не подходит для импорта выписки. Выбери счёт в основной валюте.');return;}
   const selected=bankPending.filter(r=>r.selected);if(!selected.length)return;
   if(!confirm('Добавить '+selected.length+' операций? Проверь суммы доходов и расходов перед импортом.'))return;
   const next=JSON.parse(JSON.stringify(DB));
