@@ -1612,6 +1612,48 @@ body.pro-privacy #proScroll .pro-brand{width:100%;justify-content:space-between}
 #proDashboard .sig-pair:has(.long-sum) button{padding:0;border:0}
 #proDashboard .sig-pair:has(.long-sum) span{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
 #proDashboard #hybridHeroAccounts:not(:has(~ #sigPulse)),#proDashboard .hybrid-hero-v2:not(:has(#homeFreeCash)) #hybridHeroAccounts{border:0}
+
+/* Mobile acceptance: names and amounts must fit the row, not just the viewport.
+   Prefer natural wrapping and keep actions separate from text on narrow screens. */
+body :is(.plan,.sub-row,.allocation-row,.bar-top,.yrow,.day-head,.pro-period-meta,.v3-payment,.v3-category-drill,.home-recent-row){min-width:0;max-width:100%;box-sizing:border-box}
+body :is(.plan-info,.sub-info,.plan-name,.plan-sub,.sub-name,.sub-sub,.tx-note,.acc-sub,.home-recent-info,.allocation-row>span,.bar-top>.c,.bar-top>.s,.yrow>b,.yrow>span,.day-head>span,.pro-period-meta>span,.v3-payment>div){min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal}
+body :is(.plan-sum,.sub-sum,.day-head .num,.allocation-row>strong,.bar-top>.s,.yrow>span){min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;text-align:right}
+body .plan{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(0,40%);gap:7px 8px;align-items:center}
+body .plan>.plan-day{grid-column:1;grid-row:1}
+body .plan>.plan-info{grid-column:2;grid-row:1}
+body .plan>.plan-sum{grid-column:3;grid-row:1}
+body .plan>:is(.pro-plan-edit,.h-due-ok){grid-column:2;grid-row:2;justify-self:end;max-width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+body .plan>.tx-del{grid-column:3;grid-row:2;justify-self:end;width:44px;min-height:44px}
+body :is(.bar-top,.allocation-row,.yrow,.sub-row){gap:6px 10px;flex-wrap:wrap;align-items:baseline}
+body :is(.bar-top>.c,.allocation-row>span,.yrow>b,.sub-info){flex:1 1 110px}
+body :is(.bar-top>.s,.allocation-row>strong,.yrow>span,.sub-sum){flex:0 1 auto;max-width:100%;margin-left:auto}
+body .pro-form{grid-template-columns:minmax(0,1fr)}
+body .pro-form>*{min-width:0;max-width:100%;box-sizing:border-box}
+body .pro-period-meta{flex-wrap:wrap}
+body .pro-period-meta>button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+body :is(.proHistoryMeta,#proHistoryMeta,.v3-goal,.pro-caption,.plan-sub,.acc-sub,.tx-note){overflow-wrap:anywhere}
+body .pro-flow{grid-template-columns:repeat(2,minmax(0,1fr))}
+body .pro-flow>div{min-width:0}
+body .pro-flow strong{max-width:100%;overflow-wrap:anywhere}
+body.pro-ledger #history .tx{grid-template-columns:32px minmax(0,1fr) minmax(0,40%)}
+body.pro-ledger #history .tx-sum{min-width:0;max-width:100%;grid-column:3}
+body.pro-ledger #history .tx-info{min-width:0}
+@media(max-width:350px){
+ body .plan,body[data-font=xl] .plan{grid-template-columns:40px minmax(0,1fr) 44px}
+ body .plan>.plan-info{grid-column:2/-1}
+ body .plan>.plan-sum{grid-column:2/-1;grid-row:2;text-align:left}
+ body .plan>:is(.pro-plan-edit,.h-due-ok){grid-row:3;justify-self:start}
+ body .plan>.tx-del{grid-row:3}
+ body.pro-ledger #history .tx{grid-template-columns:32px minmax(0,1fr)}
+ body.pro-ledger #history .tx-sum{grid-column:2;text-align:left}
+}
+body[data-font=xl] .plan{grid-template-columns:40px minmax(0,1fr) 44px}
+body[data-font=xl] .plan>.plan-info{grid-column:2/-1}
+body[data-font=xl] .plan>.plan-sum{grid-column:2/-1;grid-row:2;text-align:left}
+body[data-font=xl] .plan>:is(.pro-plan-edit,.h-due-ok){grid-row:3;justify-self:start}
+body[data-font=xl] .plan>.tx-del{grid-row:3}
+body[data-font=xl].pro-ledger #history .tx{grid-template-columns:32px minmax(0,1fr)}
+body[data-font=xl].pro-ledger #history .tx-sum{grid-column:2;text-align:left}
 </style>
 </head>
 <body>
