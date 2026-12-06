@@ -1635,3 +1635,15 @@ test('Account and month balances use the same half-cent conversion for positive 
  });
  assert.deepEqual(result,[[80.09,80.09],[-80.09,-80.09]]);
 }));
+
+
+test('Final audit: fractional cash balances agree across wallet, accounts and selected month',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ const result=await page.evaluate(()=>{
+  DB.txs=[];DB.settings.cur='₽';DB.settings.handStart=0.1;
+  DB.accounts=[{id:'a',kind:'cash',cur:'₽',start:0.2},{id:'b',kind:'cash',cur:'₽',start:0.3}];
+  const now=new Date(),month=proMonthBalances(now.getFullYear(),now.getMonth(),now);
+  return [everydayMoney(),handTotal(),month.liquid].map(n=>Math.round(n*100));
+ });
+ assert.deepEqual(result,[60,60,60]);
+}));
