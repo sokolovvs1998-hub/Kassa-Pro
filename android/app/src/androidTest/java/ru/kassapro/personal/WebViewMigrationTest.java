@@ -141,6 +141,24 @@ public class WebViewMigrationTest {
             assertEquals("true",evaluate(scenario,"DB.txs.some(t=>t.id==='fixture-1')"));
         }
     }
+    @Test public void intentionalScreenshotsAllowedWithoutChangingSecuritySettings() throws Exception {
+        seedWebView();
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+            ready(scenario);
+            String securityBefore=evaluate(scenario,"KassaAndroid.securityEnabled()");
+            String before;
+            try(FinanceSnapshotStore persisted=new FinanceSnapshotStore(context)){before=persisted.read(KEY);}
+            scenario.onActivity(activity->assertEquals(0,activity.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE));
+            android.graphics.Bitmap capture=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+            assertNotNull("Android screenshot capture failed",capture);
+            assertTrue(capture.getWidth()>0&&capture.getHeight()>0);
+            capture.recycle();
+            scenario.recreate();ready(scenario);
+            scenario.onActivity(activity->assertEquals(0,activity.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE));
+            assertEquals(securityBefore,evaluate(scenario,"KassaAndroid.securityEnabled()"));
+            try(FinanceSnapshotStore persisted=new FinanceSnapshotStore(context)){assertEquals(before,persisted.read(KEY));}
+        }
+    }
     @Test public void operationDraftAndSavedExpenseSurviveActivityRecreation() throws Exception {
         seedWebView();
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
