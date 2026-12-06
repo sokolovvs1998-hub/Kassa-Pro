@@ -146,3 +146,19 @@ test('detached adapter adopts exact compact commit and preserves recovery withou
   assert.equal(next.txs[0].smartScan.photo,photo);
   assert.equal(a.read(),before);
 });
+
+
+for(const detached of [false,true])test((detached?'detached':'legacy')+' failed native write is not falsely reported as a stale database',()=>{
+  const db={txs:[],settings:{cur:'₽'}},f=fixture({[key]:JSON.stringify(db)});
+  if(detached)f.native.compareAndSetDetached=(scope,expected,next)=>f.native.compareAndSet(scope,expected,next)?next:null;
+  const s=createStorage(f.legacy,f.native,key),adapter=createStorageAdapter(s,key);
+  const next={txs:[{id:'new',date:'2026-12-06',type:'inc',sum:10}],settings:{cur:'₽'}};
+  const old=f.db.get(key),write=f.native.compareAndSet;
+  f.native.compareAndSet=()=>false;
+  assert.throws(()=>adapter.save(next),e=>e.code==='STORAGE_WRITE_FAILED'&&/свободное место/.test(e.message));
+  assert.equal(f.db.get(key),old);assert.equal(adapter.isCurrent(),true);
+  f.native.compareAndSet=write;adapter.save(next);assert.equal(JSON.parse(adapter.read()).txs.length,1);
+  f.native.compareAndSet=(scope,expected,raw)=>{f.db.set(scope,JSON.stringify({[key]:JSON.stringify({txs:[],settings:{cur:'₽',external:true}})}));return false;};
+  assert.throws(()=>adapter.save(db),e=>e.code==='STALE_STORAGE');
+  assert.equal(JSON.parse(adapter.read()).settings.external,true);
+});
