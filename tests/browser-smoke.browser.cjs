@@ -1564,3 +1564,36 @@ test('Regular payment write failure leaves saved and displayed history unchanged
  });
  assert.deepEqual(result,{failed:true,saved:true,undone:true});
 }));
+
+
+for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390]])test(name+' factual dashboard, text summary, PDF and CSV agree on dated and split operations',async()=>withPage(engine,width,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ const result=await page.evaluate(()=>{
+  const now=new Date(),today=proISO(now),future=proISO(new Date(now.getFullYear(),now.getMonth()+1,15));
+  DB.settings.cur='₽';DB.settings.rates={'$':90,'€':100};DB.settings.handStart=1000;DB.settings.proReserve=0;DB.settings.proCreditLines=[];DB.plans=[];DB.budgets={};
+  DB.accounts=[{id:'card',kind:'cash',name:'Карта',cur:'₽',start:9000},{id:'fx',kind:'cash',name:'Доллары',cur:'$',start:100},{id:'safe',kind:'sav',name:'Резерв',cur:'₽',start:5000}];
+  DB.txs=[
+   {id:'income',type:'inc',sum:4000,date:today,cat:'Зарплата',dst:'card'},
+   {id:'split',type:'exp',sum:123.45,date:today,src:'card',cat:'Еда',split:[{cat:'Еда',sum:100},{cat:'Дом',sum:23.45}]},
+   {id:'exchange',type:'move',sum:950,date:today,acc:'fx',to:'card',exchange:{from:10,to:950}},
+   {id:'future',type:'exp',sum:99999,date:future,cat:'Будущий расход',src:'card'}
+  ];
+  viewYear=now.getFullYear();viewMonth=now.getMonth();save();render();
+  const before=storage.read(),summary=buildAiReport(),pdf=KassaFinance.financialReport(DB,'month',today.slice(0,7),today).html;
+  const rows=[];const original=download;try{download=(name,content)=>rows.push(content);exportTransactions(DB.txs,'audit.csv');}finally{download=original;}
+  return {cash:everydayMoney(),shown:$('homeAvailable').textContent,summary,pdf,csv:rows[0],unchanged:storage.read()===before};
+ });
+ const compact=s=>s.replace(/[\u00a0\u202f]/g,' ');
+ assert.equal(result.cash,14826.55);
+ assert.match(compact(result.shown),/14 826,55/);
+ assert.match(compact(result.summary),/Свободные деньги: 14 826,55 ₽/);
+ assert.match(compact(result.summary),/Счёт «Карта»: 13 826,55 ₽/);
+ assert.match(compact(result.summary),/расходы 123,45 ₽/);
+ assert.match(compact(result.summary),/Будущие записи \(не входят в реальные итоги\): доходы 0 ₽, расходы 99 999 ₽/);
+ assert.match(compact(result.pdf),/123,45 ₽/);
+ assert.doesNotMatch(result.pdf,/Будущий расход/);
+ assert.match(compact(result.csv),/10 \$ → 950 ₽/);
+ assert.match(compact(result.csv),/Еда: 100 ₽; Дом: 23,45 ₽/);
+ assert.match(result.csv,/Запланировано/);
+ assert.equal(result.unchanged,true);
+}));
