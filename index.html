@@ -1540,8 +1540,8 @@ body[data-font=small]{--sig-size:13px}
 body[data-font=large]{--sig-size:16px}
 body[data-font=xl]{--sig-size:18px}
 body.pro-home #proDashboard .pro-hero.hybrid-hero-v2{
- background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='.68' y2='.6'%3E%3Cstop stop-color='%23a99bf4' stop-opacity='.7'/%3E%3Cstop offset='1' stop-color='%237862cb' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x2='0' y2='1'%3E%3Cstop stop-color='%23a99bf4' stop-opacity='.62'/%3E%3Cstop offset='1' stop-color='%23a99bf4' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23a)' stroke='url(%23b)' stroke-width='.7' d='M178 -2 L125 58 Q105 83 143 118 H202 V-2Z'/%3E%3Cpath fill='url(%23b)' opacity='.21' d='M62 95L146 -2H78Z'/%3E%3C/svg%3E") right top/min(54%,260px) auto no-repeat,radial-gradient(80% 48% at 84% -12%,#574785,transparent),linear-gradient(158deg,#28283e,#1e1e30 72%,#2b2842);
- border:1px solid #ffffff20;border-radius:var(--sig-radius);padding:14px 17px 4px;color:white;font:500 var(--sig-size)/1.35 system-ui;overflow-wrap:anywhere
+ background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='.68' y2='.6'%3E%3Cstop stop-color='%23a99bf4' stop-opacity='.7'/%3E%3Cstop offset='1' stop-color='%237862cb' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x2='0' y2='1'%3E%3Cstop stop-color='%23a99bf4' stop-opacity='.62'/%3E%3Cstop offset='1' stop-color='%23a99bf4' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23a)' stroke='url(%23b)' stroke-width='.7' d='M178 -2 L125 58 Q105 83 143 118 H202 V-2Z'/%3E%3Cpath fill='url(%23b)' opacity='.21' d='M62 95L146 -2H78Z'/%3E%3C/svg%3E") right top/min(54%,260px) auto no-repeat,radial-gradient(80% 48% at 84% -12%,#574785,transparent),linear-gradient(158deg,#28283ef5,#1e1e30ee 72%,#2b2842f5);background-color:var(--kassa-hero,var(--sig-base));
+ border:1px solid #ffffff20;border-radius:var(--radius,var(--sig-radius));padding:14px 17px 4px;color:white;font:500 var(--sig-size)/1.35 system-ui;overflow-wrap:anywhere
 }
 #proDashboard .hybrid-hero-v2 button:not(.mini-help-button){background:none;border:0;margin:0;padding:0;min-width:0;max-width:100%;min-height:44px;text-align:left;color:var(--sig-muted);font:inherit;white-space:normal;overflow-wrap:anywhere;box-shadow:none;cursor:pointer}
 #proDashboard .hybrid-hero-v2 strong{display:block;color:white;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;line-height:1.2;letter-spacing:-.02em}
@@ -2949,7 +2949,7 @@ function renderProDashboard(inc,exp){
     setup:['Нужно настроить бюджет','В прогнозе на 30 дней нет поступлений. Добавьте доходы и платежи.']
   };
   const icon=path=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>';
-  const money=(n,id='')=>'<strong '+(id?'id="'+id+'"':'')+' class="num pro-sensitive'+(fmt(n).length>14?' long-sum':'')+'">'+esc(fmt(n).replace(/[\u00a0\u202f](?=\d)/g,' '))+'</strong>';
+  const money=(n,id='')=>{const formatted=fmt(n);return '<strong '+(id?'id="'+id+'"':'')+' class="num pro-sensitive'+(formatted.length>14?' long-sum':'')+'">'+esc(formatted.replace(/[\u00a0\u202f](?=\d)/g,' '))+'</strong>';};
   const heroAccounts='<button id="hybridHeroAccounts"><span>'+esc(heroPlan?'Общий остаток':heroLabel)+'</span>'+money(liquid,'homeAvailable')+'</button>';
   const parts={
     payments:['Платежи',a.payments,p.obligations,'Обязательства до поступления включительно.','Ближайшие платежи'],
