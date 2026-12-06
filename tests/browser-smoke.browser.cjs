@@ -1681,3 +1681,72 @@ test('Final audit: contextual help matches forecast horizons and purchase compar
  assert.ok(result.faq.some(s=>s.includes(result.forecast[3])));
  assert.ok(result.faq.some(s=>s.includes(result.purchase[3])));
 }));
+
+
+test('Final stress: 50000 mixed dated transactions agree with an independent integer-cent ledger',async()=>withPage(chromium,412,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ const result=await page.evaluate(()=>{
+  const now=new Date(),today=proISO(now),future=proISO(new Date(now.getFullYear(),now.getMonth()+1,10));
+  DB.settings.cur='₽';DB.settings.handStart=1000000;DB.plans=[];
+  DB.accounts=[{id:'card',kind:'cash',name:'Карта',cur:'₽',start:1000000},{id:'safe',kind:'sav',name:'Копилка',cur:'₽',start:1000000}];
+  const oracle=[100000000,100000000,100000000],forecast=oracle.slice();
+  DB.txs=Array.from({length:50000},(_,i)=>{
+   const cents=i%997+1,sum=cents/100,date=i%5===0?future:today;
+   let t={id:'stress-'+i,date,sum,cat:'Тест'},delta;
+   switch(i%8){
+    case 0:t.type='inc';delta=[cents,0,0];break;
+    case 1:t.type='exp';delta=[-cents,0,0];break;
+    case 2:t.type='inc';t.dst='card';delta=[0,cents,0];break;
+    case 3:t.type='exp';t.src='card';delta=[0,-cents,0];break;
+    case 4:t.type='save';t.src='card';t.acc='safe';delta=[0,-cents,cents];break;
+    case 5:t.type='take';t.dst='card';t.acc='safe';delta=[0,cents,-cents];break;
+    case 6:t.type='save';t.acc='safe';delta=[-cents,0,cents];break;
+    default:t.type='take';t.acc='safe';delta=[cents,0,-cents];
+   }
+   for(let j=0;j<3;j++){forecast[j]+=delta[j];if(date===today)oracle[j]+=delta[j];}
+   return t;
+  });
+  const before=JSON.stringify(DB.txs),start=performance.now();
+  const actual=proMonthBalances(now.getFullYear(),now.getMonth(),now);
+  const next=proMonthBalances(now.getFullYear(),now.getMonth()+1,now);
+  const cents=n=>Math.round(n*100);
+  return {actual:[walletBalance(),accBalanceCur(DB.accounts[0]),accBalanceCur(DB.accounts[1]),actual.everyday,actual.liquid,actual.saved].map(cents),
+   expected:[...oracle,oracle[0]+oracle[1],oracle[0]+oracle[1],oracle[2]],
+   future:[next.everyday,next.liquid,next.saved].map(cents),expectedFuture:[forecast[0]+forecast[1],forecast[0]+forecast[1],forecast[2]],
+   intact:before===JSON.stringify(DB.txs),ms:performance.now()-start};
+ });
+ console.log('Final mixed ledger 50000 operations ms='+result.ms.toFixed(1));
+ assert.deepEqual(result.actual,result.expected);
+ assert.deepEqual(result.future,result.expectedFuture);
+ assert.equal(result.intact,true);
+}));
+
+for(const [name,engine,width] of [['Chromium',chromium,412],['WebKit',webkit,390]])test(name+' final stress: repeat navigation, month controls and cancel entry without changing financial records',async()=>withPage(engine,width,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ const snapshot=()=>page.evaluate(()=>JSON.stringify([DB.txs,DB.accounts,DB.plans]));
+ const before=await snapshot();
+ const tabs=[['tabMonth','#proDashboard'],['tabHistory','#history'],['tabAccounts','#capList'],['tabYear','#yearCats'],['tabCap','#proPlanNav'],['tabSet','#moreMenu']];
+ for(let round=0;round<3;round++){
+  for(const [tab,target] of tabs){
+   await page.locator('#'+tab).click();await page.locator(target).waitFor({state:'visible'});
+   assert.equal(await page.locator('#errBanner').isVisible(),false);
+  }
+  await page.locator('#tabMonth').click();
+  const month=await page.locator('#monthName').textContent();
+  await page.locator('#nextM').click();
+  assert.notEqual(await page.locator('#monthName').textContent(),month);
+  await page.locator('#prevM').click();
+  assert.equal(await page.locator('#monthName').textContent(),month);
+  await page.locator('#hybridAdd').click();
+  await page.locator('#sheetWrap').waitFor({state:'visible'});
+  await page.locator('#sheetWrap [data-help="adaptiveEntry"]').click();
+  await page.locator('#miniHelpWrap').waitFor({state:'visible'});
+  assert.ok((await page.locator('#miniHelpText').textContent()).trim().length>20);
+  await page.locator('#miniHelpClose').click();
+  await page.locator('#expressClose').click();
+  await page.locator('#sheetWrap').waitFor({state:'hidden'});
+  assert.equal(await snapshot(),before);
+ }
+ await page.reload();
+ assert.equal(await snapshot(),before);
+}));
