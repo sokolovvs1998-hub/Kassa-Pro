@@ -1486,3 +1486,17 @@ test('Backup validation rejects corrupted dates, duplicate IDs, broken account l
  });
  assert.deepEqual(result,{rejects:Array(8).fill(true),unchanged:true,valid:12.5});
 }));
+
+test('Financial help and risk messages match actual cash terminology',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ const result=await page.evaluate(()=>{
+  const risk=hybridRiskStatus({gap:{date:'2027-01-02'}}),reserve=hybridRiskStatus({reserveBreach:{date:'2027-01-02'}}),help=MINI_HELP.dashboardHero[1];
+  return {risk:risk.querySelector('strong').textContent,reserve:reserve.querySelector('strong').textContent,help,example:MINI_HELP.dashboardHero[2]};
+ });
+ assert.equal(result.risk,'Денег может не хватить');
+ assert.equal(result.reserve,'Может понадобиться резерв');
+ assert.match(result.help,/Свободные деньги/);
+ assert.match(result.help,/основной валюте/);
+ assert.match(result.help,/иностранная валюта считаются отдельно/);
+ assert.match(result.example,/12 000 ₽/);
+}));
