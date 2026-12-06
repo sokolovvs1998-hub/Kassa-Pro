@@ -4992,11 +4992,16 @@ $('exportBtn').onclick=async()=>{
 
 function exportTransactions(txs,filename){
   const types={adjust:'Корректировка',inc:'Доход',exp:'Расход',save:'В накопления',take:'Из накоплений',invest:'В инвестиции',divest:'Из инвестиций',move:'Перевод'};
-  const rows=[['Дата','Тип','Категория','Счёт','Сумма','Валюта операции','Банк','Заметка']];
+  const today=proISO(new Date()),cur=DB.settings.cur;
+  const rows=[['Дата','Тип','Категория','Счёт','Сумма','Валюта операции','Банк','Заметка','Основная валюта','Статус','Распределение по категориям']];
+  const name=id=>id?(accById(id)?.name||'Счёт не найден'):'Наличные';
+  const currency=id=>accById(id)?.cur||cur;
   [...txs].sort((a,b)=>a.date.localeCompare(b.date)||String(a.id).localeCompare(String(b.id))).forEach(t=>{
-    const a=accById(t.acc||t.src||t.dst);
-    const account=t.type==='move'?(a?a.name:'?')+' → '+(accById(t.to)?.name||'?'):(a?a.name:'На руках');
-    rows.push([t.date,types[t.type]||t.type,KIND_OF[t.type]?'—':t.cat,account,t.delta<0?-t.sum:t.sum,t.type==='adjust'?fmtC(t.delta,t.currency):t.fx?(String(t.fx.sum).replace('.',',')+' '+t.fx.cur+' по '+String(t.fx.rate).replace('.',',')):'—',t.bank||'—',t.note||'']);
+    const route=t.type==='move'?[t.acc,t.to]:['save','invest'].includes(t.type)?[t.src,t.acc]:['take','divest'].includes(t.type)?[t.acc,t.dst]:null;
+    const account=route?route.map(name).join(' → '):name(t.acc||t.src||t.dst);
+    const original=t.type==='adjust'?fmtC(t.delta,t.currency):t.exchange&&route?fmtC(t.exchange.from,currency(route[0]))+' → '+fmtC(t.exchange.to,currency(route[1])):t.fx?fmtC(t.fx.sum,t.fx.cur)+'; курс '+t.fx.rate:t.accountAmount?fmtC(t.accountAmount.sum,t.accountAmount.cur):fmtC(t.sum,cur);
+    const split=t.split?.map(p=>p.cat+': '+fmtC(p.sum,cur)).join('; ')||'';
+    rows.push([t.date,types[t.type]||t.type,KIND_OF[t.type]?'—':t.split?t.split.map(p=>p.cat).join(' + '):t.cat,account,t.delta<0?-t.sum:t.sum,original,t.bank||'—',t.note||'',cur,t.date>today?'Запланировано':'Записано',split]);
   });
   download(filename,KassaFinance.encodeCsv(rows),'text/csv;charset=utf-8');
 }
@@ -5019,7 +5024,7 @@ function restoreSummary(db){
 function reviewBackup(name,next){
   const dialog=$('restoreReview'),rows=$('restoreReviewRows');
   const current=restoreSummary(DB),incoming=restoreSummary(next);
-  const labels=['Операции','Счета','Регулярные платежи','Месяцы с операциями','Период','Доходы','Расходы'];
+  const labels=['Операции','Счета','Регулярные платежи','Месяцы с операциями','Период','Доходы (все записи)','Расходы (все записи)'];
   $('restoreReviewFile').textContent=name;
   rows.replaceChildren();
   labels.forEach((label,i)=>{
@@ -5068,40 +5073,44 @@ function buildAiReport(){
   const now = new Date();
   const cur = DB.settings.cur;
   const L = [];
-  L.push('Финансовая сводка за последние месяцы. Валюта: '+cur+').');
+  L.push('Финансовая сводка по состоянию на '+proISO(now)+'. Основная валюта: '+cur+'.');
   L.push('');
   // 3 месяца динамики
   let y = now.getFullYear(), m = now.getMonth();
   for (let k=0; k<3; k++){
-    const tx = monthTx(y,m);
+    const tx = monthTx(y,m).filter(t=>t.date<=proISO(now));
     const inc = tx.filter(t=>t.type==='inc').reduce((s,t)=>s+t.sum,0);
     const exp = tx.filter(t=>t.type==='exp').reduce((s,t)=>s+t.sum,0);
     const put = putOf(tx);
-    if (tx.length) L.push(MONTHS[m]+' '+y+': доходы '+Math.round(inc)+', расходы '+Math.round(exp)+', отложено '+Math.round(put));
+    if (tx.length) L.push(MONTHS[m]+' '+y+': доходы '+fmt(inc)+', расходы '+fmt(exp)+', отложено '+fmt(put));
     m--; if (m<0){ m=11; y--; }
   }
   // категории текущего месяца
-  const spent = {};
-  KassaFinance.categoryRows(monthTx(now.getFullYear(), now.getMonth())).filter(t=>t.type==='exp').forEach(t=>spent[t.cat]=(spent[t.cat]||0)+t.sum);
+  const spent = Object.create(null);
+  KassaFinance.categoryRows(monthTx(now.getFullYear(), now.getMonth()).filter(t=>t.date<=proISO(now))).filter(t=>t.type==='exp').forEach(t=>{const cat=t.cat||'Без категории';spent[cat]=(spent[cat]||0)+t.sum;});
   const cats = Object.entries(spent).sort((a,b)=>b[1]-a[1]);
   if (cats.length){
     L.push('');
-    L.push('Траты этого месяца по категориям: ' + cats.map(([c,s])=>c+' '+Math.round(s)).join(', '));
+    L.push('Траты этого месяца по категориям: ' + cats.map(([c,s])=>c+' '+fmt(s)).join(', '));
   }
   // лимиты
   const lims = Object.entries(DB.budgets);
   if (lims.length) L.push('Мои лимиты: ' + lims.map(([c,s])=>c+' '+Math.round(s)).join(', '));
   // счета
   L.push('');
-  L.push('На руках всего: ' + Math.round(handTotal()));
+  L.push('Свободные деньги: '+fmt(everydayMoney()));
+  L.push('Наличные: '+fmt(walletBalance()));
   DB.accounts.forEach(a => {
     const c = a.cur||cur;
-    const bal = Math.round(accBalanceCur(a));
-    let line = (a.kind==='sav'?'Копилка':'Инвестиции')+' «'+a.name+'»: '+bal+' '+c;
+    const bal = accBalanceCur(a);
+    let line = ({cash:'Счёт',sav:'Копилка',inv:'Инвестиции'})[a.kind]+' «'+a.name+'»: '+fmtC(bal,c);
     if (a.kind==='sav' && a.goal>0) line += ' (цель '+Math.round(a.goal)+' '+c+')';
     if (a.kind==='inv' && KassaFinance.hasInvestmentValue(a)) line += ' (сейчас стоит '+Math.round(a.value)+' '+c+')';
     L.push(line);
   });
+  // Future entries are not actual income or spending.
+  const future=DB.txs.filter(t=>t.date>proISO(now)),futureInc=future.filter(t=>t.type==='inc').reduce((n,t)=>n+t.sum,0),futureExp=future.filter(t=>t.type==='exp').reduce((n,t)=>n+t.sum,0);
+  if(future.length)L.push('Будущие записи (не входят в реальные итоги): доходы '+fmt(futureInc)+', расходы '+fmt(futureExp));
   // планы
   if (DB.plans.length){
     L.push('');
