@@ -1596,6 +1596,15 @@ body.pro-privacy #screenPrivacy{display:flex!important}
 body.pro-privacy #privacyCurtain{display:block;position:fixed;top:24%;left:6%;width:88%;padding:25px;background:var(--sig-base);color:white;border-radius:20px;text-align:center;z-index:10}
 #proDashboard .sig-bar button{z-index:1}
 #proDashboard #homeFreeCash{font-weight:750}
+/* Actual money is the primary amount. Planned availability stays a separate secondary figure. */
+#proDashboard .hybrid-hero-v2 #hybridHeroAccounts.sig-actual{display:block;width:100%;border:0;padding:0 32px 0 0;margin:0;text-align:left;color:white;font-weight:600}
+#hybridHeroAccounts.sig-actual>span{display:block;border-left:3px solid var(--sig-free);padding-left:10px}
+#proDashboard .hybrid-hero-v2 #hybridHeroAccounts.sig-actual #homeAvailable{font-size:clamp(31px,2.72em,11vw);font-weight:750;line-height:1.2;margin:5px 0 2px;width:100%}
+#proDashboard .hybrid-hero-v2 #hybridHeroAccounts.sig-actual #homeAvailable.long-sum{font-size:clamp(18px,5.5vw,30px)}
+#proDashboard #hybridHeroPlan.sig-planned{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:5px 10px;border-top:1px solid var(--sig-line);margin-top:10px;padding-top:7px}
+#proDashboard #hybridHeroPlan.sig-planned>span{border:0;margin:0;padding:0;flex:1 1 120px;font-size:.92em;color:var(--sig-muted)}
+#proDashboard #hybridHeroPlan.sig-planned #homeFreeCash{font-size:1.36em;margin:0;text-align:right}
+.sig-cash-caption{margin:2px 0 8px;overflow-wrap:anywhere}.sig-future-totals{border-top:1px solid var(--line);padding-top:4px}
 body.pro-privacy #proScroll header,body.pro-privacy #proScroll .pro-brand{display:flex!important}
 body.pro-privacy #proScroll .pro-brand{width:100%;justify-content:space-between}
 #proDashboard :is(#homeFreeCash,#homeDailyBudget,#homeAvailable).long-sum{font-size:clamp(18px,5.5vw,30px)}
@@ -1968,7 +1977,7 @@ body.pro-privacy #proScroll .pro-brand{width:100%;justify-content:space-between}
 <details><summary>Чем отличаются простой и расширенный режимы?</summary><div><p>В простом режиме остаются базовые операции, счета, платежи и обзор денег. В расширенном доступны дополнительные виджеты и инструменты. Переключение не удаляет данные. Режим и видимость карточек меняются в настройках.</p><button class="pro-link" type="button" data-faq-go="appearance">Открыть раздел →</button></div></details>
 <details><summary>Как освоить приложение без риска?</summary><div><p>В «Настройки → Справка и деморежим» открой демобазу. В ней вымышленные счета, кредиты и история. Можно свободно менять настройки и операции. Кнопка обновления демоданных заменяет только эту отдельную базу. Для проверки новых экранов после смены месяца обнови демо.</p><button class="pro-link" type="button" data-faq-go="help">Открыть раздел →</button></div></details>
 <details><summary>Как настроить виджеты и внешний вид?</summary><div><p>Нажми «Виджеты» на главной или «Настроить виджеты» в планах. В одном окне переключай видимость и перетаскивай карточки за ручку слева. Можно нажать на ручку и выбрать позицию. В планах можно настроить все 12 карточек вместе или по подразделам. Скрытие не удаляет данные; настройки простого и расширенного режима независимы. Стандартные настройки можно вернуть кнопкой сброса. В «Оформление и режим» есть размер шрифта, палитра и приватность; тема переключается в шапке. На главной значок глаза быстро скрывает суммы.</p><button class="pro-link" type="button" data-faq-go="widgets">Открыть раздел →</button></div></details>
-<details><summary>Что означают суммы на главной?</summary><div><p>«Общий остаток» — деньги в кошельке и на счетах, без копилок и инвестиций. «Свободные деньги» — сколько останется до ближайшего дохода после запланированных платежей и резерва. Чистый капитал вынесен в отдельную карточку. Фактические доходы и расходы на главной относятся к выбранному месяцу и не включают будущие записи. Не путай сумму поступлений за месяц с остатком денег.</p><button class="pro-link" type="button" data-faq-go="home">Открыть раздел →</button></div></details></section><h4 class="faq-group">Операции</h4><section class="faq-items" data-faq-group="1">
+<details><summary>Что означают суммы на главной?</summary><div><p>«Свободные деньги» — наличные и деньги на обычных счетах в основной валюте на сегодня, без копилок, инвестиций и другой валюты. «После платежей и резерва» — сколько останется до ближайшего дохода. В будущих месяцах остаток рассчитан по уже записанным операциям на конец выбранного месяца. Чистый капитал вынесен в отдельную карточку. Фактические доходы и расходы на главной относятся к выбранному месяцу и не включают будущие записи. Не путай сумму поступлений за месяц с остатком денег.</p><button class="pro-link" type="button" data-faq-go="home">Открыть раздел →</button></div></details></section><h4 class="faq-group">Операции</h4><section class="faq-items" data-faq-group="1">
 <details><summary>Как быстро записать операцию?</summary><div><p>Нажми «Записать операцию», выбери один из шести типов, введи сумму и проверь краткое резюме. Для привычной операции приложение предложит последний успешно использованный или заданный по умолчанию счёт, а категории расположит по частоте; звёздочкой можно закрепить важные варианты. Дата всегда выбирается как сегодня, вчера или через календарь. «＋ Ещё» сохраняет запись и оставляет форму открытой для следующей. Закрытая незавершённая форма сохраняется только как черновик ввода и восстанавливается по отдельной кнопке — финансовая операция без подтверждения не создаётся. Сразу после записи доступна безопасная отмена.</p><button class="pro-link" type="button" data-faq-go="home">Открыть раздел →</button></div></details>
 <details><summary>Как исправить или удалить операцию?</summary><div><p>Открой историю, найди запись по дате, категории или тексту, нажми на неё и сохрани изменения. При удалении проверь выбранную запись; кратковременно доступна отмена. Если нужно вернуть более старое состояние, используй страховочные копии. Объединённый банковский перевод сначала разъединяется.</p><button class="pro-link" type="button" data-faq-go="history">Открыть раздел →</button></div></details>
 <details><summary>Чем перевод отличается от расхода?</summary><div><p>Перемещение собственных денег между картами или копилками не является новым доходом или расходом. Например, перевод 5 000 ₽ с карты в копилку уменьшает доступные деньги и увеличивает накопления, но сам по себе не уменьшает капитал. Выбери подходящий тип движения в форме операции.</p><button class="pro-link" type="button" data-faq-go="home">Открыть раздел →</button></div></details>
@@ -2327,6 +2336,13 @@ const kindTotal = kind => DB.accounts.filter(a=>a.kind===kind).reduce((s,a)=>s+a
 const walletBalance = () => (DB.settings.handStart||0) + proActualTxs().reduce((s,t)=>s+flow(t),0);
 // «На руках» = кошелёк + все текущие счета/карты
 const handTotal = () => walletBalance() + kindTotal('cash');
+// Everyday money: wallet and current accounts in the selected main currency only.
+// Foreign currency, savings, investments and credit limits remain in capital, not spending cash.
+function everydayMoney(txs=proActualTxs()){
+  const currency=DB.settings.cur;
+  const wallet=(DB.settings.handStart||0)+txs.reduce((n,t)=>n+flow(t),0);
+  return Math.round((wallet+DB.accounts.filter(a=>a.kind==='cash'&&(a.cur||currency)===currency).reduce((n,a)=>n+(a.start||0)+accBalance(a,txs),0))*100)/100;
+}
 // отложено за набор операций (в копилки/инвестиции минус взятое)
 const putOf = list => list.reduce((s,t)=> s + (t.type==='move'?0 : t.type==='save'||t.type==='invest'?t.sum : t.type==='take'||t.type==='divest'?-t.sum : 0), 0);
 
@@ -2530,7 +2546,7 @@ function proActualFutureEvents(today,horizon){
     const day=Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(today.getFullYear(),today.getMonth(),today.getDate()))/86400000);
     const cash=flow(t)+[...new Set([t.src,t.dst,t.acc,t.to])].reduce((v,id)=>{
       const a=accById(id);
-      return a?.kind==='cash'?v+Math.round(KassaFinance.accountDelta(id,[t])*rateOf(a.cur||DB.settings.cur)*100)/100:v;
+      return a?.kind==='cash'&&(a.cur||DB.settings.cur)===DB.settings.cur?v+Math.round(KassaFinance.accountDelta(id,[t])*100)/100:v;
     },0);
     return {day,date:t.date,name:(t.cat||'Операция')+' · уже записано',type:cash<0?'exp':'inc',sum:Math.abs(cash),recorded:true};
   }).filter(e=>e.day<=horizon&&e.sum>0);
@@ -2560,7 +2576,7 @@ function proProjection(horizon=30){
   const days=next?next.day:horizon;
   const obligations=events.filter(e=>e.type==='exp'&&e.day<=days).reduce((s,e)=>s+e.sum,0);
   const reserve=Math.max(0,Number(DB.settings.proReserve)||0);
-  const available=handTotal(), free=available-obligations-reserve;
+  const available=everydayMoney(), free=available-obligations-reserve;
   const points=[{day:0,balance:available},...KassaFinance.forecastCalendar(proISO(today),available,events,horizon)];
   return {events,next,days,obligations,reserve,available,free,daily:KassaFinance.cashNavigator(proISO(today),available,events,reserve,Math.min(90,days)).daily,points};
 }
@@ -2677,7 +2693,7 @@ function renderNavigator(){
     '<label for="navigatorDay">День прогноза</label><input id="navigatorDay" type="range" min="0" max="'+navigatorHorizon+'" value="0" style="width:100%;min-height:44px">'+
     '<div id="navigatorDetail" aria-live="polite"></div>'+
     '<p class="pro-caption">Самый важный день для расчёта лимита — '+labels(model.rows[model.limitingDay])+'.</p>'+
-    '<details><summary>Как рассчитан прогноз</summary><p class="pro-caption">Начальный остаток — кошелёк и денежные счета. Кредитные лимиты, накопления и инвестиции доступны в своих разделах. В прогноз включены регулярные платежи, будущие операции и включённые минимальные платежи по картам. Фактические суммы могут отличаться. Изменить резерв можно в карточке «Бюджет до поступления».</p><p class="pro-caption finance-table-hint">Если таблица шире экрана, листай её в сторону.</p><div class="v3-schedule-scroll finance-table-scroll" role="region" tabindex="0" aria-label="Прогноз по дням, таблица с прокруткой"><table aria-label="Прогноз по дням"><thead><tr><th scope="col">Дата</th><th scope="col">Доходы</th><th scope="col">Расходы</th><th scope="col">Остаток</th></tr></thead><tbody>'+model.rows.map(day=>'<tr><th scope="row">'+labels(day)+'</th>'+[day.income,day.expense,day.balance].map(value=>'<td class="pro-sensitive">'+esc(fmt(value))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></details>';
+    '<details><summary>Как рассчитан прогноз</summary><p class="pro-caption">Начальный остаток — наличные и обычные счета в основной валюте. Счета в другой валюте не включаются. Кредитные лимиты, накопления и инвестиции доступны в своих разделах. В прогноз включены регулярные платежи, будущие операции и включённые минимальные платежи по картам. Фактические суммы могут отличаться. Изменить резерв можно в карточке «Бюджет до поступления».</p><p class="pro-caption finance-table-hint">Если таблица шире экрана, листай её в сторону.</p><div class="v3-schedule-scroll finance-table-scroll" role="region" tabindex="0" aria-label="Прогноз по дням, таблица с прокруткой"><table aria-label="Прогноз по дням"><thead><tr><th scope="col">Дата</th><th scope="col">Доходы</th><th scope="col">Расходы</th><th scope="col">Остаток</th></tr></thead><tbody>'+model.rows.map(day=>'<tr><th scope="row">'+labels(day)+'</th>'+[day.income,day.expense,day.balance].map(value=>'<td class="pro-sensitive">'+esc(fmt(value))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></details>';
   function selectDay(value){
     const day=model.rows[Number(value)];
     $('navigatorPoint').setAttribute('cx',12+day.day/navigatorHorizon*296);
@@ -2806,10 +2822,10 @@ function renderProPlanning(){
 }
 function proMonthBalances(year,month,now=new Date()){
   const chosen=year*12+month,current=now.getFullYear()*12+now.getMonth();
-  const cutoff=chosen<current?proISO(new Date(year,month+1,0)):proISO(now);
+  const cutoff=chosen!==current?proISO(new Date(year,month+1,0)):proISO(now);
   const txs=DB.txs.filter(t=>t.date<=cutoff);
   const total=kind=>DB.accounts.filter(a=>a.kind===kind).reduce((sum,a)=>sum+Math.round(((a.start||0)+accBalance(a,txs))*rateOf(a.cur||DB.settings.cur)*100)/100,0);
-  return {liquid:(DB.settings.handStart||0)+txs.reduce((sum,t)=>sum+flow(t),0)+total('cash'),saved:total('sav'),invested:chosen<current?total('inv'):DB.accounts.filter(a=>a.kind==='inv').reduce((sum,a)=>sum+(KassaFinance.hasInvestmentValue(a)?a.value*rateOf(a.cur||DB.settings.cur):Math.round(((a.start||0)+accBalance(a,txs))*rateOf(a.cur||DB.settings.cur)*100)/100),0),past:chosen<current,future:chosen>current,cutoff};
+  return {everyday:everydayMoney(txs),liquid:(DB.settings.handStart||0)+txs.reduce((sum,t)=>sum+flow(t),0)+total('cash'),saved:total('sav'),invested:chosen<current?total('inv'):DB.accounts.filter(a=>a.kind==='inv').reduce((sum,a)=>sum+(KassaFinance.hasInvestmentValue(a)?a.value*rateOf(a.cur||DB.settings.cur):Math.round(((a.start||0)+accBalance(a,txs))*rateOf(a.cur||DB.settings.cur)*100)/100),0),past:chosen<current,future:chosen>current,cutoff};
 }
 function proTrendData(year,month){
   const actual=proActualTxs();
@@ -2930,6 +2946,7 @@ function renderProDashboard(inc,exp){
   const projection=proProjection();
   const overview=KassaFinance.dashboardOverview(balances,!!DB.settings.proSimple,proDebts(),Array.isArray(DB.settings.proCreditLines)?DB.settings.proCreditLines:[],projection.events);
   const breakdown=KassaFinance.expenseBreakdown(scope);
+  const scheduled=balances.future?KassaFinance.monthSummary(allScope,viewYear,viewMonth):null;
   const recent=[...proActualTxs()].sort((a,b)=>b.date.localeCompare(a.date)||String(b.id).localeCompare(String(a.id))).slice(0,4);
   const budgetPercent=total=>total>0?Math.max(0,Math.min(100,used/total*100)):0;
   const days=new Date(viewYear,viewMonth+1,0).getDate();
@@ -2937,7 +2954,7 @@ function renderProDashboard(inc,exp){
   const limit=Object.entries(DB.budgets).filter(([k,v])=>Number(v)>0);
   const totalLimit=limit.reduce((sum,[k,v])=>sum+Number(v),0), used=KassaFinance.categoryRows(scope).filter(t=>t.type==='exp'&&limit.some(([k])=>k===t.cat)).reduce((sum,t)=>sum+t.sum,0);
   const action=(id,icon,label)=>'<button id="'+id+'">'+proIcon(icon)+label+'</button>';
-  const heroLabel=balances.past?'Расчётный остаток на '+balances.cutoff.slice(8)+'.'+balances.cutoff.slice(5,7):balances.future?'Текущий остаток · не прогноз':'На счетах и в кошельке';
+  const heroLabel=balances.past?'Расчётный остаток на '+balances.cutoff.slice(8)+'.'+balances.cutoff.slice(5,7):balances.future?'Ожидаемый остаток на '+balances.cutoff.slice(8)+'.'+balances.cutoff.slice(5,7):'Свободные деньги';
   const heroPlan=isCurrent&&projection.next;
   const p=projection,a=KassaFinance.cashAllocation(p.available,p.obligations,p.reserve);
   const pulse=KassaFinance.budgetPulse(p,breakdown,DB.budgets);
@@ -2950,11 +2967,12 @@ function renderProDashboard(inc,exp){
   };
   const icon=path=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>';
   const money=(n,id='')=>{const formatted=fmt(n);return '<strong '+(id?'id="'+id+'"':'')+' class="num pro-sensitive'+(formatted.length>14?' long-sum':'')+'">'+esc(formatted.replace(/[\u00a0\u202f](?=\d)/g,' '))+'</strong>';};
-  const heroAccounts='<button id="hybridHeroAccounts"><span>'+esc(heroPlan?'Общий остаток':heroLabel)+'</span>'+money(liquid,'homeAvailable')+'</button>';
+  const heroAccounts='<button id="hybridHeroAccounts" class="sig-actual"><span>'+esc(heroLabel)+'</span>'+money(balances.everyday,'homeAvailable')+'</button>';
+  const cashCaption='<p class="sig-period sig-cash-caption">'+(balances.future?'Прогноз по записанным операциям, без будущих регулярных платежей, которые ещё не записаны.':balances.past?'По записанным операциям на конец месяца.':'На сегодня · наличные и счета в '+esc(DB.settings.cur)+', без накоплений и другой валюты.')+'</p>';
   const parts={
     payments:['Платежи',a.payments,p.obligations,'Платежи, которые нужно сделать до следующего дохода, включая день поступления.','Ближайшие платежи'],
     reserve:['Резерв',a.protectedReserve,p.reserve,'Деньги, которые ты решил отложить на всякий случай.','Настроить резерв'],
-    free:['Свободные деньги',a.free,a.free,'Деньги, которые останутся после запланированных платежей и резерва.','Открыть прогноз']
+    free:['После платежей и резерва',a.free,a.free,'Деньги, которые останутся после запланированных платежей и резерва.','Открыть прогноз']
   };
   const pick=(k,path)=>'<button data-pick="'+k+'">'+icon(path)+'<span>'+parts[k][0]+money(parts[k][2])+'</span></button>';
   const warning=a.shortage>0?'<div class="hybrid-hero-shortage">Не хватает '+esc(fmt(a.shortage))+' на платежи и резерв.'+(heroPlan?' Шкала показывает только те деньги, которые уже есть.':' Доступно '+esc(fmt(a.free))+'.')+'</div>':'';
@@ -2962,13 +2980,13 @@ function renderProDashboard(inc,exp){
   const count=heroPlan?p.next.day+1:0;
   const unit=count>=11&&count<=14?'дней':count%10===1?'день':[2,3,4].includes(count%10)?'дня':'дней';
   const heroForecast=heroPlan?
-    '<button id="hybridHeroPlan" data-pick="free"><span>Свободные деньги</span>'+money(a.free,'homeFreeCash')+'</button>'+
+    heroAccounts+cashCaption+'<button id="hybridHeroPlan" data-pick="free" class="sig-planned"><span>После платежей и резерва</span>'+money(a.free,'homeFreeCash')+'</button>'+
     '<div class="sig-period">До '+esc(period)+' · '+count+' '+unit+'<span class="sig-sr"> включительно, после записанных платежей и резерва</span></div>'+warning+
     '<div class="hybrid-hero-allocation sig-bar" role="group" aria-label="Распределение денег">'+Object.entries(parts).map(([k,[name,n]])=>'<button data-pick="'+k+'" data-allocation="'+k+'" style="width:'+(a.cash?n/a.cash*100:0)+'%" aria-label="'+name+'" tabindex="-1"></button>').join('')+'</div>'+
     '<div class="sig-pair">'+pick('payments','M3 9h18M3 6h18v13H3z')+pick('reserve','M12 2l9 4v5q0 6-9 11-9-5-9-11V6z')+'</div>'+
     '<div id="sigDetail" hidden aria-live="polite"></div>'+
-    '<button id="hybridHeroDaily">'+icon('M4 5h16v16H4zM8 3v4m8-4v4M4 10h16')+'<span>Можно тратить в день'+money(p.daily,'homeDailyBudget')+'</span></button>'+heroAccounts:
-    heroAccounts+(isCurrent?warning+'<p>Добавь ближайший доход, чтобы узнать, сколько денег можно тратить.</p><button id="hybridHeroPlan">Настроить доходы и платежи</button><button id="hybridHeroReserve">Резерв и прогноз</button>':'');
+    '<button id="hybridHeroDaily">'+icon('M4 5h16v16H4zM8 3v4m8-4v4M4 10h16')+'<span>Можно тратить в день'+money(p.daily,'homeDailyBudget')+'</span></button>':
+    heroAccounts+cashCaption+(isCurrent?warning+'<p>Добавь ближайший доход, чтобы узнать, сколько денег можно тратить.</p><button id="hybridHeroPlan">Настроить доходы и платежи</button><button id="hybridHeroReserve">Резерв и прогноз</button>':'');
   const pulseButton=isCurrent?'<button id="sigPulse" data-state="'+pulse+'" aria-expanded="false">'+icon('M2 12h5l3-7 4 14 3-7h5')+messages[pulse][0]+'</button><div id="pulseReason" hidden>'+messages[pulse][1]+'<template><button id="pulseGo">'+(pulse==='over'?'Лимиты категорий':pulse==='setup'?'Настроить план':'Посмотреть прогноз')+'</button></template></div>':'';
   $('proDashboard').innerHTML='<div class="pro-hero hybrid-hero-v2">'+heroForecast+pulseButton+
   (balances.past?'<p class="daily-first-caption hybrid-hero-history">Расчёт на конец месяца. Начальные остатки без даты и текущие курсы могут влиять на сумму.</p>':'')+'</div>'+
@@ -2978,6 +2996,11 @@ function renderProDashboard(inc,exp){
   '<div class="pro-block" id="proCategories"><h3>Куда уходят деньги</h3></div>'+
   '<div class="pro-block" id="proBudget"><h3>Контроль бюджета</h3><div class="pro-row"><span>Расходы в день</span><strong>'+esc(fmt(avg))+'</strong></div><div class="pro-row"><span>Остаток по лимитам</span><strong>'+esc(totalLimit?fmt(totalLimit-used):'Не заданы')+'</strong></div>'+(totalLimit?'<div class="home-budget-meter"><div class="pro-track"><i style="width:'+budgetPercent(totalLimit)+'%;background:var(--'+(used>totalLimit?'exp':'sav')+')"></i></div><p class="pro-caption pro-sensitive">Использовано '+Math.round(used/totalLimit*100)+'% · '+esc(fmt(used))+' из '+esc(fmt(totalLimit))+'</p></div>':'')+'<button class="pro-link" id="proLimits">Настроить лимиты →</button></div>'+
   '<div class="pro-block" id="proRecent"><h3>Последние операции</h3>'+(recent.length?recent.map((t,i)=>'<button type="button" class="home-recent-row" data-recent="'+i+'"><span class="home-recent-icon '+esc(t.type)+'">'+esc(t.type==='inc'?'↗':t.type==='exp'?'↘':'↔')+'</span><span class="home-recent-info"><strong>'+esc(t.note||txLabel(t))+'</strong><small>'+esc(t.date.slice(8,10)+'.'+t.date.slice(5,7)+(t.note?' · '+txLabel(t):''))+'</small></span><b class="pro-sensitive '+esc(t.type)+'">'+esc((t.type==='inc'?'+':t.type==='exp'?'−':'')+fmt(t.sum))+'</b></button>').join(''):'<div class="pro-empty">Совершённых операций пока нет.</div>')+'<button class="pro-link" id="proHistory">Открыть историю →</button></div>';
+  if(scheduled){
+    const planned=document.createElement('div');planned.className='sig-future-totals';
+    planned.innerHTML='<div class="pro-row"><span>Записанные будущие доходы</span><strong class="pro-sensitive">'+esc(fmt(scheduled.income))+'</strong></div><div class="pro-row"><span>Записанные будущие расходы</span><strong class="pro-sensitive">'+esc(fmt(scheduled.expense))+'</strong></div><p class="pro-caption">Это план, а не совершённые операции.</p>';
+    $('proMonthFlow').append(planned);
+  }
   $('proDaily').style.display=isCurrent?'':'none';
   const prev=new Date(viewYear,viewMonth-1,1);
   const comparable=scope;
