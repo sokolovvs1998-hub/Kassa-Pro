@@ -4100,8 +4100,8 @@ function txError(message){$('txFormError').textContent=message;$('txFormError').
 function captureDraft(){return {version:1,mode:expressMode,withdrawType,amount:$('amount').value,note:$('note').value,date:$('date').value,category:formCat,source:formSource,destination:formDestination,currency:formCur,rate:$('rate').value,receiptQr:formReceipt?.qr,smartScan:scanDraft,split:scanParts};}
 function persistDraft(){if(editingId)return;try{const d=captureDraft();if(d.smartScan||d.amount||d.note||d.date!==proISO(new Date()))localStorage.setItem(EXPRESS_DRAFT_KEY,JSON.stringify(d));}catch(e){}}
 function clearDraft(){try{localStorage.removeItem(EXPRESS_DRAFT_KEY);}catch(e){}$('txDraftBar').hidden=true;}
-function closeTxSheet(){
-  persistDraft();
+function closeTxSheet(keepDraft=true){
+  if(keepDraft!==false)persistDraft();
   sheetWrap.classList.remove('open');
   if(txFocus?.isConnected)txFocus.focus({preventScroll:true});
 }
@@ -4334,7 +4334,7 @@ window.proReceiptResult=raw=>{if(typeof raw==='string'&&raw&&$('receiptDialog').
 
 $('txDeleteBtn').onclick = () => {
   if (editingId && confirm('Удалить эту запись?')){
-    if(deleteTx(editingId)){closeTxSheet();clearDraft();}
+    if(deleteTx(editingId))closeTxSheet(false);
   }
 };
 
@@ -4436,10 +4436,10 @@ function saveExpress(){
   learnScan(next,rec);expressPreference(next);if(rec.fx&&!editingId&&rec.date===proISO(new Date()))next.settings.rates[rec.fx.cur]=rec.fx.rate;
   try{storage.save(next);DB=next;storageDirty=false;$('storageWarning').hidden=true;if(!editingId)lastExpressCommit={signature,at:Date.now()};}catch(e){if(e.code==='STALE_STORAGE')storageWarning(e);txError('Запись не сохранена: '+e.message);txSaving=false;$('saveBtn').disabled=false;$('saveMoreBtn').disabled=false;return;}
   // Saving a dated record must not navigate away from the selected period.
-  clearDraft();const added=!editingId;txSaving=false;$('saveBtn').disabled=false;$('saveMoreBtn').disabled=false;render();
+  const added=!editingId;if(added)clearDraft();txSaving=false;$('saveBtn').disabled=false;$('saveMoreBtn').disabled=false;render();
   try{window.KassaAndroid?.savedHaptic?.();}catch{}
   if(saveAndContinue&&added){saveAndContinue=false;editingId=null;formReceipt=null;initScanForm(null);$('amount').value='';$('note').value='';$('date').value=proISO(new Date());formDateChoice='today';setExpressType(expressMode,false);$('amount').blur();showAddedUndo(rec);return;}
-  saveAndContinue=false;closeTxSheet();clearDraft();if(added)showAddedUndo(rec);else showSavedFeedback();
+  saveAndContinue=false;closeTxSheet(false);if(added)showAddedUndo(rec);else showSavedFeedback();
 }
 $('saveBtn').onclick=()=>{saveAndContinue=false;saveExpress();};
 $('saveMoreBtn').onclick=()=>{saveAndContinue=true;saveExpress();};
