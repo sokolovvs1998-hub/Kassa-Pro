@@ -1,0 +1,131 @@
+name: Hybrid web QA
+on:
+  push:
+    branches: ['develop/v3']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hybrid-web-qa
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Finance regression
+        run: node --test tests/*.test.cjs
+      - name: Assemble offline web QA
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/kassa-web/src/finance" "$RUNNER_TEMP/kassa-web/vendor" "$RUNNER_TEMP/pdf"
+          cp index.html manifest.json icon.svg "$RUNNER_TEMP/kassa-web/"
+          cp src/finance/core.js src/finance/sqlite-storage.js "$RUNNER_TEMP/kassa-web/src/finance/"
+          npm ci --prefix scan --ignore-scripts --no-audit --no-fund
+          node scan/bundle.cjs "$RUNNER_TEMP/kassa-web"
+          npm pack pdfjs-dist@3.11.174 --pack-destination "$RUNNER_TEMP/pdf"
+          tar -xzf "$RUNNER_TEMP/pdf/pdfjs-dist-3.11.174.tgz" -C "$RUNNER_TEMP/pdf"
+          cp "$RUNNER_TEMP/pdf/package/build/pdf.min.js" "$RUNNER_TEMP/pdf/package/build/pdf.worker.min.js" "$RUNNER_TEMP/kassa-web/vendor/"
+          cp "$RUNNER_TEMP/pdf/package/LICENSE" "$RUNNER_TEMP/kassa-web/vendor/pdf-LICENSE.txt"
+          python3 - "$RUNNER_TEMP/kassa-web" <<'PY'
+          import sys, pathlib, hashlib, base64, json
+          root = pathlib.Path(sys.argv[1])
+          page = root / 'index.html'
+          source = page.read_text(encoding='utf-8')
+          old = "const BASE_KEY = 'kassa_pro_v2';"
+          assert source.count(old) == 1, 'Unexpected storage key'
+          # Only the deployed QA artifact uses this namespace; Android and repository HTML remain unchanged.
+          source = source.replace(old, "const BASE_KEY = 'kassa_pro_hybrid_qa_v1';")
+          page.write_text(source, encoding='utf-8')
+          assets = ['index.html','manifest.json','icon.svg','src/finance/core.js','src/finance/sqlite-storage.js','src/finance/receipt.js','src/finance/scan-ui.js','vendor/pdf.min.js','vendor/pdf.worker.min.js','vendor/scan/jsQR.js','vendor/scan/opencv.js','vendor/scan/tesseract.min.js','vendor/scan/worker.min.js','vendor/scan/tesseract-core-lstm.wasm.js','vendor/scan/tesseract-core-simd-lstm.wasm.js','vendor/scan/rus.traineddata','vendor/scan/eng.traineddata']
+          integrity = {p:'sha256-'+base64.b64encode(hashlib.sha256((root/p).read_bytes()).digest()).decode() for p in assets}
+          # Validate vendored executable/model bytes against the already-reviewed local candidate.
+          expected = {
+            'vendor/pdf.min.js':'sha256-W1eZ5vjGgGYyB6xbQu4U7tKkBvp69I9QwVTwwLFWaUY=',
+            'vendor/pdf.worker.min.js':'sha256-/qvfMJdw7SS7oxpUZ4Ns3Iz2OccFryfVK1hbBBu4Uns=',
+            'vendor/scan/jsQR.js':'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=',
+            'vendor/scan/opencv.js':'sha256-uHPIIRQh2nub9BrhV6kj8FpGoLjT5ZBMRMbzrW05ob0=',
+            'vendor/scan/tesseract.min.js':'sha256-EP/3hIQGd1nEMCigKnLXbQuQ6xcwK7I7WKnsVBC8kos=',
+            'vendor/scan/worker.min.js':'sha256-OGRVmQQyOcDrbbCKZQSpLc3CkiAFNfPpM5zXfERDuEI=',
+            'vendor/scan/tesseract-core-lstm.wasm.js':'sha256-d1o1328q4QDgJglEPmvVyvzQeYPdYXVFTKSkMqdzBoc=',
+            'vendor/scan/tesseract-core-simd-lstm.wasm.js':'sha256-nXxD+yBtyfSEdSKLRr81+Ij6nmJZ2i5n1adcdwSfLcc=',
+            'vendor/scan/rus.traineddata':'sha256-65voJENfa7D5k5Jay4X9hCyEGNbbdhPIGOdJ5hmhrW0=',
+            'vendor/scan/eng.traineddata':'sha256-XcXY1kCiEsnWGEkhuhA7GG9Q4P7Z7nFsU+azErQA10c='
+          }
+          for p, h in expected.items():
+              assert integrity[p] == h, f'Unexpected vendor bytes: {p}'
+          template = r"""// Kassa PRO Hybrid — isolated web QA.
+          const ROOT = new URL('./', self.location.href);
+          const HOME = new URL('index.html', ROOT).href;
+          const PREFIX = 'kassa-pro-hybrid:' + encodeURIComponent(ROOT.href) + ':';
+          const CACHE = PREFIX + '__VERSION__';
+          const ASSETS = new Map(Object.entries(__ASSETS__).map(([path, integrity]) => [new URL(path, ROOT).href, integrity]));
+          self.addEventListener('install', e => {
+            e.waitUntil((async () => {
+              const existed = (await caches.keys()).includes(CACHE);
+              try {
+                const c = await caches.open(CACHE);
+                await c.addAll([...ASSETS].map(([url, integrity]) => new Request(url, {cache:'reload', integrity})));
+              } catch (error) {
+                if (!existed) await caches.delete(CACHE);
+                throw error;
+              }
+            })());
+          });
+          self.addEventListener('activate', e => {
+            e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+          });
+          self.addEventListener('fetch', e => {
+            if (e.request.method !== 'GET') return;
+            const url = new URL(e.request.url);
+            if (url.origin !== ROOT.origin) return;
+            const isHome = e.request.mode === 'navigate' && (url.pathname === ROOT.pathname || url.pathname === new URL(HOME).pathname);
+            url.search = ''; url.hash = '';
+            const key = isHome ? HOME : url.href;
+            if (!ASSETS.has(key)) return;
+            e.respondWith(caches.open(CACHE).then(async c => {
+              const cached = await c.match(key);
+              if (cached) return cached;
+              try {
+                const response = await fetch(new Request(key, {cache:'reload', integrity:ASSETS.get(key)}));
+                if (!response.ok || response.type !== 'basic') return Response.error();
+                await c.put(key, response.clone()).catch(() => {});
+                return response;
+              } catch { return Response.error(); }
+            }));
+          });
+          """
+          worker = template.replace('__ASSETS__', json.dumps(integrity,indent=2))
+          worker = worker.replace('__VERSION__', hashlib.sha256(worker.encode()).hexdigest()[:20])
+          (root/'sw.js').write_text(worker, encoding='utf-8')
+          (root/'.nojekyll').touch()
+          print('Validated 17 offline resources. Web QA storage is separate from application data.')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kassa-PRO-Hybrid-Web-QA
+          path: ${{ runner.temp }}/kassa-web
+          include-hidden-files: true
+          retention-days: 7
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/kassa-web
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/develop/v3'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy QA to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
