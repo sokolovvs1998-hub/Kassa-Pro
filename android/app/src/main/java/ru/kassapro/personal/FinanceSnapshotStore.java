@@ -281,12 +281,23 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
             }
         }
     }
+    // SQLite can roll back a failed write itself (SQLITE_FULL). Android may then
+    // throw a secondary rollback error. Preserve the original failure, never
+    // suppress an error during an otherwise successful commit.
+    private static void finishTransaction(SQLiteDatabase db,Throwable failure){
+        try { db.endTransaction(); }
+        catch(RuntimeException rollback){
+            if(failure==null)throw rollback;
+            failure.addSuppressed(rollback);
+        }
+    }
     // Returns the exact committed compact snapshot, or null on a stale write.
     synchronized String compareAndSetDetached(String scope,String expected,String next) throws org.json.JSONException {
         checkScope(scope);
         if(next==null) throw new IllegalArgumentException("Snapshot cannot be null");
         SQLiteDatabase db=getWritableDatabase();
         db.beginTransaction();
+        Throwable failure=null;
         try {
             String current=readSnapshot(db,scope);
             if(!Objects.equals(current,expected)) return null;
@@ -298,7 +309,9 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
                 throw new IllegalStateException("Snapshot write failed");
             db.setTransactionSuccessful();
             return compact;
-        } finally {db.endTransaction();}
+        } catch(RuntimeException | org.json.JSONException | Error e){
+            failure=e;throw e;
+        } finally {finishTransaction(db,failure);}
     }
     synchronized String stagePhoto(String scope,String encoded,String digest){
         checkScope(scope);
@@ -348,6 +361,7 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
         if(next==null) throw new IllegalArgumentException("Snapshot cannot be null");
         SQLiteDatabase db=getWritableDatabase();
         db.beginTransaction();
+        Throwable failure=null;
         try {
             String current=readSnapshot(db,scope);
             if(!Objects.equals(current,expected)) return false;
@@ -358,6 +372,8 @@ public final class FinanceSnapshotStore extends SQLiteOpenHelper {
                 throw new IllegalStateException("Snapshot write failed");
             db.setTransactionSuccessful();
             return true;
-        } finally { db.endTransaction(); }
+        } catch(RuntimeException | Error e){
+            failure=e;throw e;
+        } finally {finishTransaction(db,failure);}
     }
 }
