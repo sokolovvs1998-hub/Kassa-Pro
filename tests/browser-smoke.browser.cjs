@@ -1069,8 +1069,31 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
  await page.locator('#receiptAdvanced > summary').click();
  assert.equal(await page.locator('#receiptRaw').isVisible(),true);
  await page.locator('#receiptCancel').click();
+ await page.locator('#sheetWrap').waitFor({state:'visible'});
+ await page.locator('#expressClose').click();
  await page.locator('#tabCap').click();
- await page.evaluate(()=>openPlanSection('credit'));
+ await page.evaluate(()=>openPlanSection('lines'));
  const bounds=await page.locator('#proCreditLines input[type=date]').evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length).map(el=>{const p=el.closest('.pro-block').getBoundingClientRect(),b=el.getBoundingClientRect();return b.right<=p.right+1&&b.left>=p.left-1;}));
- assert.ok(bounds.every(Boolean));
+ assert.equal(bounds.length,2);assert.ok(bounds.every(Boolean));
+}));
+
+
+for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390]])test(name+' decision card distinguishes actual cash, spendable money and unknown income date',async()=>withPage(engine,width,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ await page.evaluate(()=>{DB.txs=[];DB.plans=[];DB.accounts=[];DB.settings.handStart=10000;DB.settings.proReserve=2000;DB.settings.proCreditLines=[];DB.settings.cur='₽';save();render();});
+ assert.equal(await page.locator('#homeFreeCash').count(),0);
+ assert.match(await page.locator('.hybrid-hero-v2').innerText(),/нет даты ожидаемого дохода/);
+ await page.evaluate(()=>{const future=n=>{const d=new Date();d.setDate(d.getDate()+n);return proISO(d);};DB.txs=[{id:'decision-out',type:'exp',sum:3000,cat:'Продукты',date:future(1)},{id:'decision-in',type:'inc',sum:20000,cat:'Зарплата',date:future(4)}];save();render();});
+ const read=async id=>Number((await page.locator(id).innerText()).replace(/[^0-9,-]/g,'').replace(',','.'));
+ assert.equal(await read('#homeAvailable'),10000);
+ assert.equal(await read('#homeFreeCash'),5000);
+ assert.equal(await read('#homeDailyBudget'),await page.evaluate(()=>proProjection().daily));
+ assert.match(await page.locator('.hybrid-hero-v2').innerText(),/после записанных платежей и резерва/);
+ await page.evaluate(()=>{DB.settings.proReserve=12000;save();render();});
+ assert.equal(await read('#homeFreeCash'),0);
+ assert.equal(await read('#homeDailyBudget'),0);
+ assert.match(await page.locator('.hybrid-hero-shortage').innerText(),/Не хватает/);
+ await page.locator('#hybridHeroDaily').click();assert.equal(await page.locator('#tabCap').getAttribute('aria-current'),'page');
+ await page.locator('#tabMonth').click();await page.locator('#prevM').click();
+ assert.equal(await page.locator('#homeFreeCash').count(),0);assert.match(await page.locator('.hybrid-hero-v2').innerText(),/Расчётный остаток/);
 }));
