@@ -1085,7 +1085,7 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
  await page.goto(base+'?demo=1');
  await page.evaluate(()=>{DB.txs=[];DB.plans=[];DB.accounts=[];DB.settings.handStart=10000;DB.settings.proReserve=2000;DB.settings.proCreditLines=[];DB.settings.cur='₽';save();render();});
  assert.equal(await page.locator('#homeFreeCash').count(),0);
- assert.match(await page.locator('.hybrid-hero-v2').innerText(),/нет даты ожидаемого дохода/);
+ assert.match(await page.locator('.hybrid-hero-v2').innerText(),/Добавь ближайший доход, чтобы узнать, сколько денег можно тратить/);
  await page.locator('#hybridHeroPlan').click();
  await page.locator('#plansList').waitFor({state:'visible'});
  await page.locator('#tabMonth').click();
@@ -1096,6 +1096,8 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
  const read=async id=>Number((await page.locator(id).innerText()).replace(/[^0-9,-]/g,'').replace(',','.'));
  assert.equal(await read('#homeAvailable'),10000);
  assert.equal(await read('#homeFreeCash'),5000);
+ assert.equal(await page.locator('#hybridHeroPlan > span').innerText(),'Свободные деньги');
+ assert.equal(await page.locator('[data-allocation=free]').getAttribute('aria-label'),'Свободные деньги');
  const allocation=()=>page.locator('.hybrid-hero-allocation [data-allocation]').evaluateAll(nodes=>nodes.map(el=>[el.dataset.allocation,parseFloat(el.style.width)]));
  assert.deepEqual(await allocation(),[['payments',30],['reserve',20],['free',50]]);
  const fits=await page.locator('.hybrid-hero-v2').evaluate(card=>{const box=card.getBoundingClientRect();return [...card.querySelectorAll('button,.hybrid-hero-breakdown,.hybrid-hero-allocation')].every(el=>{const r=el.getBoundingClientRect();return r.left>=box.left-1&&r.right<=box.right+1;});});
