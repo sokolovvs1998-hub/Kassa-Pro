@@ -1325,7 +1325,7 @@ for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]])test(name+'
   await page.locator('#date').fill(dates.future);
   await page.locator('#saveBtn').click();
   assert.equal(await page.locator('#sheetWrap').isVisible(),false);
-  assert.equal(await page.locator('#monthName').innerText(),dates.month);
+  assert.equal(await page.locator('#monthName').textContent(),dates.month);
   assert.equal(await read(),10000);
   assert.match(await page.locator('#snack').innerText(),/Запланировано/);
  }
@@ -1352,4 +1352,19 @@ test('Day rollover refresh preserves a draft and then follows the current month'
   }finally{window.Date=NativeDate;}
  });
  assert.deepEqual(result,{draftPreserved:true,month:1,day:'2027-02-01',cash:12000});
+}));
+
+test('Budget calculations use exact cents and never show phantom shortage',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ const result=await page.evaluate(()=>{
+  const f=KassaFinance,events=[{day:0,type:'exp',sum:0.1},{day:1,type:'exp',sum:0.2}],today='2027-01-01';
+  const nav=f.cashNavigator(today,0.3,events,0,1);
+  const reserve=f.cashNavigator(today,0.3,[{day:0,type:'exp',sum:0.1}],0.2,0);
+  const alloc=f.cashAllocation(0.3,0.1,0.2);
+  const pulse=f.budgetPulse({available:0.3,obligations:0.1+0.2,reserve:0,points:nav.rows,next:{}},{rows:[]},{});
+  const limit=f.cashNavigator(today,0.58,[],0,1);
+  const over=f.budgetPulse({available:1,obligations:0,reserve:0,points:[],next:{}},{rows:[{category:'Еда',amount:0.1+0.2}]},{'Еда':0.3});
+  return {end:nav.end,gap:nav.gap,reserveBreach:reserve.reserveBreach,alloc,pulse,daily:limit.daily,over};
+ });
+ assert.deepEqual(result,{end:0,gap:null,reserveBreach:null,alloc:{cash:0.3,payments:0.1,protectedReserve:0.2,free:0,shortage:0},pulse:'ok',daily:0.29,over:'ok'});
 }));
