@@ -505,7 +505,7 @@ body.kassa-android #proScroll{flex:1 1 0;min-height:0}
 body.kassa-android .mode-tabs{flex-shrink:0}
 body.kassa-android .mode-tabs button{font-size:clamp(10px,2.65vw,12px);letter-spacing:0}
 #proDataAudit .pro-row{margin:8px 0}
-#proDataAudit button{width:100%;text-align:left;margin:4px 0}
+#proDataAudit .pro-audit-month{width:100%;text-align:left;margin:4px 0}
 #proDataAudit .pro-caption{margin-top:8px}
 body[data-font="large"] .pro-actions button,body[data-font="xl"] .pro-actions button{font-size:16px}
 @media(max-width:340px){.pro-hero-foot>div{grid-template-columns:1fr}.pro-hero .pro-big{font-size:25px}.pro-actions button{font-size:12px}}
@@ -1439,6 +1439,66 @@ body .more-entry:focus-visible,body #hybridStaticTheme button:focus-visible,body
 body.pro-home #proDashboard .pro-actions .v3-widget-customize{border-style:solid!important;flex-direction:row!important;color:var(--ink)!important;background:var(--card)!important}
 body.pro-home #proDashboard .pro-actions .v3-widget-customize svg{color:inherit}
 
+
+/* iPhone real-device QA: containment, type scale, consistent controls */
+#proDataAudit.has-mini-help{padding-top:48px;position:relative}
+#proDataAudit.has-mini-help>.mini-help-button{position:absolute;top:3px;right:4px;float:none;width:44px;min-width:44px;max-width:44px;margin:0;text-align:center}
+#proDataAudit .pro-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:8px;align-items:baseline}
+#proDataAudit .pro-row>span{word-break:normal;overflow-wrap:break-word}
+#proDataAudit .pro-row>strong{max-width:100%;white-space:nowrap;overflow-wrap:normal}
+body .pro-form,body .pro-form label,body .field,body .card,body .pro-block,body .pro-settings-row{min-width:0;max-width:100%;box-sizing:border-box}
+body input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),body select,body textarea{box-sizing:border-box;min-width:0;max-width:100%}
+body .pro-form label{display:block}
+body input[type=date]{display:block;width:100%;min-width:0;max-width:100%;-webkit-appearance:none;appearance:none;text-align:left;overflow:hidden}
+body input[type=date]::-webkit-date-and-time-value{text-align:left;min-width:0}
+body .pro-settings-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,46%);align-items:center;gap:8px}
+body .pro-settings-row select,body #setView .pro-settings-row select{width:100%;min-width:0;max-width:100%;text-overflow:ellipsis}
+body .pro-settings-row input[type=checkbox]{justify-self:end}
+body .pro-settings-row label{min-width:0;overflow-wrap:break-word;word-break:normal}
+:root[data-scheme=dark]{color-scheme:dark}
+:root:not([data-scheme=dark]){color-scheme:light}
+#accCustomBank[hidden]{display:none!important}
+#accCustomBank{margin-top:12px;min-width:0}
+#accCustomBank .pro-caption{margin-top:6px}
+#accBankChips .chip{max-width:100%;white-space:normal;overflow-wrap:break-word;min-height:44px}
+#receiptDialog{box-sizing:border-box;max-width:calc(100vw - 24px);padding:16px!important}
+#receiptDialog>button{margin:8px 0;min-height:48px}
+#receiptDialog #scanPhoto{background:var(--hybrid-ink);color:var(--hybrid-on)}
+:root[data-scheme=dark] #receiptDialog #scanPhoto{background:#d6c3ef;color:#241a34}
+#receiptAdvanced{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}
+#receiptAdvanced>summary{font-size:13px;color:var(--ink2);padding:12px 0;cursor:pointer}
+#receiptDialog #receiptError:empty{display:none}
+body[data-font=small] :is(.pro-caption,.hint,.pro-kicker,.pro-row,.tx-note,.more-entry-text small,.field>label,.pro-form label){font-size:12px}
+body[data-font=small] :is(.pro-row strong,.acc-name,.tx-cat,.home-recent-info strong,.home-recent-row>b,.pro-settings-row label,.chip){font-size:13px}
+body[data-font=small] :is(h2,.pro-block h3,.more-entry-text strong){font-size:15px}
+body[data-font=small] .pro-settings-row{font-size:13px}
+body[data-font=small] .pro-settings-row select{font-size:16px}
+body[data-font=small] #sheetWrap .express-sheet #note{font-size:16px}
+body[data-font=small] .hybrid-actions button{font-size:13px}
+body .more-page-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+body .more-page-head h2{flex:1 1 160px;min-width:0;overflow-wrap:break-word}
+@media(max-width:350px){body .pro-settings-row{grid-template-columns:minmax(0,1fr) minmax(0,44%)}}
+
+
+body.pro-home #proDashboard .hybrid-hero-v2{background:linear-gradient(145deg,#292139 0%,#423155 100%);border:1px solid #ffffff15;padding:15px 16px 14px;min-width:0;color:#fffaf0;border-radius:var(--ui-radius,18px)}
+body.pro-home #proDashboard .hybrid-hero-v2>.mini-help-button{position:absolute;float:none;top:6px;right:6px;margin:0}
+.hybrid-hero-head{padding-right:44px;font-size:12px;font-weight:650;letter-spacing:.35px;color:#e3d8ec;line-height:1.4}
+.hybrid-hero-amount{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;text-align:left;border:0;background:none;color:inherit;padding:5px 0;min-height:48px;font:inherit}
+body.pro-home #proDashboard .hybrid-hero-amount .pro-big{font-size:clamp(25px,8.5vw,40px);margin:0;min-width:0;overflow-wrap:anywhere;letter-spacing:-1.1px}
+.hybrid-hero-arrow{font-size:19px;flex:none;color:#dfcfee;border:1px solid #ffffff35;border-radius:50%;width:32px;height:32px;display:grid;place-items:center}
+.hybrid-hero-v2 .daily-first-caption{margin:2px 0;color:#dfd3e9;font-size:12px;line-height:1.45}
+.hybrid-hero-plan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 22px;gap:9px;align-items:center;text-align:left;background:#ffffff0b;border:1px solid #ffffff20;border-radius:12px;padding:11px 9px;margin-top:12px;width:100%;color:#fffaf0;font:inherit}
+.hybrid-hero-plan>span{display:grid;gap:5px;min-width:0}.hybrid-hero-plan>span:nth-child(2){border-left:1px solid #ffffff26;padding-left:9px}
+.hybrid-hero-plan small{font-size:11px;line-height:1.3;color:#e2d5ea}.hybrid-hero-plan strong{font-size:clamp(15px,4.6vw,21px);line-height:1.25;overflow-wrap:anywhere;color:#f6cb75}.hybrid-hero-plan>span:nth-child(2) strong{color:#fffaf0}.hybrid-hero-plan i{font-style:normal;text-align:center;color:#e2d5ea}
+.hybrid-hero-meter{height:5px;border-radius:6px;background:#ffffff24;overflow:hidden;margin-top:12px}.hybrid-hero-meter span{display:block;height:100%;background:#f6cb75;border-radius:6px}
+.hybrid-hero-foot{display:flex;justify-content:space-between;gap:8px;color:#e2d5ea;font-size:11px;margin-top:6px}.hybrid-hero-foot strong{color:#fffaf0}
+.hybrid-hero-empty{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:48px;background:#ffffff0b;color:#f6cb75;border:1px solid #ffffff20;border-radius:12px;padding:10px;margin-top:12px;font:inherit;font-size:13px;text-align:left}
+.hybrid-hero-history{border-top:1px solid #ffffff22;padding-top:9px;margin-top:9px!important}
+.hybrid-hero-shortage{color:#ffd2b8;font-size:12px;margin:8px 0 0}
+.hybrid-hero-v2 button:focus-visible{outline:2px solid #f6cb75;outline-offset:-2px}
+body.pro-privacy .hybrid-hero-meter{visibility:hidden}
+@media(max-width:350px){.hybrid-hero-plan{gap:5px;padding:9px 7px;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 16px}.hybrid-hero-plan>span:nth-child(2){padding-left:6px}}
+
 </style>
 </head>
 <body>
@@ -1554,7 +1614,7 @@ body.pro-home #proDashboard .pro-actions .v3-widget-customize svg{color:inherit}
     <div id="morePanelHeader" class="more-page-head" hidden><button type="button" id="moreBack">‹ Все разделы</button><h2 id="morePanelTitle"></h2></div>
     <section class="more-panel" data-more-section="appearance" hidden><h2>Режим приложения</h2><div class="card"><div class="pro-settings-row"><label for="proMode">Простой режим</label><input type="checkbox" role="switch" id="proMode"></div><button id="proViewHome" class="pro-switch">Посмотреть главную</button><p class="hint">Простой режим оставляет баланс, доходы, расходы, счета, историю и платежи. Расширенные инструменты скрыты, данные сохраняются.</p></div>
 <h2>Быстрый ввод</h2><div class="card"><label for="expressPrefType">Тип операции</label><select id="expressPrefType"><option value="exp">Расход</option><option value="inc">Доход</option><option value="save">В копилку</option><option value="invest">В инвестиции</option><option value="move">Перевод</option><option value="take">Из копилки</option><option value="divest">Из инвестиций</option></select><div class="field" id="expressDefaultSourceField"><label for="expressDefaultSource">Счёт списания по умолчанию</label><select id="expressDefaultSource"></select></div><div class="field" id="expressDefaultDestinationField"><label for="expressDefaultDestination">Счёт зачисления по умолчанию</label><select id="expressDefaultDestination"></select></div><div class="field"><label for="expressQuickAmounts">Быстрые суммы через запятую</label><input id="expressQuickAmounts" type="text" inputmode="decimal" placeholder="500, 1000, 3000"></div><button type="button" class="pro-switch" id="expressSettingsSave">Сохранить быстрый ввод</button><p class="pro-caption">Звёздочки счетов и категорий настраиваются прямо в форме. Удалённый счёт не заменяется автоматически: приложение попросит выбрать новый.</p></div>
-<h2>Внешний вид и конфиденциальность</h2><div class="card" id="proSecurityCard" style="display:none"><div class="pro-settings-row"><label for="proBio">Защита входа (лицо, отпечаток или PIN)</label><input type="checkbox" role="switch" id="proBio"></div><p class="pro-caption" id="proBioHint">Проверка при новом запуске приложения средствами Android.</p></div><div class="card"><div class="pro-settings-row"><label for="proFont">Размер шрифта</label><select id="proFont"><option value="normal">Обычный</option><option value="large">Крупный</option><option value="xl">Очень крупный</option></select></div><div class="pro-settings-row"><label for="proDensity">Плотность интерфейса</label><select id="proDensity"><option value="compact">Компактный</option><option value="comfortable">Комфортный</option></select></div><div class="pro-settings-row"><label for="proPrivacy">Скрывать суммы главной</label><input type="checkbox" role="switch" id="proPrivacy"></div><button class="pro-switch" id="proOpenCapital">Все счета и капитал</button></div>
+<h2>Внешний вид и конфиденциальность</h2><div class="card" id="proSecurityCard" style="display:none"><div class="pro-settings-row"><label for="proBio">Защита входа (лицо, отпечаток или PIN)</label><input type="checkbox" role="switch" id="proBio"></div><p class="pro-caption" id="proBioHint">Проверка при новом запуске приложения средствами Android.</p></div><div class="card"><div class="pro-settings-row"><label for="proFont">Размер шрифта</label><select id="proFont"><option value="small">Мелкий</option><option value="normal">Обычный</option><option value="large">Крупный</option><option value="xl">Очень крупный</option></select></div><div class="pro-settings-row"><label for="proDensity">Плотность интерфейса</label><select id="proDensity"><option value="compact">Компактный</option><option value="comfortable">Комфортный</option></select></div><div class="pro-settings-row"><label for="proPrivacy">Скрывать суммы главной</label><input type="checkbox" role="switch" id="proPrivacy"></div><button class="pro-switch" id="proOpenCapital">Все счета и капитал</button></div>
 <h2>Оформление</h2>
     <div class="backup">
       <button id="palBtn">🎨 Цветовая схема</button>
@@ -1693,8 +1753,8 @@ body.pro-home #proDashboard .pro-actions .v3-widget-customize svg{color:inherit}
 <!-- Local fiscal QR entry: camera in Android, paste fallback everywhere. -->
 <dialog id="compactPicker" class="compact-picker"><div class="picker-head"><strong id="pickerTitle">Выбор</strong><button type="button" id="pickerClose" aria-label="Закрыть">×</button></div><input id="pickerSearch" type="search" placeholder="Найти" aria-label="Поиск"><div id="pickerList"></div></dialog>
 <dialog id="receiptDialog" style="width:min(92vw,460px);margin:auto;padding:20px;border-radius:20px">
-  <h3>Smart Scan · покупка</h3>
-  <p class="pro-caption">Чтение на устройстве. Сними чек целиком на тёмном фоне или выбери скриншот.</p>
+  <h3>Сканирование чека</h3>
+  <p class="pro-caption">Сфотографируй чек или выбери готовое изображение. Распознавание выполняется на устройстве.</p>
   <button class="save-btn" id="scanPhoto">Сфотографировать чек</button>
   <div id="scanLive" hidden><video id="scanVideo" playsinline muted autoplay></video><button id="scanSnap" class="save-btn">Снять</button></div>
   <button class="pro-switch" onclick="document.getElementById('scanFile').click()">Фото или скриншот</button>
@@ -1715,9 +1775,7 @@ body.pro-home #proDashboard .pro-actions .v3-widget-customize svg{color:inherit}
    <button id="scanUseText" class="pro-switch">Использовать текст без привязки QR</button>
   </div>
   <button type="button" class="pro-switch" id="receiptCamera" hidden>Только фискальный QR</button>
-  <div class="field"><label for="receiptRaw">Или вставить текст QR-кода</label><textarea id="receiptRaw" rows="3" maxlength="512" placeholder="t=...&amp;s=...&amp;fn=..."></textarea></div>
-  <button class="save-btn" type="button" id="receiptParse">Распознать чек</button>
-  <button class="pro-switch" id="scanReset">Сбросить подсказки по чекам</button>
+  <details id="receiptAdvanced"><summary>Дополнительные инструменты</summary><p class="pro-caption">Для диагностики и ручного ввода, если не получается прочитать изображение.</p><div class="field"><label for="receiptRaw">Текст фискального QR-кода</label><textarea id="receiptRaw" rows="3" maxlength="512" placeholder="t=...&amp;s=...&amp;fn=..."></textarea></div><button class="pro-switch" type="button" id="receiptParse">Прочитать текст QR</button><button class="pro-switch" id="scanReset">Сбросить подсказки по чекам</button></details>
   <button class="cancel-btn" type="button" id="receiptCancel">Отмена</button>
 </dialog>
 <dialog id="reconcileDialog" style="width:min(92vw,460px);margin:auto;padding:20px;border-radius:20px">
@@ -1743,7 +1801,7 @@ body.pro-home #proDashboard .pro-actions .v3-widget-customize svg{color:inherit}
     </div>
     <div class="field" id="accBankField" style="display:none">
       <label>Банк</label>
-      <div class="chips" id="accBankChips"></div>
+      <div class="chips" id="accBankChips"></div><div id="accCustomBank" hidden><label for="accBankInput">Название банка</label><input id="accBankInput" type="text" maxlength="60" placeholder="Например, Газпромбанк" autocomplete="off"><p class="pro-caption">Банк запомнится после сохранения счёта.</p></div>
     </div>
     <div class="field">
       <label for="accName">Название</label>
@@ -2774,7 +2832,12 @@ function renderProDashboard(inc,exp){
   const limit=Object.entries(DB.budgets).filter(([k,v])=>Number(v)>0);
   const totalLimit=limit.reduce((sum,[k,v])=>sum+Number(v),0), used=KassaFinance.categoryRows(scope).filter(t=>t.type==='exp'&&limit.some(([k])=>k===t.cat)).reduce((sum,t)=>sum+t.sum,0);
   const action=(id,icon,label)=>'<button id="'+id+'">'+proIcon(icon)+label+'</button>';
-  $('proDashboard').innerHTML='<div class="pro-hero"><div class="hero-overline"><span>МОИ ФИНАНСЫ</span><span class="hero-led" aria-hidden="true"></span></div><div class="pro-kicker">'+(balances.past?'Расчётный остаток на '+balances.cutoff.slice(8)+'.'+balances.cutoff.slice(5,7):balances.future?'Текущий остаток (не прогноз)':'Доступно сейчас')+'</div><div class="pro-big num" id="homeAvailable">'+esc(fmt(liquid))+'</div><p class="daily-first-caption">Деньги на денежных счетах и в кошельке</p>'+(isCurrent&&projection.next?'<div class="daily-first-free"><span>Свободно до '+esc(projection.next.date.slice(8)+'.'+projection.next.date.slice(5,7))+' · с учётом платежей и резерва</span><strong class="pro-sensitive">'+esc(fmt(Math.max(0,projection.free)))+'</strong>'+(projection.free<0?'<small class="pro-sensitive">Не хватает '+esc(fmt(-projection.free))+'</small>':'')+'</div>':'')+(balances.past?'<p class="daily-first-caption">По операциям до конца месяца. Начальные остатки без даты и текущие курсы могут влиять на расчёт.</p>':'')+'</div>'+
+  const heroLabel=balances.past?'Остаток на '+balances.cutoff.slice(8)+'.'+balances.cutoff.slice(5,7):balances.future?'Текущий остаток · не прогноз':'Доступно сейчас';
+  const heroPlan=isCurrent&&projection.next;
+  const heroShare=heroPlan&&liquid>0?Math.max(0,Math.min(100,projection.free/liquid*100)):0;
+  $('proDashboard').innerHTML='<div class="pro-hero hybrid-hero-v2"><div class="hybrid-hero-head"><span>'+esc(heroLabel)+'</span></div><button type="button" class="hybrid-hero-amount" id="hybridHeroAccounts" aria-label="Открыть счета и капитал"><span class="pro-big num pro-sensitive" id="homeAvailable">'+esc(fmt(liquid))+'</span><span class="hybrid-hero-arrow" aria-hidden="true">↗</span></button><p class="daily-first-caption">На денежных счетах и в кошельке</p>'+
+  (heroPlan?'<button type="button" class="hybrid-hero-plan" id="hybridHeroPlan"><span><small>На день · прогноз</small><strong class="pro-sensitive">'+esc(fmt(projection.daily))+'</strong></span><span><small>До '+esc(projection.next.date.slice(8)+'.'+projection.next.date.slice(5,7))+'</small><strong class="pro-sensitive">'+esc(fmt(Math.max(0,projection.free)))+'</strong></span><i aria-hidden="true">↗</i></button><div class="hybrid-hero-meter pro-sensitive"><span style="width:'+heroShare+'%"></span></div><div class="hybrid-hero-foot"><span>Свободная доля средств</span><strong class="pro-sensitive">'+Math.round(heroShare)+'%</strong></div>'+(projection.free<0?'<p class="hybrid-hero-shortage pro-sensitive">Не хватает '+esc(fmt(-projection.free))+'</p>':''):isCurrent?'<button type="button" class="hybrid-hero-empty" id="hybridHeroPlan">Настроить прогноз и дневной бюджет <span>↗</span></button>':'')+
+  (balances.past?'<p class="daily-first-caption hybrid-hero-history">Расчёт на конец месяца. Начальные остатки без даты и текущие курсы могут влиять на сумму.</p>':'')+'</div>'+
   '<div class="pro-actions">'+action('proAdd','plus','Записать операцию')+action('proBank','bank','Выписка')+action('proAccounts','wallet','Счета')+action('proTools','more','Инструменты')+'</div>'+
   '<div class="pro-block" id="proDaily"><h3>Бюджет на день</h3><div class="pro-big pro-sensitive">'+esc(projection.next?fmt(projection.daily)+' / день':'—')+'</div><p class="pro-caption">'+(projection.next?'До дохода '+projection.next.date.slice(8)+'.'+projection.next.date.slice(5,7)+' · обязательства '+esc(fmt(projection.obligations)):'Добавь ожидаемый доход и обязательные платежи.')+'</p><button class="pro-link" id="proGoPlan">План и симулятор покупки →</button></div>'+
   '<div class="pro-block" id="proMonthFlow"><h3>'+(balances.future?'Фактические расходы · будущий месяц':'Расходы за месяц')+'</h3><div class="daily-first-expense pro-big pro-sensitive" id="homeActualExpense">'+esc(fmt(exp))+'</div><div class="pro-row"><span>Доходы за месяц</span><strong style="color:var(--inc)">'+esc(fmt(inc))+'</strong></div><div class="pro-row"><span>Разница доходов и расходов</span><strong>'+esc(signFmt(inc-exp))+'</strong></div></div>'+
@@ -2864,6 +2927,8 @@ function renderProDashboard(inc,exp){
     $('startDemo').onclick=()=>switchDemo(true);
     $('startRestore').onclick=()=>openMore('data');
   }
+  $('hybridHeroAccounts').onclick=()=>{viewMode='cap';render();proScrollTop();};
+  if($('hybridHeroPlan'))$('hybridHeroPlan').onclick=()=>openPlanSection('forecast');
   $('proGoPlan').onclick=()=>openPlanSection('forecast');
   $('proAdd').onclick=()=>$('addBtn').click();
   $('proBank').onclick=()=>$('bankBtn').click();
@@ -4020,7 +4085,7 @@ function applyReceipt(raw){
 }
 $('scanReceiptBtn').onclick=()=>{
   if(editingId)return;
-  $('receiptRaw').value='';receiptFailure('');
+  $('receiptRaw').value='';$('receiptAdvanced').open=false;receiptFailure('');
   $('receiptCamera').hidden=!(window.KassaAndroid&&typeof window.KassaAndroid.scanReceipt==='function');
   $('receiptDialog').showModal();
 };
@@ -4256,14 +4321,17 @@ function setAccLabels(){
       : 'Сколько стоит сейчас, ' + c + ' (необязательно)';
   }
 }
-let accBankPick = '';
+let accBankPick = '',accBankCustom=false;
+function knownBanks(){
+  const names=[...BANKS.filter(b=>b!=='Другой'),...(Array.isArray(DB.settings.customBanks)?DB.settings.customBanks:[]),...DB.accounts.map(a=>a.bank)];
+  const seen=new Set();return names.filter(b=>{if(typeof b!=='string'||!b.trim()||b==='Другой')return false;const key=b.trim().toLocaleLowerCase('ru-RU');if(seen.has(key))return false;seen.add(key);return true;});
+}
 function renderAccBankChips(){
-  const list = ['', ...BANKS];
-  $('accBankChips').innerHTML = list.map(b =>
-    `<button class="chip ${b===accBankPick?'sel':''}" data-b="${b}">${b || 'Без банка'}</button>`).join('');
-  $('accBankChips').querySelectorAll('.chip').forEach(ch => ch.onclick = () => {
-    accBankPick = ch.dataset.b; renderAccBankChips();
-  });
+  const list=['',...knownBanks()];
+  $('accBankChips').innerHTML=list.map(b=>`<button type="button" class="chip ${!accBankCustom&&b===accBankPick?'sel':''}" data-b="${esc(b)}">${esc(b||'Без банка')}</button>`).join('')+'<button type="button" class="chip '+(accBankCustom?'sel':'')+'" id="accBankOther">＋ Другой банк</button>';
+  $('accCustomBank').hidden=!accBankCustom;
+  $('accBankChips').querySelectorAll('[data-b]').forEach(ch=>ch.onclick=()=>{accBankCustom=false;accBankPick=ch.dataset.b;renderAccBankChips();});
+  $('accBankOther').onclick=()=>{accBankCustom=true;renderAccBankChips();};
 }
 function setAccKind(k){
   accKind = k;
@@ -4288,7 +4356,7 @@ function openAccSheet(a){
   $('accKindSeg').style.display = a ? 'none' : 'flex';
   $('accName').value = a ? a.name : '';
   accCurPick = a ? (a.cur||DB.settings.cur) : DB.settings.cur;
-  accBankPick = a ? (a.bank||'') : '';
+  accBankPick = a ? (a.bank||'') : '';accBankCustom=accBankPick==='Другой';$('accBankInput').value='';
   renderAccCurChips();
   renderAccBankChips();
   setAccKind(a ? a.kind : 'cash');
@@ -4327,7 +4395,7 @@ $('accSaveBtn').onclick=()=>{
     if(existing&&(account.start!==existing.start||account.cur!==(existing.cur||DB.settings.cur))&&DB.txs.some(t=>t.acc===existing.id||t.to===existing.id||t.src===existing.id||t.dst===existing.id)){
       if(!confirm('Изменение начального остатка или валюты пересчитает историю этого счёта. Если изменился сегодняшний остаток, используй сверку. Всё равно изменить историю?'))return;
     }
-    if(account.kind==='cash')account.bank=accBankPick||undefined;
+    if(account.kind==='cash'){const raw=accBankCustom?$('accBankInput').value.trim().replace(/\s+/g,' '):accBankPick;if(accBankCustom&&(!raw||raw.length>60||raw.toLocaleLowerCase('ru-RU')==='другой'))throw Error('Укажи название банка (до 60 символов).');account.bank=knownBanks().find(b=>b.toLocaleLowerCase('ru-RU')===raw.toLocaleLowerCase('ru-RU'))||raw||undefined;}
     else{
       const raw=$('accExtra').value.trim();
       const extra=KassaFinance.parseAccountAmount(raw,account.kind==='sav'?'сумму цели':'стоимость инвестиций');
@@ -4343,7 +4411,8 @@ $('accSaveBtn').onclick=()=>{
       }
     }
     const accounts=existing?DB.accounts.map(a=>a.id===existing.id?account:a):[...DB.accounts,account];
-    commitBalanceChange({...DB,accounts},accWrap);
+    const customBanks=Array.isArray(DB.settings.customBanks)?DB.settings.customBanks:[];const bank=account.kind==='cash'?account.bank:null;const nextBanks=bank&&!knownBanks().some(b=>b.toLocaleLowerCase('ru-RU')===bank.toLocaleLowerCase('ru-RU'))?[...customBanks,bank]:customBanks;
+    commitBalanceChange({...DB,accounts,settings:{...DB.settings,customBanks:nextBanks}},accWrap);
   }catch(error){alert(error.message);}
 };
 $('accDeleteBtn').onclick = () => {
@@ -5125,8 +5194,8 @@ const BANKS = ['Сбер','Т-Банк','ВТБ','Альфа','Другой'];
 let bankPick = 'Сбер';
 let bankAccPick = '';let bankWalletExplicit=false;
 function renderBankChips(){
-  $('bankChips').innerHTML = BANKS.map(b =>
-    `<button class="chip ${b===bankPick?'sel':''}" data-b="${b}">${b}</button>`).join('');
+  $('bankChips').innerHTML = [...knownBanks(),'Другой'].map(b =>
+    `<button class="chip ${b===bankPick?'sel':''}" data-b="${esc(b)}">${esc(b)}</button>`).join('');
   $('bankChips').querySelectorAll('.chip').forEach(ch => ch.onclick = () => {
     bankReadGeneration++;bankPending=[];proImportTarget=null;$('bankImportBtn').style.display='none';$('bankResult').textContent='Выбери выписку для этого банка.';
     bankWalletExplicit=false;bankPick = ch.dataset.b;
