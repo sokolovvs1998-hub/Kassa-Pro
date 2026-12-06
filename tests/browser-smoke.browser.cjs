@@ -1072,7 +1072,10 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
  await page.locator('#sheetWrap').waitFor({state:'visible'});
  await page.locator('#expressClose').click();
  await page.locator('#tabCap').click();
- await page.evaluate(()=>openPlanSection('lines'));
+ await page.locator('[data-plan-section="credit"]').click();
+ assert.equal(await page.locator('[data-plan-section="credit"]').getAttribute('aria-pressed'),'true');
+ await page.locator('#creditDue').waitFor({state:'visible'});
+ await page.locator('#creditGraceDue').waitFor({state:'visible'});
  const bounds=await page.locator('#proCreditLines input[type=date]').evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length).map(el=>{const p=el.closest('.pro-block').getBoundingClientRect(),b=el.getBoundingClientRect();return b.right<=p.right+1&&b.left>=p.left-1;}));
  assert.equal(bounds.length,2);assert.ok(bounds.every(Boolean));
 }));
@@ -1087,13 +1090,16 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
  const read=async id=>Number((await page.locator(id).innerText()).replace(/[^0-9,-]/g,'').replace(',','.'));
  assert.equal(await read('#homeAvailable'),10000);
  assert.equal(await read('#homeFreeCash'),5000);
- assert.equal(await read('#homeDailyBudget'),await page.evaluate(()=>proProjection().daily));
+ // Today through the income date inclusive: five spending days, before income arrives.
+ assert.equal(await read('#homeDailyBudget'),1000);
  assert.match(await page.locator('.hybrid-hero-v2').innerText(),/после записанных платежей и резерва/);
  await page.evaluate(()=>{DB.settings.proReserve=12000;save();render();});
  assert.equal(await read('#homeFreeCash'),0);
  assert.equal(await read('#homeDailyBudget'),0);
  assert.match(await page.locator('.hybrid-hero-shortage').innerText(),/Не хватает/);
  await page.locator('#hybridHeroDaily').click();assert.equal(await page.locator('#tabCap').getAttribute('aria-current'),'page');
+ assert.equal(await page.locator('[data-plan-section="forecast"]').getAttribute('aria-pressed'),'true');
+ assert.equal(await page.locator('#proDailyPlan').isVisible(),true);
  await page.locator('#tabMonth').click();await page.locator('#prevM').click();
  assert.equal(await page.locator('#homeFreeCash').count(),0);assert.match(await page.locator('.hybrid-hero-v2').innerText(),/Расчётный остаток/);
 }));
