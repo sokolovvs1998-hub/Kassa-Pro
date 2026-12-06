@@ -1521,6 +1521,10 @@ body :is(.pro-block,.card,.v3-goal) .pro-row:has(>span:first-child+strong:last-c
 body[data-font=xl] :is(.pro-block,.card,.v3-goal) .pro-row:has(>span:first-child+strong:last-child){grid-template-columns:minmax(0,1fr);gap:3px}
 body[data-font=xl] :is(.pro-block,.card,.v3-goal) .pro-row:has(>span:first-child+strong:last-child)>strong:last-child{text-align:left;font-size:17px}
 .finance-table-scroll{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow-x:auto;overscroll-behavior-x:contain;border:1px solid var(--line);border-radius:10px;margin:6px 0 10px}
+/* A grid's implicit auto track otherwise expands to the schedule's min-content width. */
+#proLoanCalc .pro-form{grid-template-columns:minmax(0,1fr)}
+#proLoanCalc .pro-form>*{min-width:0;max-width:100%;box-sizing:border-box}
+#loanResult,#loanLumpResult,#loanResult .v3-loan-schedule{min-width:0;max-width:100%;box-sizing:border-box}
 .finance-table-scroll table{width:100%;min-width:max-content;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:12px}
 .finance-table-scroll th,.finance-table-scroll td{padding:9px 10px;text-align:right;white-space:nowrap;line-height:1.35;border-bottom:1px solid var(--line)}
 .finance-table-scroll thead th{background:var(--bg);color:var(--ink2);font-weight:650}.finance-table-scroll tbody th{color:var(--ink);font-weight:600}.finance-table-scroll tr>:first-child{text-align:left}.finance-table-scroll tbody tr:last-child>*{border-bottom:0}.finance-table-scroll:focus-visible{outline:2px solid var(--sav);outline-offset:-2px}
