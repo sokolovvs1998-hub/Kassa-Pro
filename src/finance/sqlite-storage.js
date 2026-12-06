@@ -41,6 +41,13 @@
       if(initialData[scope]&&!legacy.getItem(marker))legacy.setItem(marker,'1');
     }
     const detached=typeof native.compareAndSetDetached==='function';
+    function failedWrite(previous){
+      let current;
+      try{current=native.read(scope);}catch{throw Error('Не удалось проверить сохранение. Не удаляй приложение; открой диагностику или перезапусти его.');}
+      if(typeof current!=='string'&&current!==null)throw Error('Не удалось проверить состояние базы. Не удаляй приложение.');
+      if(current!==previous){const error=Error('Данные изменились в другом окне. Сохрани черновик и перезагрузи приложение.');error.code='STALE_STORAGE';throw error;}
+      const error=Error('Не удалось сохранить данные. Проверь свободное место на устройстве и повтори попытку.');error.code='STORAGE_WRITE_FAILED';throw error;
+    }
     function transactCommitted(fn){
       const previous=native.read(scope),data=parse(previous);
       const draft={
@@ -53,9 +60,9 @@
       if(next!==previous){
         if(detached){
           committed=native.compareAndSetDetached(scope,previous,next);
-          if(typeof committed!=='string')throw Error('SQLite: запись не сохранена, база изменилась');
+          if(typeof committed!=='string')failedWrite(previous);
         }else{
-          if(native.compareAndSet(scope,previous,next)!==true)throw Error('SQLite: запись не сохранена, база изменилась');
+          if(native.compareAndSet(scope,previous,next)!==true)failedWrite(previous);
           committed=next;
         }
       }
