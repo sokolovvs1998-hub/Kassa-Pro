@@ -2371,11 +2371,12 @@ function rateOf(cur){
   if (cur === '₽'){ const r = DB.settings.rates[DB.settings.cur]; return r ? 1/r : 1; }
   return DB.settings.rates[cur] || 1;
 }
-const accBalanceCur = acc => (acc.start||0) + accBalance(acc);
+const roundedMoney = n => Math.round(n*100)/100 || 0;
+const accBalanceCur = acc => roundedMoney((acc.start||0) + accBalance(acc));
 const accBalanceBase = acc => Math.round(accBalanceCur(acc) * rateOf(acc.cur||DB.settings.cur) * 100) / 100;
 const kindTotal = kind => DB.accounts.filter(a=>a.kind===kind).reduce((s,a)=>s+accBalanceBase(a),0);
 // Кошелёк — деньги, не привязанные ни к какому счёту (наличные, стартовый остаток)
-const walletBalance = () => (DB.settings.handStart||0) + proActualTxs().reduce((s,t)=>s+flow(t),0);
+const walletBalance = () => roundedMoney((DB.settings.handStart||0) + proActualTxs().reduce((s,t)=>s+flow(t),0));
 // «На руках» = кошелёк + все текущие счета/карты
 const handTotal = () => walletBalance() + kindTotal('cash');
 // Everyday money: wallet and current accounts in the selected main currency only.
@@ -2622,9 +2623,9 @@ function proProjection(horizon=30){
   const next=events.find(e=>e.type==='inc');
 
   const days=next?next.day:horizon;
-  const obligations=events.filter(e=>e.type==='exp'&&e.day<=days).reduce((s,e)=>s+e.sum,0);
+  const obligations=roundedMoney(events.filter(e=>e.type==='exp'&&e.day<=days).reduce((s,e)=>s+e.sum,0));
   const reserve=Math.max(0,Number(DB.settings.proReserve)||0);
-  const available=everydayMoney(), free=available-obligations-reserve;
+  const available=everydayMoney(), free=roundedMoney(available-obligations-reserve);
   const points=[{day:0,balance:available},...KassaFinance.forecastCalendar(proISO(today),available,events,horizon)];
   return {events,next,days,obligations,reserve,available,free,daily:KassaFinance.cashNavigator(proISO(today),available,events,reserve,Math.min(90,days)).daily,points};
 }
@@ -3991,9 +3992,9 @@ function renderHistory(scope){
 // ---- Отмена удаления ----
 let lastDeleted = null, snackTimer = null, undoAction=null;
 function deleteTx(id){
-  const record=DB.txs.find(t=>t.id===id);if(!record)return;
+  const record=DB.txs.find(t=>t.id===id);if(!record)return false;
   const next=withoutReconciliationRecord({...DB,txs:DB.txs.filter(t=>t.id!==id)},record);
-  try{storage.save(next);DB=next;lastDeleted=record;undoAction={type:'deleted',record};render();}catch(e){if(e.code==='STALE_STORAGE')storageWarning(e);alert('Запись не удалена: '+e.message);return;}
+  try{storage.save(next);DB=next;storageDirty=false;$('storageWarning').hidden=true;lastDeleted=record;undoAction={type:'deleted',record};render();}catch(e){if(e.code==='STALE_STORAGE')storageWarning(e);alert('Запись не удалена: '+e.message);return false;}
   if (lastDeleted){
     const s = $('snack');
     s.querySelector('span').textContent='Запись удалена';$('undoBtn').hidden=false;$('undoBtn').textContent='Вернуть';$('snackEdit').hidden=true;
@@ -4001,6 +4002,7 @@ function deleteTx(id){
     clearTimeout(snackTimer);
     snackTimer = setTimeout(()=>{ s.style.display='none'; lastDeleted=null;undoAction=null; }, 6000);
   }
+  return true;
 }
 $('undoBtn').onclick = () => {
   if(!undoAction)return;
@@ -4321,8 +4323,7 @@ window.proReceiptResult=raw=>{if(typeof raw==='string'&&raw&&$('receiptDialog').
 
 $('txDeleteBtn').onclick = () => {
   if (editingId && confirm('Удалить эту запись?')){
-    const next={...DB,txs:DB.txs.filter(t=>t.id!==editingId)};
-    try{storage.save(next);DB=next;storageDirty=false;$('storageWarning').hidden=true;closeTxSheet();render();}catch(e){if(e.code==='STALE_STORAGE')storageWarning(e);txError('Не удалось удалить запись: '+e.message);}
+    if(deleteTx(editingId)){closeTxSheet();clearDraft();}
   }
 };
 
@@ -4335,7 +4336,8 @@ function buildExpressRecord(){
   const raw=$('amount').value.trim().replace(/\s/g,'').replace(',','.');
   const inputSum=Number(raw);
   if(!/^\d+(?:\.\d{1,2})?$/.test(raw)||!Number.isFinite(inputSum)||inputSum<=0)throw Error('Введи положительную сумму, не больше двух знаков после запятой.');
-  const date = $('date').value || proISO(new Date());
+  const date = $('date').value;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T00:00:00Z'))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date)throw Error('Выбери правильную дату операции.');
   let sum=inputSum,fx=null,exchange=null,accountAmount=null;
   const currencies=selectedCurrencies(),cross=currencies.from!==currencies.to;
   if(['exp','inc'].includes(expressMode)&&formCur !== DB.settings.cur){
@@ -4432,8 +4434,8 @@ function showAddedUndo(rec){rec=DB.txs.find(t=>t.id===rec.id)||rec;lastDeleted=n
 // баланс счёта без учёта редактируемой записи
 function balanceWithout(accId, exceptId, date=proISO(new Date())){
   const rows=DB.txs.filter(t=>t.id!==exceptId&&t.date<=date);
-  if(!accId)return (DB.settings.handStart||0)+rows.reduce((sum,t)=>sum+flow(t),0);
-  const account=accById(accId);return (account?.start||0)+KassaFinance.accountDelta(accId,rows);
+  if(!accId)return roundedMoney((DB.settings.handStart||0)+rows.reduce((sum,t)=>sum+flow(t),0));
+  const account=accById(accId);return roundedMoney((account?.start||0)+KassaFinance.accountDelta(accId,rows));
 }
 
 // ============ ШАБЛОНЫ ============
