@@ -1114,3 +1114,36 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
  await page.locator('#tabMonth').click();await page.locator('#prevM').click();
  assert.equal(await page.locator('#homeFreeCash').count(),0);assert.match(await page.locator('.hybrid-hero-v2').innerText(),/Расчётный остаток/);
 }));
+
+
+for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390]])test(name+' OCR errors retain QR, clean receipts skip preprocessing and late workers are disposed',async()=>withPage(engine,width,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ await page.locator('#hybridScan').click();
+ const result=await page.evaluate(async()=>{
+  const before=JSON.stringify(DB.txs);
+  scanFrame=document.createElement('canvas');scanFrame.width=600;scanFrame.height=220;
+  const ctx=scanFrame.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,600,220);
+  scanScript=async()=>{};
+  const date=proISO(new Date()).replaceAll('-','');
+  window.jsQR=()=>({data:'t='+date+'T1200&s=123.45&fn=000110000105&i=12345678&fp=123456&n=1'});
+  window.Tesseract={createWorker:(_lang,_mode,opts)=>{queueMicrotask(()=>opts.errorHandler(Error('fixture worker failure')));return new Promise(()=>{});}};
+  await readScan();
+  const fallback=!!scanResult?.qr&&!$('scanReview').hidden&&$('receiptError').textContent.includes('OCR недоступен');
+  let rectified=0,disposed=0;
+  rectify=async c=>{rectified++;return c;};
+  window.Tesseract={createWorker:async()=>({setParameters:async()=>{},recognize:async()=>({data:{text:'МАГАЗИН\nИТОГО 123.45',confidence:95}}),terminate:async()=>{disposed++;}})};
+  $('scanAuto').checked=true;await readScan();await Promise.resolve();
+  const clean=Receipt.parse($('scanText').value).amount===123.45&&rectified===0&&disposed===1;
+  let release,started;
+  const initStarted=new Promise(r=>{started=r;});
+  window.Tesseract={createWorker:()=>{started();return new Promise(r=>{release=r;});}};
+  const pending=readScan();await initStarted;invalidateScan();await pending;
+  release({terminate:async()=>{disposed++;}});
+  await new Promise(r=>setTimeout(r,0));
+  const cancelled=disposed===2&&$('scanReview').hidden;
+  let timeout=false;
+  try{await scanAwait(new Promise(()=>{}),new AbortController().signal,5,'fixture');}catch(e){timeout=e.message.includes('fixture');}
+  return {fallback,clean,cancelled,timeout,unchanged:JSON.stringify(DB.txs)===before};
+ });
+ assert.deepEqual(result,{fallback:true,clean:true,cancelled:true,timeout:true,unchanged:true});
+}));
