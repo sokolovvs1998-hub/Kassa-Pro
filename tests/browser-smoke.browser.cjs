@@ -1307,3 +1307,49 @@ for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]])test(name+'
  });
  assert.deepEqual(result,{first:10000,second:13000,third:12000,actual:10000,sameEvents:true,linkedCount:1});
 }));
+
+
+for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]])test(name+' saving future income and expense preserves current month and marks planned records',async()=>withPage(engine,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ const dates=await page.evaluate(()=>{
+  const now=new Date(),future=proISO(new Date(now.getFullYear(),now.getMonth()+1,15));
+  DB.accounts=[];DB.plans=[];DB.txs=[];DB.settings.cur='₽';DB.settings.handStart=10000;DB.settings.proReserve=0;DB.settings.proCreditLines=[];DB.settings.expressEntry={};
+  save();render();return {future,month:$('monthName').textContent};
+ });
+ const read=async()=>Number((await page.locator('#homeAvailable').innerText()).replace(/[^0-9,-]/g,'').replace(',','.'));
+ for(const [mode,amount] of [['inc','4000'],['exp','1000']]){
+  await page.evaluate(mode=>{openTxSheet(null);setExpressType(mode,true);},mode);
+  await page.locator('#amount').fill(amount);
+  await page.locator('#txOptional summary').click();
+  await page.locator('[data-date-choice="other"]').click();
+  await page.locator('#date').fill(dates.future);
+  await page.locator('#saveBtn').click();
+  assert.equal(await page.locator('#sheetWrap').isVisible(),false);
+  assert.equal(await page.locator('#monthName').innerText(),dates.month);
+  assert.equal(await read(),10000);
+  assert.match(await page.locator('#snack').innerText(),/Запланировано/);
+ }
+ await page.locator('#nextM').click();assert.equal(await read(),13000);
+ await page.locator('#tabHistory').click();
+ assert.match(await page.locator('#proHistorySummary').innerText(),/с учётом плана/);
+ assert.equal(await page.locator('#history .tx-note').filter({hasText:'Запланировано'}).count(),2);
+ await page.locator('#tabMonth').click();await page.locator('#prevM').click();assert.equal(await read(),10000);
+}));
+
+test('Day rollover refresh preserves a draft and then follows the current month',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ const result=await page.evaluate(()=>{
+  const NativeDate=Date,old=new NativeDate(2027,0,31,23,59),next=new NativeDate(2027,1,1,0,1);
+  let instant=old;window.Date=class extends NativeDate{constructor(...args){super(...(args.length?args:[instant.getTime()]));}static now(){return instant.getTime();}};
+  try{
+   DB.accounts=[];DB.plans=[];DB.settings.handStart=10000;DB.settings.cur='₽';DB.settings.proCreditLines=[];
+   DB.txs=[{id:'feb-income',type:'inc',sum:2000,date:'2027-02-01',cat:'Зарплата'}];
+   viewYear=2027;viewMonth=0;render();openTxSheet(null);$('amount').value='123';
+   instant=next;refreshCalendarDay();
+   const draftPreserved=$('amount').value==='123'&&viewMonth===0&&$('sheetWrap').classList.contains('open');
+   closeTxSheet();document.activeElement?.blur();refreshCalendarDay();
+   return {draftPreserved,month:viewMonth,day:lastRenderedDay,cash:everydayMoney()};
+  }finally{window.Date=NativeDate;}
+ });
+ assert.deepEqual(result,{draftPreserved:true,month:1,day:'2027-02-01',cash:12000});
+}));
