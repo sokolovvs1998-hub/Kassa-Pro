@@ -4,6 +4,9 @@
   else root.KassaFinance=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
   'use strict';
+  // Monetary arithmetic in minor units avoids fractional-cent shortfalls.
+  const cents=n=>Math.sign(n)*Math.round((Math.abs(n)+Number.EPSILON)*100);
+  const money=n=>n===0?0:n/100;
   function monthSummary(txs,year,month){
     const prefix=String(year).padStart(4,'0')+'-'+String(month+1).padStart(2,'0')+'-';
     let income=0,expense=0,count=0;
@@ -358,13 +361,13 @@
       if(!byDay.has(event.day))byDay.set(event.day,[]);
       byDay.get(event.day).push(event);
     }
-    let balance=available;
+    let balance=cents(available);
     for(let day=0;day<=horizon;day++){
       const date=new Date(base.getTime()+day*86400000).toISOString().slice(0,10);
       const items=(byDay.get(day)||[]).slice().sort((a,b)=>(a.type==='exp'?0:1)-(b.type==='exp'?0:1));
-      const income=items.filter(e=>e.type==='inc').reduce((n,e)=>n+e.sum,0),expense=items.filter(e=>e.type==='exp').reduce((n,e)=>n+e.sum,0);
+      const income=items.filter(e=>e.type==='inc').reduce((n,e)=>n+cents(e.sum),0),expense=items.filter(e=>e.type==='exp').reduce((n,e)=>n+cents(e.sum),0);
       const low=balance-expense;balance=low+income;
-      rows.push({day,date,income,expense,low,balance,events:items});
+      rows.push({day,date,income:money(income),expense:money(expense),low:money(low),balance:money(balance),events:items});
     }
     return rows;
   }
@@ -377,15 +380,16 @@
     }
     const rows=forecastCalendar(today,available,events,horizon);
     // Daily purchases occur before today's income. Every prefix must preserve the reserve.
-    let daily=Math.max(0,available-reserve),limitingDay=0;
+    const reserved=cents(reserve);
+    let daily=Math.max(0,cents(available)-reserved),limitingDay=0;
     for(const row of rows){
-      const limit=Math.max(0,(row.low-reserve)/(row.day+1));
+      const limit=Math.max(0,(cents(row.low)-reserved)/(row.day+1));
       if(limit<daily){daily=limit;limitingDay=row.day;}
     }
-    daily=Math.floor(daily*100)/100;
+    daily=money(Math.floor(daily));
     return {rows,daily,limitingDay,reserve,available,horizon,
       gap:rows.find(row=>row.low<0)||null,
-      reserveBreach:rows.find(row=>row.low<reserve)||null,
+      reserveBreach:rows.find(row=>cents(row.low)<reserved)||null,
       end:rows.at(-1).balance,
       minimum:Math.min(available,...rows.map(row=>row.low))};
   }
@@ -442,10 +446,10 @@
   }
   function budgetPulse(p,breakdown,budgets){
     // low includes obligations before any income credited on the same date.
-    const floor=p.points.reduce((n,row)=>Math.min(n,row.low??row.balance),p.available-p.obligations);
+    const floor=p.points.reduce((n,row)=>Math.min(n,cents(row.low??row.balance)),cents(p.available)-cents(p.obligations));
     if(floor<0)return 'risk';
-    if(floor<p.reserve)return 'reserve';
-    if(breakdown.rows.some(row=>Number(budgets[row.category])>0&&row.amount>Number(budgets[row.category])))return 'over';
+    if(floor<cents(p.reserve))return 'reserve';
+    if(breakdown.rows.some(row=>Number(budgets[row.category])>0&&cents(row.amount)>cents(Number(budgets[row.category]))))return 'over';
     return p.next?'ok':'setup';
   }
   function expenseSeries(scope,month,last){
@@ -461,8 +465,9 @@
   }
   function cashAllocation(available,obligations,reserve){
     if(![available,obligations,reserve].every(Number.isFinite)||obligations<0||reserve<0)throw Error('Некорректные данные бюджета');
-    const cash=Math.max(0,available),payments=Math.min(cash,obligations),protectedReserve=Math.min(cash-payments,reserve),free=Math.max(0,cash-payments-protectedReserve);
-    return {cash,payments,protectedReserve,free,shortage:Math.max(0,obligations+reserve-available)};
+    const funds=cents(available),due=cents(obligations),target=cents(reserve);
+    const cash=Math.max(0,funds),payments=Math.min(cash,due),protectedReserve=Math.min(cash-payments,target),free=Math.max(0,cash-payments-protectedReserve);
+    return {cash:money(cash),payments:money(payments),protectedReserve:money(protectedReserve),free:money(free),shortage:money(Math.max(0,due+target-funds))};
   }
   function favoriteTemplates(templates){
     return (Array.isArray(templates)?templates:[]).filter(t=>t&&t.favorite===true&&typeof t.id==='string'&&(t.variable===true||(Number.isFinite(t.sum)&&t.sum>0)));
