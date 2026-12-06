@@ -61,21 +61,31 @@ async function rectify(c){
  }finally{objects.reverse().forEach(x=>x.delete());}
 }
 let scanEpoch=0,scanFrame,scanResult,scanStream,activeWorker;
+// One disposal per worker, even when cancel and the recognition finally block race.
+const scanDisposals=new WeakMap();
+function disposeScanWorker(worker){
+ if(!worker)return Promise.resolve();
+ if(!scanDisposals.has(worker))scanDisposals.set(worker,Promise.resolve().then(()=>worker.terminate()).catch(()=>{}));
+ return scanDisposals.get(worker);
+}
 function stopCamera(){
  scanStream?.getTracks().forEach(t=>t.stop());scanStream=null;
  $('scanVideo').srcObject=null;$('scanLive').hidden=true;
 }
 function invalidateScan(){
- scanEpoch++;stopCamera();activeWorker?.terminate();activeWorker=null;
+ scanEpoch++;stopCamera();void disposeScanWorker(activeWorker);activeWorker=null;
  scanResult=null;$('scanReview').hidden=true;$('scanText').value='';
 }
+function clearScanFrame(){
+ scanFrame=null;$('scanRetry').hidden=true;$('scanPreview').removeAttribute('src');
+}
 $('receiptDialog').addEventListener('close',()=>{
- invalidateScan();scanFrame=null;$('scanRetry').hidden=true;$('scanPreview').removeAttribute('src');
+ invalidateScan();clearScanFrame();
  $('scanArchive').checked=false;$('scanItems').checked=false;$('receiptRaw').value='';
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCamera();});
 $('scanPhoto').onclick=async()=>{
- invalidateScan();$('scanArchive').checked=false;const id=scanEpoch;
+ invalidateScan();clearScanFrame();$('scanArchive').checked=false;const id=scanEpoch;
  try{
   const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:2560},height:{ideal:1920}},audio:false});
   if(id!==scanEpoch||document.hidden||!$('receiptDialog').open){stream.getTracks().forEach(t=>t.stop());return;}
@@ -86,37 +96,41 @@ $('scanPhoto').onclick=async()=>{
 $('scanSnap').onclick=()=>{try{scanFrame=scanCanvas($('scanVideo'));readScan();}catch(e){receiptFailure(e.message);}};
 $('scanFile').onchange=async e=>{
  const file=e.target.files[0];e.target.value='';if(!file)return;
- invalidateScan();$('scanArchive').checked=false;const id=scanEpoch;
+ invalidateScan();clearScanFrame();$('scanArchive').checked=false;const id=scanEpoch;
  try{
   if(!/^image\/(jpeg|png|webp|heic|heif|bmp|avif)$/.test(file.type)||file.size>32000000)throw Error('Выбери фото или скриншот до 32 МБ.');
   const image=await createImageBitmap(file);
   try{if(id!==scanEpoch)return;scanFrame=scanCanvas(image);}finally{image.close();}
   readScan();
- }catch(err){receiptFailure(err.message);}
+ }catch(err){if(id===scanEpoch&&$('receiptDialog').open)receiptFailure(err.message);}
 };
 $('scanAgain').onclick=()=>readScan();
-$('scanTurn').onclick=()=>{scanFrame=scanCanvas(scanFrame,90);readScan();};
+$('scanTurn').onclick=()=>{if(!scanFrame)return;try{scanFrame=scanCanvas(scanFrame,90);readScan();}catch(e){receiptFailure(e.message);}};
 async function readScan(){
  invalidateScan();
  const id=scanEpoch,c=scanFrame,alive=()=>id===scanEpoch&&$('receiptDialog').open;
+ if(!c||!alive())return;
  $('scanRetry').hidden=false;$('scanPreview').src=c.toDataURL('image/jpeg',.88);
  receiptFailure('Читаю чек на устройстве…');
  let worker;
  try{
-  await Promise.all(['jsQR.js','tesseract.min.js'].map(scanScript));
-  const image=$('scanAuto').checked?await rectify(c):c;
-  if(!alive())return;
   const pixels=x=>x.getContext('2d').getImageData(0,0,x.width,x.height).data;
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',pixels(c))),v=>v.toString(16).padStart(2,'0')).join('');
-  let qr=null;
-  for(const x of new Set([c,image])){
-   const code=jsQR(pixels(x),x.width,x.height);
-   if(code)try{qr=KassaFinance.parseFiscalReceipt(code.data);break;}catch{}
-  }
   if(!alive())return;
-  // Preserve a valid QR even if the OCR engine cannot start.
-  scanResult={qr,hash};
-  if(qr){$('scanReview').hidden=false;describeScan();}
+  let qr=null,image=c,decoder=false;
+  const decode=x=>{try{const code=jsQR(pixels(x),x.width,x.height);return code?KassaFinance.parseFiscalReceipt(code.data):null;}catch{return null;}};
+  const publishQR=()=>{scanResult={qr,hash};if(qr){$('scanReview').hidden=false;describeScan();receiptFailure('QR найден. Можно использовать его, пока читается текст.');}};
+  // Decode the original before any optional OCR or perspective correction.
+  try{await scanScript('jsQR.js');decoder=true;}catch{}
+  if(!alive())return;
+  if(decoder)qr=decode(c);
+  publishQR();
+  if($('scanAuto').checked){try{image=await rectify(c);}catch{image=c;}}
+  if(!alive())return;
+  if(!qr&&decoder&&image!==c){qr=decode(image);publishQR();}
+  // OCR is optional for QR receipts. A failed OCR load must not discard a valid QR.
+  await scanScript('tesseract.min.js');
+  if(!alive())return;
   worker=await Tesseract.createWorker('rus+eng',1,{workerPath:scanRoot+'worker.min.js',workerBlobURL:false,
    corePath:scanRoot.slice(0,-1),langPath:scanRoot.slice(0,-1),gzip:false,cacheMethod:'none',errorHandler:()=>{}});
   if(!alive())return;
@@ -137,7 +151,7 @@ async function readScan(){
   receiptFailure((qr?'QR найден. ':'Фискальный QR не прочитан. ')+(best.data.confidence<75?'Низкая уверенность. ':'')+'Сверь данные с оригиналом.');
   describeScan();
  }catch(e){if(alive())receiptFailure(scanResult?.qr?'QR прочитан. OCR недоступен: можно использовать QR или повторить распознавание.':'Не удалось прочитать. Повтори без автообработки. '+(e.message||e));}
- finally{if(worker){if(activeWorker===worker)activeWorker=null;await worker.terminate();}}
+ finally{if(worker){if(activeWorker===worker)activeWorker=null;await disposeScanWorker(worker);}}
 }
 function describeScan(){
  const q=scanResult?.qr,t=Receipt.parse($('scanText').value);
