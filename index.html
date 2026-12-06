@@ -1532,9 +1532,81 @@ body[data-font=xl] :is(.pro-block,.card,.v3-goal) .pro-row:has(>span:first-child
 #restoreReview{box-sizing:border-box;min-width:0;max-width:calc(100vw - 24px)}#restoreReview table{table-layout:fixed}#restoreReview thead th{white-space:normal;overflow-wrap:anywhere}#restoreReview th:first-child{width:40%}
 .hybrid-hero-allocation{display:flex;height:7px;gap:0;overflow:hidden}.hybrid-hero-allocation i{display:block;flex:none;height:100%}.hybrid-hero-allocation [data-allocation=payments]{background:#e8a08c}.hybrid-hero-allocation [data-allocation=reserve]{background:#a6b9db}.hybrid-hero-allocation [data-allocation=free]{background:#f6cb75}
 .hybrid-hero-breakdown .hero-payment-label b{color:#ffd2c2}.hybrid-hero-breakdown .hero-reserve-label b{color:#d8e6ff}.hero-day-detail{flex-basis:100%;font-weight:400;line-height:1.35;overflow-wrap:anywhere}.hybrid-hero-empty.hero-secondary-action{margin-top:6px;color:#e3d8ec;background:transparent}
+/* Signature — local ribbon and shared financial surfaces */
+:root{--sig-base:#222232;--sig-violet:#35254b;--sig-free:#b3a6ff;--sig-pay:#94b8eb;--sig-res:#d4a9d9;--sig-muted:#dfddee;--sig-line:#bdb5ec45;--sig-radius:20px}
+html.theme-light body.pro-home{background:#f2f3f7}
+body{--sig-size:14px}
+body[data-font=small]{--sig-size:13px}
+body[data-font=large]{--sig-size:16px}
+body[data-font=xl]{--sig-size:18px}
+body.pro-home #proDashboard .pro-hero.hybrid-hero-v2{
+ background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='.68' y2='.6'%3E%3Cstop stop-color='%23a99bf4' stop-opacity='.7'/%3E%3Cstop offset='1' stop-color='%237862cb' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x2='0' y2='1'%3E%3Cstop stop-color='%23a99bf4' stop-opacity='.62'/%3E%3Cstop offset='1' stop-color='%23a99bf4' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23a)' stroke='url(%23b)' stroke-width='.7' d='M178 -2 L125 58 Q105 83 143 118 H202 V-2Z'/%3E%3Cpath fill='url(%23b)' opacity='.21' d='M62 95L146 -2H78Z'/%3E%3C/svg%3E") right top/min(54%,260px) auto no-repeat,radial-gradient(80% 48% at 84% -12%,#574785,transparent),linear-gradient(158deg,#28283e,#1e1e30 72%,#2b2842);
+ border:1px solid #ffffff20;border-radius:var(--sig-radius);padding:14px 17px 4px;color:white;font:500 var(--sig-size)/1.35 system-ui;overflow-wrap:anywhere
+}
+#proDashboard .hybrid-hero-v2 button:not(.mini-help-button){background:none;border:0;margin:0;padding:0;min-width:0;max-width:100%;min-height:44px;text-align:left;color:var(--sig-muted);font:inherit;white-space:normal;overflow-wrap:anywhere;box-shadow:none;cursor:pointer}
+#proDashboard .hybrid-hero-v2 strong{display:block;color:white;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;line-height:1.2;letter-spacing:-.02em}
+#proDashboard .hybrid-hero-v2 svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#proDashboard #hybridHeroPlan[data-pick]{display:block;width:100%;color:white;font-weight:600}
+#hybridHeroPlan>span{display:block;margin-right:34px;border-left:3px solid var(--sig-free);padding-left:10px}
+#proDashboard #homeFreeCash{font-size:clamp(31px,2.72em,11vw);margin:5px 0 2px}
+.sig-period{color:var(--sig-muted);font-size:.93em}
+.sig-sr{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+#proDashboard .sig-bar{position:relative;display:flex;align-items:center;margin:-5px 0;background:none;height:44px}
+.sig-bar:before{content:"";position:absolute;inset:18px 0;background:#484860;border-radius:99px}
+#proDashboard .sig-bar button{position:relative;flex:none}
+[data-pick=free]{--segment:var(--sig-free);order:-1}
+[data-pick=payments]{--segment:var(--sig-pay)}
+[data-pick=reserve]{--segment:var(--sig-res)}
+.sig-bar button:after{content:"";display:block;background:var(--segment);border-radius:5px;height:8px;transition:transform .16s,opacity .16s}
+.sig-bar:has([aria-expanded=true]) button[aria-expanded=false]:after{opacity:.48}
+.sig-bar [aria-expanded=true]:after{transform:scaleY(1.5)}
+.sig-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#proDashboard .sig-pair button,#proDashboard #hybridHeroDaily,#proDashboard #sigPulse{display:flex;align-items:center;gap:10px}
+.sig-pair svg{color:var(--segment)}
+.sig-pair span,#hybridHeroDaily span{min-width:0}
+#proDashboard .sig-pair button+button{border-left:1px solid var(--sig-line);border-radius:0;padding-left:12px}
+#proDashboard #hybridHeroDaily{border:1px solid var(--sig-line);border-radius:12px;background:#bbb0ff20;width:100%;margin:10px 0 12px;padding:9px 13px;gap:17px}
+#homeDailyBudget{font-size:1.57em}
+#proDashboard #hybridHeroAccounts{display:flex;width:100%;flex-wrap:wrap;justify-content:space-between;align-items:center;border-top:1px solid var(--sig-line);border-radius:0}
+#homeAvailable{font-size:1.23em}
+.hybrid-hero-v2:not(:has(#homeFreeCash)) #hybridHeroAccounts{padding-right:32px!important}
+.hybrid-hero-v2:not(:has(#homeFreeCash)) #hybridHeroAccounts strong{width:100%;font-size:2em}
+#proDashboard #sigPulse{font-size:.92em;color:#ffceae;margin-top:-5px}
+#proDashboard #sigPulse[data-state=ok]{color:#91ddbf}
+#proDashboard #sigPulse[data-state=setup]{color:var(--sig-muted)}
+#sigDetail,#pulseReason{padding:10px 12px 0;background:#ffffff10;border-radius:12px;margin:6px 0}
+#proDashboard :is(#sigDetail,#pulseReason) button,#proDashboard #hybridHeroReserve,#proDashboard #hybridHeroPlan:not([data-pick]){display:block;color:#cfbeff;font-weight:650}
+#proDashboard .hybrid-hero-v2 button:focus-visible,.sig-chart:focus-within{outline:2px solid var(--sig-free);outline-offset:1px}
+#proMonthFlow{font-variant-numeric:tabular-nums;cursor:pointer}
+.sig-chart{position:relative;color:var(--ink2);font-size:var(--sig-size);margin:4px 0 8px;overflow-wrap:anywhere}
+.sig-chart svg{width:calc(100% - 16px);margin:0 8px;height:44px;display:block;overflow:visible;color:#8874da}
+.sig-chart input{position:absolute;inset:0;width:100%;height:44px;opacity:0;margin:0;padding:0;cursor:crosshair}
+.sig-chart output{display:block;text-align:right;font-size:.92em}
+@media(prefers-reduced-motion:no-preference){
+ #proDashboard button,.hybrid-actions button,nav button{transition:opacity .15s,background-color .16s}
+ #proDashboard button:active,.hybrid-actions button:active{opacity:.72}
+ @keyframes sigValue{from{opacity:.74}to{opacity:1}}
+ #homeFreeCash,#homeDailyBudget,#snack{animation:sigValue .16s}
+}
+@media(prefers-reduced-motion:reduce){.sig-bar button:after{transition:none}}
+/* A privacy curtain also excludes unmarked text, charts and controls from selection and accessibility. */
+body.pro-privacy>:not(#proScroll):not(#privacyCurtain):not(#storageWarning),body.pro-privacy #proScroll>:not(header),body.pro-privacy header>:not(.pro-brand),body.pro-privacy .pro-brand>:not(.brand-lockup):not(#screenPrivacy){display:none!important}
+body.pro-privacy #screenPrivacy{display:flex!important}
+#privacyCurtain{display:none}
+body.pro-privacy #privacyCurtain{display:block;position:fixed;top:24%;left:6%;width:88%;padding:25px;background:var(--sig-base);color:white;border-radius:20px;text-align:center;z-index:10}
+#proDashboard .sig-bar button{z-index:1}
+#proDashboard #homeFreeCash{font-weight:750}
+body.pro-privacy #proScroll header,body.pro-privacy #proScroll .pro-brand{display:flex!important}
+body.pro-privacy #proScroll .pro-brand{width:100%;justify-content:space-between}
+#proDashboard :is(#homeFreeCash,#homeDailyBudget,#homeAvailable).long-sum{font-size:clamp(18px,5.5vw,30px)}
+#proDashboard .sig-pair:has(.long-sum){grid-template-columns:1fr}
+#proDashboard .sig-pair:has(.long-sum) button{padding:0;border:0}
+#proDashboard .sig-pair:has(.long-sum) span{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
+#proDashboard #hybridHeroAccounts:not(:has(~ #sigPulse)),#proDashboard .hybrid-hero-v2:not(:has(#homeFreeCash)) #hybridHeroAccounts{border:0}
 </style>
 </head>
 <body>
+<div id="privacyCurtain">Финансы скрыты<br>Нажмите на значок глаза, чтобы вернуться.</div>
 
 <div id="proScroll">
 <header>
@@ -1647,7 +1719,7 @@ body[data-font=xl] :is(.pro-block,.card,.v3-goal) .pro-row:has(>span:first-child
     <div id="morePanelHeader" class="more-page-head" hidden><button type="button" id="moreBack">‹ Все разделы</button><h2 id="morePanelTitle"></h2></div>
     <section class="more-panel" data-more-section="appearance" hidden><h2>Режим приложения</h2><div class="card"><div class="pro-settings-row"><label for="proMode">Простой режим</label><input type="checkbox" role="switch" id="proMode"></div><button id="proViewHome" class="pro-switch">Посмотреть главную</button><p class="hint">Простой режим оставляет баланс, доходы, расходы, счета, историю и платежи. Расширенные инструменты скрыты, данные сохраняются.</p></div>
 <h2>Быстрый ввод</h2><div class="card"><label for="expressPrefType">Тип операции</label><select id="expressPrefType"><option value="exp">Расход</option><option value="inc">Доход</option><option value="save">В копилку</option><option value="invest">В инвестиции</option><option value="move">Перевод</option><option value="take">Из копилки</option><option value="divest">Из инвестиций</option></select><div class="field" id="expressDefaultSourceField"><label for="expressDefaultSource">Счёт списания по умолчанию</label><select id="expressDefaultSource"></select></div><div class="field" id="expressDefaultDestinationField"><label for="expressDefaultDestination">Счёт зачисления по умолчанию</label><select id="expressDefaultDestination"></select></div><div class="field"><label for="expressQuickAmounts">Быстрые суммы через запятую</label><input id="expressQuickAmounts" type="text" inputmode="decimal" placeholder="500, 1000, 3000"></div><button type="button" class="pro-switch" id="expressSettingsSave">Сохранить быстрый ввод</button><p class="pro-caption">Звёздочки счетов и категорий настраиваются прямо в форме. Удалённый счёт не заменяется автоматически: приложение попросит выбрать новый.</p></div>
-<h2>Внешний вид и конфиденциальность</h2><div class="card" id="proSecurityCard" style="display:none"><div class="pro-settings-row"><label for="proBio">Защита входа (лицо, отпечаток или PIN)</label><input type="checkbox" role="switch" id="proBio"></div><p class="pro-caption" id="proBioHint">Проверка при новом запуске приложения средствами Android.</p></div><div class="card"><div class="pro-settings-row"><label for="proFont">Размер шрифта</label><select id="proFont"><option value="small">Мелкий</option><option value="normal">Обычный</option><option value="large">Крупный</option><option value="xl">Очень крупный</option></select></div><div class="pro-settings-row"><label for="proDensity">Плотность интерфейса</label><select id="proDensity"><option value="compact">Компактный</option><option value="comfortable">Комфортный</option></select></div><div class="pro-settings-row"><label for="proPrivacy">Скрывать суммы главной</label><input type="checkbox" role="switch" id="proPrivacy"></div><button class="pro-switch" id="proOpenCapital">Все счета и капитал</button></div>
+<h2>Внешний вид и конфиденциальность</h2><div class="card" id="proSecurityCard" style="display:none"><div class="pro-settings-row"><label for="proBio">Защита входа (лицо, отпечаток или PIN)</label><input type="checkbox" role="switch" id="proBio"></div><p class="pro-caption" id="proBioHint">Проверка при новом запуске приложения средствами Android.</p></div><div class="card"><div class="pro-settings-row"><label for="proFont">Размер шрифта</label><select id="proFont"><option value="small">Мелкий</option><option value="normal">Обычный</option><option value="large">Крупный</option><option value="xl">Очень крупный</option></select></div><div class="pro-settings-row"><label for="proDensity">Плотность интерфейса</label><select id="proDensity"><option value="compact">Компактный</option><option value="comfortable">Комфортный</option></select></div><div class="pro-settings-row"><label for="proPrivacy">Скрыть финансовые экраны</label><input type="checkbox" role="switch" id="proPrivacy"></div><button class="pro-switch" id="proOpenCapital">Все счета и капитал</button></div>
 <h2>Оформление</h2>
     <div class="backup">
       <button id="palBtn">🎨 Цветовая схема</button>
@@ -2485,7 +2557,7 @@ function proProjection(horizon=30){
   events.sort((a,b)=>a.day-b.day||(a.type==='exp'?-1:1)-(b.type==='exp'?-1:1));
   const next=events.find(e=>e.type==='inc');
 
-  const days=next?Math.max(1,next.day):horizon;
+  const days=next?next.day:horizon;
   const obligations=events.filter(e=>e.type==='exp'&&e.day<=days).reduce((s,e)=>s+e.sum,0);
   const reserve=Math.max(0,Number(DB.settings.proReserve)||0);
   const available=handTotal(), free=available-obligations-reserve;
@@ -2867,13 +2939,38 @@ function renderProDashboard(inc,exp){
   const action=(id,icon,label)=>'<button id="'+id+'">'+proIcon(icon)+label+'</button>';
   const heroLabel=balances.past?'Расчётный остаток на '+balances.cutoff.slice(8)+'.'+balances.cutoff.slice(5,7):balances.future?'Текущий остаток · не прогноз':'На счетах и в кошельке';
   const heroPlan=isCurrent&&projection.next;
-  // Allocate only cash already on hand; never show expected income as available money.
-  const heroCash=Math.max(0,projection.available),heroPay=Math.min(heroCash,projection.obligations),heroReserve=Math.min(Math.max(0,heroCash-heroPay),projection.reserve);
-  const heroPercent=value=>heroCash>0?Math.max(0,Math.min(100,value/heroCash*100)):0;
-  const heroMeter='<div class="hybrid-hero-meter hybrid-hero-allocation pro-sensitive" aria-hidden="true"><i data-allocation="payments" style="width:'+heroPercent(heroPay)+'%"></i><i data-allocation="reserve" style="width:'+heroPercent(heroReserve)+'%"></i><i data-allocation="free" style="width:'+heroPercent(Math.max(0,heroCash-heroPay-heroReserve))+'%"></i></div>';
-  const heroAccounts='<button type="button" class="hybrid-hero-amount'+(heroPlan?' hybrid-hero-secondary':'')+'" id="hybridHeroAccounts" aria-label="Открыть текущие счета и капитал"><span>'+(heroPlan?'<small>'+esc(heroLabel)+'</small>':'')+'<strong class="'+(heroPlan?'hybrid-actual-value':'pro-big')+' num pro-sensitive" id="homeAvailable">'+esc(fmt(liquid))+'</strong></span><span class="hybrid-hero-arrow" aria-hidden="true">↗</span></button>';
-  const heroForecast=heroPlan?'<div class="hybrid-hero-head">Свободные деньги · можно потратить</div><button type="button" class="hybrid-hero-amount hybrid-hero-free" id="hybridHeroPlan" aria-label="Подробнее о свободных деньгах и дневном бюджете"><span class="pro-big num pro-sensitive" id="homeFreeCash">'+esc(fmt(Math.max(0,projection.free)))+'</span><span class="hybrid-hero-arrow" aria-hidden="true">↗</span></button><p class="daily-first-caption">До '+esc(projection.next.date.slice(8)+'.'+projection.next.date.slice(5,7))+' · после записанных платежей и резерва</p>'+(projection.free<0?'<p class="hybrid-hero-shortage pro-sensitive">Не хватает '+esc(fmt(-projection.free))+'</p>':'')+heroMeter+'<div class="hybrid-hero-breakdown"><span class="hero-payment-label">Обязательные платежи <b class="pro-sensitive">'+esc(fmt(projection.obligations))+'</b></span><span class="hero-reserve-label">Неприкосновенный резерв <b class="pro-sensitive">'+esc(fmt(projection.reserve))+'</b></span></div><button type="button" class="hybrid-hero-day" id="hybridHeroDaily"><span><small>Безопасный лимит на день</small><strong class="pro-sensitive" id="homeDailyBudget">'+esc(fmt(projection.daily))+'</strong><small class="hero-day-detail">Включая день поступления · по записанным планам</small></span><span aria-hidden="true">↗</span></button>'+heroAccounts:'<div class="hybrid-hero-head">'+esc(heroLabel)+'</div>'+heroAccounts+(isCurrent?'<p class="daily-first-caption">Свободные деньги пока не рассчитаны: нет даты ожидаемого дохода.</p><button type="button" class="hybrid-hero-empty" id="hybridHeroPlan">Настроить доходы и платежи <span>↗</span></button><button type="button" class="hybrid-hero-empty hero-secondary-action" id="hybridHeroReserve">Резерв и прогноз <span>↗</span></button>':'');
-  $('proDashboard').innerHTML='<div class="pro-hero hybrid-hero-v2">'+heroForecast+
+  const p=projection,a=KassaFinance.cashAllocation(p.available,p.obligations,p.reserve);
+  const pulse=KassaFinance.budgetPulse(p,breakdown,DB.budgets);
+  const messages={
+    risk:['Риск нехватки средств','По плану на 30 дней собственных денег не хватает. Платежи учитываются до доходов в тот же день.'],
+    reserve:['Резерв под угрозой','В ближайшие 30 дней остаток по плану ниже резерва.'],
+    over:['Расходы выше плана','Превышен месячный лимит хотя бы одной категории.'],
+    ok:['Бюджет в норме','По записанным планам на 30 дней денег хватает на платежи и резерв.'],
+    setup:['Нужно настроить бюджет','В прогнозе на 30 дней нет поступлений. Добавьте доходы и платежи.']
+  };
+  const icon=path=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>';
+  const money=(n,id='')=>'<strong '+(id?'id="'+id+'"':'')+' class="num pro-sensitive'+(fmt(n).length>14?' long-sum':'')+'">'+esc(fmt(n).replace(/[\u00a0\u202f](?=\d)/g,' '))+'</strong>';
+  const heroAccounts='<button id="hybridHeroAccounts"><span>'+esc(heroPlan?'Общий остаток':heroLabel)+'</span>'+money(liquid,'homeAvailable')+'</button>';
+  const parts={
+    payments:['Платежи',a.payments,p.obligations,'Обязательства до поступления включительно.','Ближайшие платежи'],
+    reserve:['Резерв',a.protectedReserve,p.reserve,'Сумма, которую вы решили сохранить.','Настроить резерв'],
+    free:['Доступно для расходов',a.free,a.free,'Собственные деньги после записанных платежей и резерва.','Открыть прогноз']
+  };
+  const pick=(k,path)=>'<button data-pick="'+k+'">'+icon(path)+'<span>'+parts[k][0]+money(parts[k][2])+'</span></button>';
+  const warning=a.shortage>0?'<div class="hybrid-hero-shortage">Не хватает '+esc(fmt(a.shortage))+' на платежи и резерв.'+(heroPlan?' На шкале только покрытая часть.':' Доступно '+esc(fmt(a.free))+'.')+'</div>':'';
+  const period=heroPlan?new Date(p.next.date+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long',...(p.next.date.slice(0,4)!==String(viewYear)?{year:'numeric'}:{})}):'';
+  const count=heroPlan?p.next.day+1:0;
+  const unit=count>=11&&count<=14?'дней':count%10===1?'день':[2,3,4].includes(count%10)?'дня':'дней';
+  const heroForecast=heroPlan?
+    '<button id="hybridHeroPlan" data-pick="free"><span>Доступно для расходов</span>'+money(a.free,'homeFreeCash')+'</button>'+
+    '<div class="sig-period">До '+esc(period)+' · '+count+' '+unit+'<span class="sig-sr"> включительно, после записанных платежей и резерва</span></div>'+warning+
+    '<div class="hybrid-hero-allocation sig-bar" role="group" aria-label="Распределение собственных денег">'+Object.entries(parts).map(([k,[name,n]])=>'<button data-pick="'+k+'" data-allocation="'+k+'" style="width:'+(a.cash?n/a.cash*100:0)+'%" aria-label="'+name+'" tabindex="-1"></button>').join('')+'</div>'+
+    '<div class="sig-pair">'+pick('payments','M3 9h18M3 6h18v13H3z')+pick('reserve','M12 2l9 4v5q0 6-9 11-9-5-9-11V6z')+'</div>'+
+    '<div id="sigDetail" hidden aria-live="polite"></div>'+
+    '<button id="hybridHeroDaily">'+icon('M4 5h16v16H4zM8 3v4m8-4v4M4 10h16')+'<span>Можно тратить в день'+money(p.daily,'homeDailyBudget')+'</span></button>'+heroAccounts:
+    heroAccounts+(isCurrent?warning+'<p>В плане на 30 дней нет даты ожидаемого дохода.</p><button id="hybridHeroPlan">Настроить доходы и платежи</button><button id="hybridHeroReserve">Резерв и прогноз</button>':'');
+  const pulseButton=isCurrent?'<button id="sigPulse" data-state="'+pulse+'" aria-expanded="false">'+icon('M2 12h5l3-7 4 14 3-7h5')+messages[pulse][0]+'</button><div id="pulseReason" hidden>'+messages[pulse][1]+'<template><button id="pulseGo">'+(pulse==='over'?'Лимиты категорий':pulse==='setup'?'Настроить план':'Посмотреть прогноз')+'</button></template></div>':'';
+  $('proDashboard').innerHTML='<div class="pro-hero hybrid-hero-v2">'+heroForecast+pulseButton+
   (balances.past?'<p class="daily-first-caption hybrid-hero-history">Расчёт на конец месяца. Начальные остатки без даты и текущие курсы могут влиять на сумму.</p>':'')+'</div>'+
   '<div class="pro-actions">'+action('proAdd','plus','Записать операцию')+action('proBank','bank','Выписка')+action('proAccounts','wallet','Счета')+action('proTools','more','Инструменты')+'</div>'+
   '<div class="pro-block" id="proDaily"><h3>Бюджет на день</h3><div class="pro-big pro-sensitive">'+esc(projection.next?fmt(projection.daily)+' / день':'—')+'</div><p class="pro-caption">'+(projection.next?'До дохода '+projection.next.date.slice(8)+'.'+projection.next.date.slice(5,7)+' · обязательства '+esc(fmt(projection.obligations)):'Добавь ожидаемый доход и обязательные платежи.')+'</p><button class="pro-link" id="proGoPlan">План и симулятор покупки →</button></div>'+
@@ -2895,6 +2992,24 @@ function renderProDashboard(inc,exp){
   const meta=document.createElement('div');meta.className='pro-period-meta';
   meta.innerHTML='<span>'+esc(MONTHS[viewMonth]+' '+viewYear)+' · '+scope.length+' оп.</span><button id="proMonthHistory">Расходы →</button>';
   $('proMonthFlow').querySelector('h3').after(meta);
+  const series=KassaFinance.expenseSeries(scope,viewYear+'-'+String(viewMonth+1).padStart(2,'0'),balances.future?0:isCurrent?now.getDate():days);
+  const chart=document.createElement('div');chart.className='sig-chart';
+  $('homeActualExpense').after(chart);
+  if(series.length){
+    const last=series.length-1,max=Math.max(...series)||1;
+    const x=i=>last?300*i/last:150,y=i=>40-36*series[i]/max;
+    const points=series.map((_,i)=>x(i)+','+y(i)).join(' ');
+    chart.innerHTML='<svg viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true"><polygon fill="currentColor" opacity=".10" points="0,44 '+points+' 300,44" '+(!last?'visibility="hidden"':'')+'/><polyline fill="none" stroke="currentColor" stroke-width="2" points="'+points+'"/><circle fill="currentColor" r="4"/></svg><input type="range" aria-label="Расходы с начала месяца" min="0" max="'+last+'" value="'+last+'"><output></output>';
+    const slider=chart.querySelector('input'),dot=chart.querySelector('circle');
+    slider.oninput=()=>{
+      const i=Number(slider.value),label='По '+(i+1)+' число · '+fmt(series[i]);
+      slider.setAttribute('aria-valuetext',label);
+      chart.querySelector('output').textContent=label;
+      dot.setAttribute('cx',x(i));dot.setAttribute('cy',y(i));
+    };
+    slider.oninput();
+  }else chart.textContent='Нет фактических расходов';
+  $('proMonthFlow').onclick=e=>{if(!e.target.closest('button,.sig-chart,a,input,summary'))openExpenseCategory(null);};
   $('proMonthHistory').onclick=()=>openExpenseCategory(null);
   const future=allScope.length-scope.length;
   if(future){const p=document.createElement('p');p.className='pro-caption';p.textContent='Будущих записей: '+future+'. Они не включены в фактические расходы и доходы.';$('proMonthFlow').appendChild(p);}
@@ -2970,6 +3085,29 @@ function renderProDashboard(inc,exp){
   $('hybridHeroAccounts').onclick=()=>{viewMode='cap';render();proScrollTop();};
   if($('hybridHeroPlan'))$('hybridHeroPlan').onclick=()=>heroPlan?openPlanSection('forecast'):openTool('plans');
   if($('hybridHeroReserve'))$('hybridHeroReserve').onclick=()=>openPlanSection('forecast');
+  const planTarget=k=>{
+    openPlanSection(k==='payments'?'overview':'forecast');
+    const panel=$(k==='payments'?'proPlanPayments':k==='reserve'?'proDailyPlan':'proForecast30');
+    if(panel){panel.hidden=false;panel.style.display='block';panel.scrollIntoView({block:'start'});}
+    if(k==='reserve')$('proReserve')?.focus();
+  };
+  if(isCurrent){
+    $('sigPulse').onclick=()=>{const reason=$('pulseReason');reason.hidden=!reason.hidden;if(!reason.hidden&&!$('pulseGo'))reason.append(reason.querySelector('template').content);$('sigPulse').setAttribute('aria-expanded',String(!reason.hidden));};
+    $('pulseReason').querySelector('template').content.querySelector('button').onclick=()=>pulse==='setup'?openTool('plans'):pulse==='over'?$('budgetBtn').click():planTarget('free');
+  }
+  if(heroPlan){
+    const buttons=root.querySelectorAll('[data-pick]'),detail=$('sigDetail');
+    buttons.forEach(btn=>{
+      btn.setAttribute('aria-controls','sigDetail');btn.setAttribute('aria-expanded','false');
+      btn.onclick=()=>{
+        const k=btn.dataset.pick,[name,funded,target,explain,link]=parts[k];
+        detail.hidden=btn.getAttribute('aria-expanded')==='true';
+        buttons.forEach(b=>b.setAttribute('aria-expanded',String(!detail.hidden&&b.dataset.pick===k)));
+        detail.innerHTML=detail.hidden?'':'<b>'+name+' · '+esc(fmt(target))+'</b><br>'+explain+(funded<target?' Покрыто '+esc(fmt(funded))+'.':'')+'<button>'+link+' →</button>';
+        if(!detail.hidden)detail.querySelector('button').onclick=()=>planTarget(k);
+      };
+    });
+  }
   if($('hybridHeroDaily'))$('hybridHeroDaily').onclick=()=>openPlanSection('forecast');
   $('proGoPlan').onclick=()=>openPlanSection('forecast');
   $('proAdd').onclick=()=>$('addBtn').click();
@@ -4241,6 +4379,7 @@ function saveExpress(){
   const origin=txOriginalView;
   if(!editingId&&origin?.viewMode==='month'&&origin.proPage==='home'){const d=new Date(rec.date+'T00:00');viewYear=d.getFullYear();viewMonth=d.getMonth();}
   clearDraft();const added=!editingId;txSaving=false;$('saveBtn').disabled=false;$('saveMoreBtn').disabled=false;render();
+  try{window.KassaAndroid?.savedHaptic?.();}catch{}
   if(saveAndContinue&&added){saveAndContinue=false;editingId=null;formReceipt=null;initScanForm(null);$('amount').value='';$('note').value='';$('date').value=proISO(new Date());formDateChoice='today';setExpressType(expressMode,false);$('amount').blur();showAddedUndo(rec);return;}
   saveAndContinue=false;closeTxSheet();clearDraft();if(added)showAddedUndo(rec);else showSavedFeedback();
 }

@@ -126,6 +126,9 @@ public class MainActivity extends Activity {
         });
         web.addJavascriptInterface(new Object(){
             // The updater never loads a remote site in the privileged WebView.
+            @JavascriptInterface public void savedHaptic(){
+                runOnUiThread(() -> web.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY));
+            }
             @JavascriptInterface public void scanReceipt(){
                 runOnUiThread(()->{
                     if(!sqliteBeta()||!pageReady||web==null||authenticating||web.getVisibility()!=android.view.View.VISIBLE||scanningReceipt)return;

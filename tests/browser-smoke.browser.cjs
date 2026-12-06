@@ -1182,3 +1182,26 @@ for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390
  });
  assert.ok(fit.contained&&fit.columns===5&&fit.rows>0&&fit.scroll,JSON.stringify(fit));
 }));
+
+for(const [name,engine,width] of [['Chromium',chromium,320],['WebKit',webkit,390]])test(name+' Signature: allocation, chart, pulse and privacy',async()=>withPage(engine,width,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ await page.evaluate(()=>{
+  const d=new Date(),today=proISO(d);d.setDate(d.getDate()+3);
+  DB.accounts=[];DB.plans=[];DB.settings.proCreditLines=[];DB.settings.handStart=1000;DB.settings.proReserve=1200;
+  DB.txs=[{id:'a',date:today,type:'exp',sum:10,cat:'A'},{id:'b',date:proISO(d),type:'inc',sum:1000}];save();render();
+ });
+ assert.equal(await page.locator('#sigPulse').getAttribute('data-state'),'reserve');
+ await page.locator('[data-allocation=reserve]').click();
+ assert.match(await page.locator('#sigDetail').innerText(),/Покрыто/);
+ await page.locator('.sig-pair [data-pick=payments]').click();
+ assert.match(await page.locator('#sigDetail').innerText(),/Ближайшие платежи/);
+ await page.locator('.sig-chart input').press('Home');
+ assert.match(await page.locator('.sig-chart output').innerText(),/По 1 число/);
+ await page.locator('#screenPrivacy').click();
+ await page.reload();
+ assert.equal(await page.locator('#sigPulse').isVisible(),false);
+ assert.doesNotMatch(await page.locator('body').ariaSnapshot(),/₽|Резерв|Расходы/);
+ assert.doesNotMatch(await page.evaluate(()=>{const s=getSelection();s.selectAllChildren(document.body);const text=s.toString();s.removeAllRanges();return text;}),/₽|Резерв|Расходы/);
+ await page.locator('#screenPrivacy').click();
+ assert.equal(await page.locator('#sigDetail').isVisible(),false);
+}));

@@ -370,7 +370,7 @@
   }
   function cashNavigator(today,available,events,reserve=0,horizon=30){
     if(!validISODate(today)||!Number.isFinite(available)||!Number.isFinite(reserve)||reserve<0||
-       !Number.isInteger(horizon)||horizon<1||horizon>90)throw Error('Проверь условия прогноза');
+       !Number.isInteger(horizon)||horizon<0||horizon>90)throw Error('Проверь условия прогноза');
     for(const event of events){
       if(!Number.isInteger(event.day)||event.day<0||!['inc','exp'].includes(event.type)||
          !Number.isFinite(event.sum)||event.sum<0)throw Error('Проверь сумму и дату платежа');
@@ -439,6 +439,25 @@
     }
     const plan=(id,name,type,sum,day)=>({id,name,type,sum,day,shift:'none',lastDone:day<=now.getUTCDate()?today.slice(0,7):''});
     return {txs,accounts:[{id:'demo-cash',kind:'cash',name:'Основной счёт',cur:'₽',start:25000},{id:'demo-sav',kind:'sav',name:'Отпуск',cur:'₽',start:35000,goal:200000},{id:'demo-inv',kind:'inv',name:'Инвестиции',cur:'₽',start:55000}],plans:[plan('demo-p1','Зарплата','inc',105000,1),plan('demo-p2','Аванс','inc',25000,16),plan('demo-p3','Аренда','exp',26000,5),plan('demo-p4','Кредит','exp',12000,10),plan('demo-p5','Интернет','exp',900,12)],budgets:{Еда:25000,Кафе:3500,Транспорт:10000},settings:{cur:'₽',palette:'premium',proSimple:false,proReserve:20000,proDebts:[{name:'Демо: потребительский кредит',balance:180000}],proCreditLines:[{name:'Демо: кредитная карта',limit:100000,used:18000,minimum:1200,due:date(1,10)}]}};
+  }
+  function budgetPulse(p,breakdown,budgets){
+    // low includes obligations before any income credited on the same date.
+    const floor=p.points.reduce((n,row)=>Math.min(n,row.low??row.balance),p.available-p.obligations);
+    if(floor<0)return 'risk';
+    if(floor<p.reserve)return 'reserve';
+    if(breakdown.rows.some(row=>Number(budgets[row.category])>0&&row.amount>Number(budgets[row.category])))return 'over';
+    return p.next?'ok':'setup';
+  }
+  function expenseSeries(scope,month,last){
+    const sums=Array(last).fill(0);
+    let found=false;
+    for(const t of scope){
+      if(t.type!=='exp'||!t.date.startsWith(month+'-'))continue;
+      const day=Number(t.date.slice(8));
+      if(day>=1&&day<=last){sums[day-1]+=t.sum;found=true;}
+    }
+    let total=0;
+    return found?sums.map(n=>total+=n):[];
   }
   function cashAllocation(available,obligations,reserve){
     if(![available,obligations,reserve].every(Number.isFinite)||obligations<0||reserve<0)throw Error('Некорректные данные бюджета');
@@ -899,5 +918,5 @@
     for(const t of rows){const key=t.date.slice(0,7);if(!months.has(key))months.set(key,[]);months.get(key).push(t);if(t.date<=today)actual.push(t);}
     return {actual,month(year,month){return months.get(String(year).padStart(4,'0')+'-'+String(month+1).padStart(2,'0'))||[];}};
   }
-  return Object.freeze({categoryRows,photoChecksum,parseFiscalReceipt,receiptAlreadyRecorded,reconcileBalance,validateLocalSnapshot,portableBackup,monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,movementAmount,rankCategories,expressPreferences,parseAccountAmount,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,csvRecords,detectBankCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,cashNavigator,simulateCash,creditOverview,comparePeriods,periodReport,financialReport,storageKey,demoDatabase,widgetLayout,reorderWidgetGroup,cashAllocation,favoriteTemplates,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,bulkCategory,updateCategoryRule,transferCandidates,mergeTransfer,splitTransfer,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,capitalSnapshot,capitalHistory,recordCapitalSnapshot,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,dataAudit,createStorageAdapter,transactionIndex});
+  return Object.freeze({categoryRows,photoChecksum,parseFiscalReceipt,receiptAlreadyRecorded,reconcileBalance,validateLocalSnapshot,portableBackup,monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,movementAmount,rankCategories,expressPreferences,parseAccountAmount,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,csvRecords,detectBankCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,cashNavigator,simulateCash,creditOverview,comparePeriods,periodReport,financialReport,storageKey,demoDatabase,widgetLayout,reorderWidgetGroup,budgetPulse,expenseSeries,cashAllocation,favoriteTemplates,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,bulkCategory,updateCategoryRule,transferCandidates,mergeTransfer,splitTransfer,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,capitalSnapshot,capitalHistory,recordCapitalSnapshot,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,dataAudit,createStorageAdapter,transactionIndex});
 });
