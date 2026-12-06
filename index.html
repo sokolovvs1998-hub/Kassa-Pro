@@ -1449,7 +1449,7 @@ body.pro-home #proDashboard .pro-actions .v3-widget-customize svg{color:inherit}
 body .pro-form,body .pro-form label,body .field,body .card,body .pro-block,body .pro-settings-row{min-width:0;max-width:100%;box-sizing:border-box}
 body input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),body select,body textarea{box-sizing:border-box;min-width:0;max-width:100%}
 body .pro-form label{display:block}
-body input[type=date]{display:block;width:100%;min-width:0;max-width:100%;-webkit-appearance:none;appearance:none;text-align:left;overflow:hidden}
+body input[type=date]:not([hidden]){display:block;width:100%;min-width:0;max-width:100%;-webkit-appearance:none;appearance:none;text-align:left;overflow:hidden}
 body input[type=date]::-webkit-date-and-time-value{text-align:left;min-width:0}
 body .pro-settings-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,46%);align-items:center;gap:8px}
 body .pro-settings-row select,body #setView .pro-settings-row select{width:100%;min-width:0;max-width:100%;text-overflow:ellipsis}
@@ -1480,7 +1480,7 @@ body .more-page-head h2{flex:1 1 160px;min-width:0;overflow-wrap:break-word}
 @media(max-width:350px){body .pro-settings-row{grid-template-columns:minmax(0,1fr) minmax(0,44%)}}
 
 
-body.pro-home #proDashboard .hybrid-hero-v2{background:linear-gradient(145deg,#292139 0%,#423155 100%);border:1px solid #ffffff15;padding:15px 16px 14px;min-width:0;color:#fffaf0;border-radius:var(--ui-radius,18px)}
+body.pro-home #proDashboard .hybrid-hero-v2,body[data-density=compact].pro-home #proDashboard .hybrid-hero-v2{background:var(--kassa-hero,#35254b);background-image:linear-gradient(145deg,transparent 15%,#ffffff0d 100%);border:1px solid #ffffff15;padding:15px 16px 14px;min-width:0;color:#fffaf0;border-radius:var(--radius,18px)}
 body.pro-home #proDashboard .hybrid-hero-v2>.mini-help-button{position:absolute;float:none;top:6px;right:6px;margin:0}
 .hybrid-hero-head{padding-right:44px;font-size:12px;font-weight:650;letter-spacing:.35px;color:#e3d8ec;line-height:1.4}
 .hybrid-hero-amount{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;text-align:left;border:0;background:none;color:inherit;padding:5px 0;min-height:48px;font:inherit}
@@ -3744,7 +3744,7 @@ function renderHistory(scope){
       ${dayTx.map(t => {
         const sub = [t.note ? txLabel(t) : '', txVia(t)].filter(Boolean).join(' · ');
         return `
-        <div class="tx" role="button" tabindex="0" data-id="${esc(t.id)}">
+        <div class="tx" role="button" tabindex="0" data-id="${esc(t.id)}" data-category="${esc(t.cat||'Без категории')}">
           <div class="tx-ico ${t.type}">${txIcon(t)}</div>
           <div class="tx-info">
             <div class="tx-cat">${esc(t.note||txLabel(t))}</div>
@@ -5782,7 +5782,7 @@ function renderDataAudit(){
   for(const t of DB.txs){const month=t.date.slice(0,7);monthCounts.set(month,(monthCounts.get(month)||0)+1);}
   const months=[...monthCounts.keys()].sort().reverse();
   audit.innerHTML='<div class="pro-row"><span>Всего операций</span><strong>'+DB.txs.length+'</strong></div><div class="pro-row"><span>Счетов / платежей</span><strong>'+DB.accounts.length+' / '+DB.plans.length+'</strong></div>'+months.map(m=>'<button class="pro-switch pro-audit-month" data-month="'+esc(m)+'">'+esc(MONTHS[Number(m.slice(5))-1]+' '+m.slice(0,4))+' · '+monthCounts.get(m)+' оп. →</button>').join('')+'<p class="pro-caption">Нажми на месяц, чтобы проверить записи. Будущие операции сохранены отдельно по своим датам.</p><h4>Диагностика данных</h4>'+(integrity.findings.length?integrity.findings.map(x=>'<div class="pro-row"><span>'+esc(x.label)+'</span><strong>'+x.count+'</strong></div>').join(''):'<p class="pro-caption">Проверяемых отклонений не найдено.</p>')+'<p class="pro-caption">Это подсказки для проверки, не автоматическое исправление. Будущие и валютные записи могут быть нормальными.</p>';
-  audit.querySelectorAll('button').forEach(b=>b.onclick=()=>{viewYear=Number(b.dataset.month.slice(0,4));viewMonth=Number(b.dataset.month.slice(5))-1;ledgerMode='month';proHistoryFilter='all';proHistoryAccount='';proHistoryCategory=null;searchQ='';$('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();});
+  audit.querySelectorAll('button[data-month]').forEach(b=>b.onclick=()=>{viewYear=Number(b.dataset.month.slice(0,4));viewMonth=Number(b.dataset.month.slice(5))-1;ledgerMode='month';proHistoryFilter='all';proHistoryAccount='';proHistoryCategory=null;searchQ='';$('searchIn').value='';$('searchClear').style.display='none';$('tabHistory').click();});
 }
 window.proRefreshReminders=()=>{
   const native=window.KassaAndroid,box=$('nativeReminders');
