@@ -1391,3 +1391,28 @@ test('Editing and deleting fractional expenses preserves balance and supports sa
  await page.locator('#saveBtn').click();assert.match(await page.locator('#txFormError').innerText(),/дату операции/);
  assert.equal(await page.evaluate(()=>DB.txs.length),2);
 }));
+
+
+test('Currency settings cannot relabel recorded money and historical exchange edits preserve original values',async()=>withPage(chromium,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ await page.evaluate(()=>{
+  DB.settings.cur='₽';DB.settings.rates={'$':90,'€':100};DB.settings.handStart=1000;DB.settings.proReserve=0;DB.settings.proCreditLines=[];DB.plans=[];DB.templates=[];DB.budgets={};DB.settings.expressEntry={};
+  DB.accounts=[{id:'usd',kind:'cash',name:'Доллары',cur:'$',start:100},{id:'rub',kind:'cash',name:'Рубли',cur:'₽',start:0},{id:'eur',kind:'cash',name:'Евро',cur:'€',start:0}];
+  DB.txs=[{id:'old-exchange',type:'move',acc:'usd',to:'eur',exchange:{from:10,to:9},sum:800,cat:'Перевод',date:proISO(new Date())}];
+  save();render();
+  window.currencyAlerts=[];window.alert=m=>currencyAlerts.push(m);
+ });
+ const before=await page.evaluate(()=>JSON.stringify(DB));
+ await page.evaluate(()=>{$('baseCurBtn').click();pickCur='$';$('baseCurSaveBtn').click();});
+ assert.equal(await page.evaluate(()=>JSON.stringify(DB)),before);
+ assert.match(await page.evaluate(()=>currencyAlerts.at(-1)),/Основную валюту нельзя менять/);
+ await page.evaluate(()=>{$('baseCurCancelBtn').click();openAccSheet(accById('usd'));accCurPick='₽';$('accSaveBtn').click();});
+ assert.equal(await page.evaluate(()=>JSON.stringify(DB)),before);
+ assert.match(await page.evaluate(()=>currencyAlerts.at(-1)),/Нельзя изменить валюту счёта/);
+ await page.evaluate(()=>{$('accWrap').classList.remove('open');openTxSheet(DB.txs[0]);$('note').value='Уточнение';});
+ await page.locator('#saveBtn').click();
+ assert.deepEqual(await page.evaluate(()=>({sum:DB.txs[0].sum,exchange:DB.txs[0].exchange,note:DB.txs[0].note,usd:accBalanceCur(accById('usd')),eur:accBalanceCur(accById('eur'))})),{sum:800,exchange:{from:10,to:9},note:'Уточнение',usd:90,eur:9});
+ await page.evaluate(()=>{openTxSheet(null);setExpressType('move',true);formSource='usd';formDestination='rub';renderAccChips();});
+ await page.locator('#amount').fill('10');await page.locator('#rate').fill('95');await page.locator('#saveBtn').click();
+ assert.deepEqual(await page.evaluate(()=>({sum:DB.txs.at(-1).sum,exchange:DB.txs.at(-1).exchange,usd:accBalanceCur(accById('usd')),rub:accBalanceCur(accById('rub'))})),{sum:950,exchange:{from:10,to:950},usd:80,rub:950});
+}));
