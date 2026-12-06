@@ -2186,7 +2186,7 @@ body[data-font=xl].pro-ledger #history .tx-sum{grid-column:2;text-align:left}
 <div class="sheet-wrap" id="baseCurWrap">
   <div class="sheet">
     <h3>Основная валюта</h3>
-    <p class="hint" style="text-align:left;margin:0 0 12px">В ней ведётся весь учёт и показываются суммы. Записанные числа при смене не пересчитываются — меняется только значок.</p>
+    <p class="hint" style="text-align:left;margin:0 0 12px">В этой валюте ведётся учёт. Выбрать другую основную валюту можно до внесения финансовых данных. Для долларов и евро можно создать отдельные счета.</p>
     <div class="chips" id="baseCurChips" style="margin-bottom:8px"></div>
     <button class="save-btn" id="baseCurSaveBtn">Сохранить</button>
     <button class="cancel-btn" id="baseCurCancelBtn">Отмена</button>
@@ -2368,8 +2368,10 @@ const accById = id => DB.accounts.find(a=>a.id===id);
 const accBalance = (acc,txs=proActualTxs()) => KassaFinance.accountDelta(acc.id,txs);
 function rateOf(cur){
   if (cur === DB.settings.cur) return 1;
-  if (cur === '₽'){ const r = DB.settings.rates[DB.settings.cur]; return r ? 1/r : 1; }
-  return DB.settings.rates[cur] || 1;
+  const direct=Number(DB.settings.rates[cur]);
+  if(Number.isFinite(direct)&&direct>0)return direct;
+  if(cur==='₽'){const r=Number(DB.settings.rates[DB.settings.cur]);return r>0?1/r:1;}
+  return 1;
 }
 const roundedMoney = n => Math.round(n*100)/100 || 0;
 const accBalanceCur = acc => roundedMoney((acc.start||0) + accBalance(acc));
@@ -4351,10 +4353,11 @@ function buildExpressRecord(){
       const rawRate=$('rate').value.trim().replace(/\s/g,'').replace(',','.'),rate=Number(rawRate);
       if(!/^\d+(?:\.\d+)?$/.test(rawRate)||!Number.isFinite(rate)||rate<=0)throw Error('Введи курс: сколько единиц '+currencies.to+' получается за 1 '+currencies.from+'.');
       destinationSum=Math.round(inputSum*rate*100)/100;
+      if(!Number.isFinite(destinationSum)||destinationSum<=0)throw Error('После обмена сумма слишком мала или некорректна. Проверь сумму и курс.');
     }
     if(cross||currencies.from!==DB.settings.cur){
       exchange={from:inputSum,to:destinationSum};
-      sum=formSource===''?inputSum:formDestination===''?destinationSum:Math.round(inputSum*rateOf(currencies.from)*100)/100;
+      sum=currencies.from===DB.settings.cur?inputSum:currencies.to===DB.settings.cur?destinationSum:Math.round(inputSum*rateOf(currencies.from)*100)/100;
     }
   }
   if(!Number.isFinite(sum)||sum<=0)throw Error('Проверь сумму после пересчёта валюты.');
@@ -4378,6 +4381,7 @@ function buildExpressRecord(){
     }
   }
   if(formSource&&formSource===formDestination)throw Error('Источник и назначение должны отличаться.');
+  if(prevRecord?.exchange&&rec.exchange&&prevRecord.type===rec.type&&['src','dst','acc','to'].every(k=>(prevRecord[k]||'')===(rec[k]||''))&&prevRecord.exchange.from===rec.exchange.from&&prevRecord.exchange.to===rec.exchange.to){rec.sum=prevRecord.sum;}
   delete rec.receiptQr;
   if(formReceipt){
     if(expressMode!=='exp'||formCur!=='₽'||Math.round(inputSum*100)!==Math.round(formReceipt.amount*100)||date!==formReceipt.date)throw Error('Сумма, дата и валюта должны совпадать с чеком. Чтобы изменить их, сначала убери привязку чека.');
@@ -4419,7 +4423,7 @@ function saveExpress(){
     if(prev&&prev.bank){rec.bank=prev.bank;rec.ref=prev.ref;}if(prev&&prev.proOriginals)rec.proOriginals=prev.proOriginals;if(prev&&prev.type===rec.type&&prev.planId&&prev.planMonth){rec.planId=prev.planId;rec.planMonth=prev.planMonth;}
     if (i>=0) next.txs[i] = rec; else next.txs.push(rec);
   } else next.txs.push(rec);
-  learnScan(next,rec);expressPreference(next);if(rec.fx)next.settings.rates[rec.fx.cur]=rec.fx.rate;
+  learnScan(next,rec);expressPreference(next);if(rec.fx&&!editingId&&rec.date===proISO(new Date()))next.settings.rates[rec.fx.cur]=rec.fx.rate;
   try{storage.save(next);DB=next;storageDirty=false;$('storageWarning').hidden=true;if(!editingId)lastExpressCommit={signature,at:Date.now()};}catch(e){if(e.code==='STALE_STORAGE')storageWarning(e);txError('Запись не сохранена: '+e.message);txSaving=false;$('saveBtn').disabled=false;$('saveMoreBtn').disabled=false;return;}
   // Saving a dated record must not navigate away from the selected period.
   clearDraft();const added=!editingId;txSaving=false;$('saveBtn').disabled=false;$('saveMoreBtn').disabled=false;render();
@@ -4517,7 +4521,12 @@ $('baseCurBtn').onclick = () => {
 $('baseCurCancelBtn').onclick = () => baseCurWrap.classList.remove('open');
 baseCurWrap.onclick = e => { if (e.target===baseCurWrap) baseCurWrap.classList.remove('open'); };
 $('baseCurSaveBtn').onclick = () => {
-  if(hybridCommitSetting('cur',pickCur)){baseCurWrap.classList.remove('open');render();}
+  if(pickCur===DB.settings.cur){baseCurWrap.classList.remove('open');return;}
+  const hasMoney=DB.txs.length||DB.plans.length||DB.templates.length||Object.values(DB.budgets).some(n=>Number(n)!==0)||Number(DB.settings.handStart)!==0||Number(DB.settings.proReserve||0)!==0||DB.accounts.some(a=>Number(a.start||0)!==0||Number(a.goal||0)!==0||Number(a.value||0)!==0||a.investmentHistory?.length)||['proDebts','proCreditLines','proCapitalSnapshots','reconciledBalances'].some(k=>DB.settings[k]?.length);
+  if(hasMoney){alert('Основную валюту нельзя менять после внесения финансовых данных: старые суммы окажутся в другой валюте. Создай отдельный валютный счёт. История не изменена.');return;}
+  const old=DB.settings.cur,ratio=rateOf(pickCur),rates=Object.fromEntries(CURRENCIES.filter(c=>c!==pickCur).map(c=>[c,rateOf(c)/ratio]));
+  const next={...DB,settings:{...DB.settings,cur:pickCur,rates},accounts:DB.accounts.map(a=>a.cur===old&&a.kind!=='cash'?{...a,cur:pickCur}:a)};
+  try{storage.save(next);DB=next;baseCurWrap.classList.remove('open');render();}catch(e){if(e.code==='STALE_STORAGE')storageWarning(e);alert('Не удалось изменить валюту: '+e.message);}
 };
 
 // ============ СЧЕТА ============
@@ -4617,9 +4626,9 @@ $('accSaveBtn').onclick=()=>{
   const existing=editingAccId?accById(editingAccId):null;
   try{
     const account={...(existing||{id:uid(),kind:accKind,goal:0,value:0}),name,cur:accCurPick,start:KassaFinance.parseAccountAmount($('accStart').value)};
-    if(existing&&(account.start!==existing.start||account.cur!==(existing.cur||DB.settings.cur))&&DB.txs.some(t=>t.acc===existing.id||t.to===existing.id||t.src===existing.id||t.dst===existing.id)){
-      if(!confirm('Изменение начального остатка или валюты пересчитает историю этого счёта. Если изменился сегодняшний остаток, используй сверку. Всё равно изменить историю?'))return;
-    }
+    const linked=existing&&DB.txs.some(t=>t.acc===existing.id||t.to===existing.id||t.src===existing.id||t.dst===existing.id);
+    if(existing&&account.cur!==(existing.cur||DB.settings.cur)&&(linked||Number(existing.start||0)!==0||Number(existing.value||0)!==0||Number(existing.goal||0)!==0)){throw Error('Нельзя изменить валюту счёта с деньгами или историей. Создай отдельный счёт в нужной валюте и переведи деньги.');}
+    if(linked&&account.start!==existing.start){if(!confirm('Изменение начального остатка пересчитает историю счёта. Если изменился сегодняшний остаток, используй сверку. Всё равно изменить начальный остаток?'))return;}
     if(account.kind==='cash'){const raw=accBankCustom?$('accBankInput').value.trim().replace(/\s+/g,' '):accBankPick;if(accBankCustom&&(!raw||raw.length>60||raw.toLocaleLowerCase('ru-RU')==='другой'))throw Error('Укажи название банка (до 60 символов).');account.bank=knownBanks().find(b=>b.toLocaleLowerCase('ru-RU')===raw.toLocaleLowerCase('ru-RU'))||raw||undefined;}
     else{
       const raw=$('accExtra').value.trim();
