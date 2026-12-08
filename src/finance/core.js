@@ -531,6 +531,36 @@
       return (t.date.slice(0,7)===month||t.date===scheduledDate)&&t.sum===plan.sum&&t.note===plan.name+' (по плану)';
     });
   }
+  // Suggest a link, never silently remove a genuine second income or payment.
+  function planLinkCandidates(record,plans,txs,month=record.date.slice(0,7)){
+    if(!['inc','exp'].includes(record.type)||record.planId)return [];
+    const note=recurringKey(record.note),category=recurringKey(record.cat);
+    return plans.filter(p=>p.id&&p.type===record.type&&recurringKey(p.name)&&
+      [note,category].includes(recurringKey(p.name))&&
+      !planOccurrenceDone(p,month,txs.filter(t=>t.id!==record.id)));
+  }
+  // Monthly plan combines recurring estimates, recorded replacements and
+  // individually entered future operations without counting a linked item twice.
+  function monthlyPlanFact(txs,plans,month,today){
+    const actual=txs.filter(t=>t.date.startsWith(month+'-')&&t.date<=today);
+    const totals={income:0,expense:0,plannedIncome:0,plannedExpense:0};
+    const add=(t,planned)=>{if(t.type==='inc')totals[planned?'plannedIncome':'income']+=Number(t.sum)||0;
+      if(t.type==='exp')totals[planned?'plannedExpense':'expense']+=Number(t.sum)||0;};
+    actual.forEach(t=>add(t,false));
+    const matched=new Set();
+    for(const p of plans){
+      const linked=txs.filter(t=>t.type===p.type&&((p.id&&t.planId===p.id&&t.planMonth===month)||
+        (!t.planId&&t.date.startsWith(month+'-')&&t.note===p.name+' (по плану)'&&t.sum===p.sum)));
+      if(linked.length){linked.forEach(t=>{if(!matched.has(t)){matched.add(t);add(t,true);}});}
+      else if(p.lastDone!==month)add(p,true);
+    }
+    for(const t of txs){
+      if(t.date<=today||!t.date.startsWith(month+'-')||matched.has(t))continue;
+      if(t.planId&&t.planMonth!==month&&plans.some(p=>p.id===t.planId))continue;
+      add(t,true);
+    }
+    return Object.fromEntries(Object.entries(totals).map(([k,v])=>[k,Math.round(v*100)/100]));
+  }
   function recurringExpenses(txs,today){
     const index=d=>Number(d.slice(0,4))*12+Number(d.slice(5,7))-1,current=index(today),groups=new Map();
     for(const t of txs){
@@ -923,5 +953,5 @@
     for(const t of rows){const key=t.date.slice(0,7);if(!months.has(key))months.set(key,[]);months.get(key).push(t);if(t.date<=today)actual.push(t);}
     return {actual,month(year,month){return months.get(String(year).padStart(4,'0')+'-'+String(month+1).padStart(2,'0'))||[];}};
   }
-  return Object.freeze({categoryRows,photoChecksum,parseFiscalReceipt,receiptAlreadyRecorded,reconcileBalance,validateLocalSnapshot,portableBackup,monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,movementAmount,rankCategories,expressPreferences,parseAccountAmount,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,csvRecords,detectBankCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,cashNavigator,simulateCash,creditOverview,comparePeriods,periodReport,financialReport,storageKey,demoDatabase,widgetLayout,reorderWidgetGroup,budgetPulse,expenseSeries,cashAllocation,favoriteTemplates,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,bulkCategory,updateCategoryRule,transferCandidates,mergeTransfer,splitTransfer,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,capitalSnapshot,capitalHistory,recordCapitalSnapshot,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,dataAudit,createStorageAdapter,transactionIndex});
+  return Object.freeze({categoryRows,photoChecksum,parseFiscalReceipt,receiptAlreadyRecorded,reconcileBalance,validateLocalSnapshot,portableBackup,monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,movementAmount,rankCategories,expressPreferences,parseAccountAmount,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,csvRecords,detectBankCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,cashNavigator,simulateCash,creditOverview,comparePeriods,periodReport,financialReport,storageKey,demoDatabase,widgetLayout,reorderWidgetGroup,budgetPulse,expenseSeries,cashAllocation,favoriteTemplates,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,planLinkCandidates,monthlyPlanFact,reviewImport,categoryRule,bulkCategory,updateCategoryRule,transferCandidates,mergeTransfer,splitTransfer,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,capitalSnapshot,capitalHistory,recordCapitalSnapshot,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,dataAudit,createStorageAdapter,transactionIndex});
 });

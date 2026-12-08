@@ -2640,7 +2640,25 @@ function proProjection(horizon=30){
 }
 function proDebts(){return Array.isArray(DB.settings.proDebts)?DB.settings.proDebts:[];}
 function proNetCapital(){return handTotal()+kindTotal('sav')+DB.accounts.filter(a=>a.kind==='inv').reduce((s,a)=>s+(KassaFinance.hasInvestmentValue(a)?balanceInBase(a.value,a.cur):accBalanceBase(a)),0)-proDebts().reduce((s,d)=>s+Number(d.balance||0),0)-(Array.isArray(DB.settings.proCreditLines)?DB.settings.proCreditLines:[]).reduce((s,l)=>s+Number(l.used||0),0);}
-function proPlanFact(year,month){const today=proISO(new Date()),tx=monthTx(year,month).filter(t=>t.date<=today);const sum=(items,type)=>items.filter(t=>t.type===type).reduce((n,t)=>n+Number(t.sum||0),0);return {income:sum(tx,'inc'),expense:sum(tx,'exp'),plannedIncome:sum(DB.plans,'inc'),plannedExpense:sum(DB.plans,'exp')};}
+function proPlanFact(year,month){return KassaFinance.monthlyPlanFact(DB.txs,DB.plans,year+'-'+String(month+1).padStart(2,'0'),proISO(new Date()));}
+function suggestPlanLink(record,txs){
+  const candidates=KassaFinance.planLinkCandidates(record,DB.plans,txs);
+  if(candidates.length!==1)return false;
+  const p=candidates[0],month=record.date.slice(0,7);
+  if(!confirm('Связать операцию «'+(record.note||record.cat)+'» ('+fmt(record.sum)+') с регулярным планом «'+p.name+'» ('+fmt(p.sum)+') за '+month+'? В прогнозе останется только записанная сумма.'))return false;
+  record.planId=p.id;record.planMonth=month;return true;
+}
+function renderPlanLinkReview(){
+  const box=$('proPlanFact'),month=proISO(new Date()).slice(0,7);
+  const candidates=DB.txs.filter(t=>t.date.slice(0,7)>=month&&KassaFinance.planLinkCandidates(t,DB.plans,DB.txs).length===1);
+  if(!candidates.length)return;
+  const note=document.createElement('p');note.className='pro-caption';note.textContent='Есть операции, похожие на регулярные планы. Проверь связи, чтобы исключить двойной учёт.';box.appendChild(note);
+  for(const t of candidates.slice(0,20)){
+    const b=document.createElement('button');b.type='button';b.className='pro-switch';b.textContent='Сверить: '+(t.note||t.cat)+' · '+t.date+' · '+fmt(t.sum);
+    b.onclick=()=>{const rec={...t};if(!suggestPlanLink(rec,DB.txs))return;const next={...DB,txs:DB.txs.map(x=>x.id===t.id?rec:x)};try{storage.save(next);DB=next;render();}catch(e){if(e.code==='STALE_STORAGE')storageWarning(e);alert('Связь не сохранена: '+e.message);}};
+    box.appendChild(b);
+  }
+}
 function proLoanCalculate(principal,annual,months,extra){return KassaFinance.calculateLoan(principal,annual,months,extra);}
 function renderLoanManager(box,debts){
   const today=proISO(new Date()),row=(k,v)=>'<div class="pro-row"><span>'+esc(k)+'</span><strong class="pro-sensitive">'+esc(v)+'</strong></div>';
@@ -2776,12 +2794,13 @@ function renderProPlanning(){
   const p=proProjection(), debts=proDebts();
   const now=new Date(),pf=proPlanFact(now.getFullYear(),now.getMonth());
   const row=(k,v)=>'<div class="pro-row"><span>'+esc(k)+'</span><strong class="pro-sensitive">'+esc(v)+'</strong></div>';
-  $('proPlanning').innerHTML='<div class="pro-block" id="proPlanFact"><h3>План и расходы · '+esc(MONTHS[now.getMonth()])+'</h3>'+row('Доходы по плану',fmt(pf.plannedIncome))+row('Получено',fmt(pf.income))+row('Расходы по плану',fmt(pf.plannedExpense))+row('Потрачено',fmt(pf.expense))+row('Разница расходов с планом',signFmt(pf.plannedExpense-pf.expense))+'<p class="pro-caption">План — сумма регулярных платежей. Фактические суммы — все операции с начала месяца по сегодняшний день. Записи на будущие даты участвуют в прогнозе.</p></div>'+'<div class="pro-block" id="proForecast30"></div>'+
+  $('proPlanning').innerHTML='<div class="pro-block" id="proPlanFact"><h3>План и расходы · '+esc(MONTHS[now.getMonth()])+'</h3>'+row('Доходы по плану',fmt(pf.plannedIncome))+row('Получено',fmt(pf.income))+row('Расходы по плану',fmt(pf.plannedExpense))+row('Потрачено',fmt(pf.expense))+row('Разница расходов с планом',signFmt(pf.plannedExpense-pf.expense))+'<p class="pro-caption">План включает регулярные платежи и отдельно записанные будущие операции. Связанные записи заменяют суммы регулярного плана. Получено и потрачено — только по сегодняшний день.</p></div>'+'<div class="pro-block" id="proForecast30"></div>'+
 
   '<div class="pro-block" id="proPlanPayments"><h3>Ближайшие платежи</h3>'+(p.events.length?p.events.slice(0,15).map(e=>row(e.date.slice(8)+'.'+e.date.slice(5,7)+' · '+e.name,(e.type==='inc'?'+':'−')+fmt(e.sum))).join(''):'<p class="pro-empty">Добавь зарплату и обязательные платежи.</p>')+'<button class="pro-switch" id="proEditPlans">Управлять платежами</button></div>'+
   '<div class="pro-block" id="proDailyPlan"><h3>Бюджет до поступления</h3>'+row('Свободные деньги',fmt(p.available))+row('Предстоящие платежи',fmt(p.obligations))+row('Резерв',fmt(p.reserve))+row('Можно тратить в день',p.next?fmt(p.daily):'Укажи доход')+'<div class="pro-form"><label for="proReserve">Резерв, который нельзя тратить</label><input id="proReserve" type="number" min="0" step="0.01" value="'+p.reserve+'"><button class="pro-switch" id="proSaveReserve">Сохранить резерв</button></div></div>'+
   '<div class="pro-block" id="proSimulator"><h3>Хватит ли денег на покупку?</h3><div class="pro-form"><label for="proPurchase">Стоимость покупки</label><input id="proPurchase" type="number" min="0" step="0.01" placeholder="0"><label for="scenarioIncome">Изменение будущих доходов, %</label><input id="scenarioIncome" type="number" min="-100" max="1000" value="0"><label for="scenarioExpense">Изменение будущих платежей, %</label><input id="scenarioExpense" type="number" min="-100" max="1000" value="0"><label for="scenarioHorizon">Период сравнения</label><select id="scenarioHorizon"><option value="7">7 дней</option><option value="30" selected>30 дней</option><option value="60">60 дней</option><option value="90">90 дней</option></select><div id="proPurchaseResult" aria-live="polite"></div><button type="button" class="pro-switch" id="scenarioCompare">Добавить к сравнению</button><button type="button" class="pro-switch" id="scenarioClear">Очистить сравнение</button><div id="scenarioComparison"></div></div><p class="pro-caption">Покупка моделируется сегодня. Проценты применяются ко всем будущим доходам и платежам выбранного периода. Сравнение хранится до закрытия приложения. Реальные записи изменяются только через форму операций.</p></div>'+
   '<div class="pro-block" id="proDebtBlock"></div>';
+  renderPlanLinkReview();
   const loan=document.createElement('div');loan.className='pro-block';loan.id='proLoanCalc';
   loan.innerHTML='<h3>Кредитный калькулятор</h3><div class="pro-form"><label for="loanPrincipal">Остаток основного долга</label><input id="loanPrincipal" type="number" min="1" inputmode="decimal"><label for="loanAnnual">Годовая ставка, %</label><input id="loanAnnual" type="number" min="0" max="100" step="0.01"><label for="loanMonths">Оставшийся срок, месяцев</label><input id="loanMonths" type="number" min="1" max="600"><label for="loanExtra">Дополнительно каждый месяц</label><input id="loanExtra" type="number" min="0" value="0"><button class="pro-switch" id="loanRun">Рассчитать ежемесячную доплату</button><div id="loanResult" aria-live="polite">Введи условия кредита.</div><h4>Разовое досрочное погашение</h4><label for="loanLump">Взнос сейчас (в основной долг)</label><input id="loanLump" type="number" min="0" step="0.01" value="0" inputmode="decimal"><button type="button" class="pro-switch" id="loanLumpRun">Сравнить два варианта</button><div id="loanLumpResult" aria-live="polite"></div></div><p class="pro-caption">Приблизительный расчёт аннуитетного кредита с сокращением срока. Без комиссий, страховки и ежедневного начисления. Не изменяет баланс.</p>';
   $('proPlanning').appendChild(loan);
@@ -4458,6 +4477,7 @@ function saveExpress(){
     if (i>=0) next.txs[i] = rec; else next.txs.push(rec);
     next.plans=releasePlanOccurrence(next,prev).plans;
   } else next.txs.push(rec);
+  if(!rec.planId&&['inc','exp'].includes(rec.type)&&rec.date.slice(0,7)>=proISO(new Date()).slice(0,7))suggestPlanLink(rec,next.txs);
   learnScan(next,rec);expressPreference(next);if(rec.fx&&!editingId&&rec.date===proISO(new Date()))next.settings.rates[rec.fx.cur]=rec.fx.rate;
   try{storage.save(next);DB=next;storageDirty=false;$('storageWarning').hidden=true;if(!editingId)lastExpressCommit={signature,at:Date.now()};}catch(e){if(e.code==='STALE_STORAGE')storageWarning(e);txError('Запись не сохранена: '+e.message);txSaving=false;$('saveBtn').disabled=false;$('saveMoreBtn').disabled=false;return;}
   // Saving a dated record must not navigate away from the selected period.

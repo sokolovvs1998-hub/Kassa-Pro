@@ -27,3 +27,28 @@ test('legacy exact planned operation is recognized, unrelated transaction is not
  assert.equal(planOccurrenceDone(p,'2026-12',[{type:'exp',note:'Rent',sum:600,date:'2026-12-01'}],'2026-12-01'),false);
 });
 test('explicitly skipped month remains skipped',()=>assert.equal(planOccurrenceDone({lastDone:'2026-11'},'2026-11',[],'2026-11-30'),true));
+
+const {monthlyPlanFact,planLinkCandidates}=require('../src/finance/core.js');
+test('manual future income and expense enter the monthly plan but not actuals',()=>{
+ const rows=[{id:'a',type:'inc',date:'2026-12-20',sum:85000},{id:'b',type:'exp',date:'2026-12-24',sum:12000},{id:'c',type:'inc',date:'2026-12-01',sum:10000}];
+ assert.deepEqual(monthlyPlanFact(rows,[],'2026-12','2026-12-08'),{income:10000,expense:0,plannedIncome:85000,plannedExpense:12000});
+});
+test('linked variable salary replaces estimate exactly once and next month retains estimate',()=>{
+ const p={id:'p',type:'inc',name:'Зарплата',sum:100000};
+ const t={id:'t',type:'inc',cat:'Зарплата',date:'2026-12-20',sum:85000};
+ assert.deepEqual(planLinkCandidates(t,[p],[t]),[p]);
+ const linked={...t,planId:'p',planMonth:'2026-12'};
+ assert.equal(planOccurrenceDone(p,'2026-12',[linked],'2026-12-20'),true);
+ assert.equal(monthlyPlanFact([linked],[p],'2026-12','2026-12-08').plannedIncome,85000);
+ assert.equal(monthlyPlanFact([linked],[p],'2027-01','2026-12-08').plannedIncome,100000);
+ assert.equal(monthlyPlanFact([linked],[p],'2026-12','2026-12-21').income,85000);
+ assert.equal(monthlyPlanFact([linked],[p],'2026-12','2026-12-21').plannedIncome,85000);
+ assert.deepEqual(planLinkCandidates({...t,id:'other'},[p],[linked]),[]);
+});
+test('separate income is retained; ambiguous matching must not be automatic',()=>{
+ const t={id:'t',type:'inc',cat:'Зарплата',date:'2026-12-20',sum:85000};
+ const p={id:'p',type:'inc',name:'Зарплата',sum:100000};
+ assert.equal(monthlyPlanFact([t],[p],'2026-12','2026-12-08').plannedIncome,185000);
+ assert.equal(planLinkCandidates(t,[p,{...p,id:'q'}],[t]).length,2);
+ assert.deepEqual(planLinkCandidates({...t,cat:'Премия'},[p],[t]),[]);
+});
