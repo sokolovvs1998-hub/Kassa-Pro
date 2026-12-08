@@ -937,7 +937,7 @@ for(const [name,engine,width] of [['Chromium',chromium,390],['WebKit',webkit,360
  await page.locator('#tabCap').click();
  const fact=await page.locator('#proPlanFact').textContent();
  assert.match(fact,/Получено\s*500/);assert.match(fact,/Потрачено\s*125/);
- assert.doesNotMatch(fact,/999|1\s?234/);
+ assert.match(fact,/Ожидаемые доходы за месяц/);assert.match(fact,/Ожидаемые расходы за месяц/);
  assert.equal(await page.evaluate(()=>proProjection().events.filter(e=>e.recorded).length),2);
  await page.locator('#tabHistory').click();
  await page.locator('#ledgerAdvanced > summary').click();
@@ -1749,4 +1749,25 @@ for(const [name,engine,width] of [['Chromium',chromium,412],['WebKit',webkit,390
  }
  await page.reload();
  assert.equal(await snapshot(),before);
+}));
+
+for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]])test(name+' variable salary and one-off future operations share a deduplicated plan',async()=>withPage(engine,390,async(page,base)=>{
+ await page.goto(base+'?demo=1');
+ const result=await page.evaluate(()=>{
+  const now=new Date(2027,0,8),month='2027-01',salary={id:'salary',name:'Зарплата',type:'inc',sum:80000,day:15,shift:'none'};
+  DB.settings.cur='₽';DB.settings.handStart=30000;DB.settings.proCreditLines=[];DB.accounts=[];
+  DB.plans=[salary,{id:'rent',name:'Аренда',type:'exp',sum:20000,day:20,shift:'none'}];
+  DB.txs=[{id:'manual',type:'inc',sum:95000,date:'2027-01-16',cat:'Зарплата'}];
+  const model=()=>{const events=proForecastEvents(now,23),summary=proPlanFact(2027,0,now);return {events:events.map(e=>[e.type,e.sum]),summary,balance:everydayMoney(proActualTxs(now)),end:proMonthlyForecast(now,0).ends[0].balance};};
+  const withPlan=model();
+  DB.plans=DB.plans.filter(p=>p.id!=='salary');const withoutPlan=model();
+  DB.plans.unshift(salary);DB.txs=[];const afterDelete=model();
+  DB.txs=[{id:'manual',type:'inc',sum:95000,date:'2027-01-15',cat:'Зарплата'},{id:'second',type:'inc',sum:10000,date:'2027-01-25',cat:'Зарплата'}];const multiple=model();
+  const unchanged=DB.txs.length===2&&DB.plans.length===2;
+  return {withPlan,withoutPlan,afterDelete,multiple,unchanged};
+ });
+ const expected={events:[['inc',95000],['exp',20000]],summary:{income:0,expense:0,plannedIncome:95000,plannedExpense:20000},balance:30000,end:105000};
+ assert.deepEqual(result.withPlan,expected);assert.deepEqual(result.withoutPlan,expected);
+ assert.equal(result.afterDelete.summary.plannedIncome,80000);
+ assert.equal(result.multiple.summary.plannedIncome,105000);assert.equal(result.unchanged,true);
 }));
