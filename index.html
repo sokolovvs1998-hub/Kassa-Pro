@@ -2457,10 +2457,22 @@ function effDate(p, y, m){
 }
 const WD_RU = ['вс','пн','вт','ср','чт','пт','сб'];
 // планы, которые по факту ещё впереди в текущем месяце
+function proPlanOccurrences(year,month,first=-1,last=1){
+  const occurrences=[];
+  for(let m=first;m<=last;m++){
+    const base=new Date(year,month+m,1),ym=proISO(base).slice(0,7);
+    DB.plans.forEach(plan=>occurrences.push({plan,month:ym,date:proISO(effDate(plan,base.getFullYear(),base.getMonth()))}));
+  }
+  return KassaFinance.resolvePlanOccurrences(occurrences,DB.txs);
+}
+function proOccurrenceDone(plan,year,month){
+  const ym=proISO(new Date(year,month,1)).slice(0,7);
+  return proPlanOccurrences(year,month).some(o=>o.plan===plan&&o.month===ym&&o.done);
+}
 function plansLeft(now){
   return DB.plans.filter(p => {
     const e = effDate(p, now.getFullYear(), now.getMonth());
-    return !KassaFinance.planOccurrenceDone(p,proISO(now).slice(0,7),DB.txs,proISO(e)) && e.getMonth()===now.getMonth() && e.getDate() >= now.getDate();
+    return !proOccurrenceDone(p,now.getFullYear(),now.getMonth()) && e.getMonth()===now.getMonth() && e.getDate() >= now.getDate();
   });
 }
 
@@ -2607,17 +2619,14 @@ function proActualFutureEvents(today,horizon){
 }
 function proForecastEvents(today,horizon){
   const events=[];
-  for(let m=-1;m<=Math.ceil(horizon/28)+1;m++){
-    const base=new Date(today.getFullYear(),today.getMonth()+m,1);
-    const ym=proISO(base).slice(0,7);
-    DB.plans.forEach(p=>{
-      if(!Number.isFinite(Number(p.sum))||Number(p.sum)<=0)return;
-      const d=effDate(p,base.getFullYear(),base.getMonth());
-      if(KassaFinance.planOccurrenceDone(p,ym,DB.txs,proISO(d)))return;
-      if(d<today){if(m!==0||p.type==='inc')return;d.setTime(today.getTime());}
-      const day=Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(today.getFullYear(),today.getMonth(),today.getDate()))/86400000);
-      if(day<=horizon)events.push({day,date:proISO(d),name:p.name,type:p.type,sum:Number(p.sum)});
-    });
+  const ym=proISO(today).slice(0,7);
+  for(const o of proPlanOccurrences(today.getFullYear(),today.getMonth(),-1,Math.ceil(horizon/28)+1)){
+    const p=o.plan;
+    if(o.done||!Number.isFinite(Number(p.sum))||Number(p.sum)<=0)continue;
+    const d=new Date(o.date+'T00:00:00');
+    if(d<today){if(o.month!==ym||p.type==='inc')continue;d.setTime(today.getTime());}
+    const day=Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(today.getFullYear(),today.getMonth(),today.getDate()))/86400000);
+    if(day<=horizon)events.push({day,date:proISO(d),name:p.name,type:p.type,sum:Number(p.sum)});
   }
   events.sort((a,b)=>a.day-b.day||(a.type==='exp'?-1:1)-(b.type==='exp'?-1:1));
   KassaFinance.creditForecastEvents(Array.isArray(DB.settings.proCreditLines)?DB.settings.proCreditLines:[],proISO(today),horizon,DB.plans).forEach(e=>events.push(e));
@@ -2640,7 +2649,12 @@ function proProjection(horizon=30){
 }
 function proDebts(){return Array.isArray(DB.settings.proDebts)?DB.settings.proDebts:[];}
 function proNetCapital(){return handTotal()+kindTotal('sav')+DB.accounts.filter(a=>a.kind==='inv').reduce((s,a)=>s+(KassaFinance.hasInvestmentValue(a)?balanceInBase(a.value,a.cur):accBalanceBase(a)),0)-proDebts().reduce((s,d)=>s+Number(d.balance||0),0)-(Array.isArray(DB.settings.proCreditLines)?DB.settings.proCreditLines:[]).reduce((s,l)=>s+Number(l.used||0),0);}
-function proPlanFact(year,month){const today=proISO(new Date()),tx=monthTx(year,month).filter(t=>t.date<=today);const sum=(items,type)=>items.filter(t=>t.type===type).reduce((n,t)=>n+Number(t.sum||0),0);return {income:sum(tx,'inc'),expense:sum(tx,'exp'),plannedIncome:sum(DB.plans,'inc'),plannedExpense:sum(DB.plans,'exp')};}
+function proPlanFact(year,month,now=new Date()){
+  const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const end=new Date(year,month+1,0),key=proISO(end).slice(0,7);
+  const horizon=Math.round((Date.UTC(end.getFullYear(),end.getMonth(),end.getDate())-Date.UTC(today.getFullYear(),today.getMonth(),today.getDate()))/86400000);
+  return KassaFinance.monthlyPlanSummary(DB.txs,horizon>=0?proForecastEvents(today,horizon):[],key,proISO(today));
+}
 function proLoanCalculate(principal,annual,months,extra){return KassaFinance.calculateLoan(principal,annual,months,extra);}
 function renderLoanManager(box,debts){
   const today=proISO(new Date()),row=(k,v)=>'<div class="pro-row"><span>'+esc(k)+'</span><strong class="pro-sensitive">'+esc(v)+'</strong></div>';
@@ -2774,9 +2788,9 @@ let navigatorHorizon=30;
 let cashScenarios=[];
 function renderProPlanning(){
   const p=proProjection(), debts=proDebts();
-  const now=new Date(),pf=proPlanFact(now.getFullYear(),now.getMonth());
+  const now=new Date(),pf=proPlanFact(viewYear,viewMonth,now);
   const row=(k,v)=>'<div class="pro-row"><span>'+esc(k)+'</span><strong class="pro-sensitive">'+esc(v)+'</strong></div>';
-  $('proPlanning').innerHTML='<div class="pro-block" id="proPlanFact"><h3>План и расходы · '+esc(MONTHS[now.getMonth()])+'</h3>'+row('Доходы по плану',fmt(pf.plannedIncome))+row('Получено',fmt(pf.income))+row('Расходы по плану',fmt(pf.plannedExpense))+row('Потрачено',fmt(pf.expense))+row('Разница расходов с планом',signFmt(pf.plannedExpense-pf.expense))+'<p class="pro-caption">План — сумма регулярных платежей. Фактические суммы — все операции с начала месяца по сегодняшний день. Записи на будущие даты участвуют в прогнозе.</p></div>'+'<div class="pro-block" id="proForecast30"></div>'+
+  $('proPlanning').innerHTML='<div class="pro-block" id="proPlanFact"><h3>План и расходы · '+esc(MONTHS[viewMonth]+' '+viewYear)+'</h3>'+row('Ожидаемые доходы за месяц',fmt(pf.plannedIncome))+row('Получено',fmt(pf.income))+row('Ожидаемые расходы за месяц',fmt(pf.plannedExpense))+row('Потрачено',fmt(pf.expense))+row('Ещё предстоит потратить',fmt(roundedMoney(pf.plannedExpense-pf.expense)))+'<p class="pro-caption">Ожидаемые суммы включают факт, операции на будущие даты и оставшиеся регулярные платежи без повторного учёта. Получено и потрачено — только записи по сегодняшний день.</p></div>'+'<div class="pro-block" id="proForecast30"></div>'+
 
   '<div class="pro-block" id="proPlanPayments"><h3>Ближайшие платежи</h3>'+(p.events.length?p.events.slice(0,15).map(e=>row(e.date.slice(8)+'.'+e.date.slice(5,7)+' · '+e.name,(e.type==='inc'?'+':'−')+fmt(e.sum))).join(''):'<p class="pro-empty">Добавь зарплату и обязательные платежи.</p>')+'<button class="pro-switch" id="proEditPlans">Управлять платежами</button></div>'+
   '<div class="pro-block" id="proDailyPlan"><h3>Бюджет до поступления</h3>'+row('Свободные деньги',fmt(p.available))+row('Предстоящие платежи',fmt(p.obligations))+row('Резерв',fmt(p.reserve))+row('Можно тратить в день',p.next?fmt(p.daily):'Укажи доход')+'<div class="pro-form"><label for="proReserve">Резерв, который нельзя тратить</label><input id="proReserve" type="number" min="0" step="0.01" value="'+p.reserve+'"><button class="pro-switch" id="proSaveReserve">Сохранить резерв</button></div></div>'+
@@ -3340,7 +3354,7 @@ function renderDue(){
   const ym = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
   const due = DB.plans.filter(p => {
     const e = effDate(p, now.getFullYear(), now.getMonth());
-    if(KassaFinance.planOccurrenceDone(p,ym,DB.txs,proISO(e)))return false;
+    if(proOccurrenceDone(p,now.getFullYear(),now.getMonth()))return false;
     return e <= now;
   });
   if (!due.length){ box.innerHTML=''; return; }
@@ -3360,7 +3374,7 @@ function renderDue(){
     const p = DB.plans.find(x=>x.id===b.dataset.id);
     const now = new Date();
     const e = effDate(p, now.getFullYear(), now.getMonth());
-    if(!p||KassaFinance.planOccurrenceDone(p,ym,DB.txs,proISO(e)))return;
+    if(!p||proOccurrenceDone(p,now.getFullYear(),now.getMonth()))return;
     const record={id:uid(),type:p.type,sum:p.sum,cat:p.type==='inc'?'Зарплата':'Другое',note:p.name+' (по плану)',planId:p.id,planMonth:ym,date:proISO(e)};
     const next={...DB,txs:[...DB.txs,record]};
     try{storage.save(next);DB=next;storageDirty=false;$('storageWarning').hidden=true;render();showAddedUndo(record);}
@@ -3633,14 +3647,19 @@ function renderSixMonths(){
 // ---- Плановые платежи ----
 function renderPlans(){
   const box = $('plansList');
+  const today=proISO(new Date()),ym=proISO(new Date(viewYear,viewMonth,1)).slice(0,7);
+  const future=monthTx(viewYear,viewMonth).filter(t=>t.date>today&&['inc','exp'].includes(t.type)).sort((a,b)=>a.date.localeCompare(b.date));
+  const futureHtml=future.length?'<h3 class="pro-caption" style="margin:12px 4px">Разовые операции на будущие даты</h3>'+future.map(t=>'<div class="plan"><div class="plan-day"><b class="num">'+esc(t.date.slice(8))+'</b><span>числа</span></div><div class="plan-info"><div class="plan-name">'+esc(t.note||t.cat||'Операция')+'</div><div class="plan-sub">Записано заранее · учтено в прогнозе</div></div><div class="plan-sum num '+t.type+'">'+(t.type==='inc'?'+':'−')+fmt(t.sum)+'</div></div>').join(''):'';
   if (!DB.plans.length){
-    box.innerHTML = `<div class="plans-empty">Добавь регулярные платежи (зарплату, аренду, кредит) — появится прогноз.</div>`;
+    box.innerHTML = futureHtml||'<div class="plans-empty">Добавь регулярные платежи или запиши операцию на будущую дату — появится прогноз.</div>';
     return;
   }
+  const resolved=proPlanOccurrences(viewYear,viewMonth);
   box.innerHTML = [...DB.plans].sort((a,b)=>a.day-b.day).map(p => {
     const e = effDate(p, viewYear, viewMonth);
     const moved = e.getDate() !== Math.min(p.day, new Date(viewYear, viewMonth+1, 0).getDate()) || e.getMonth()!==viewMonth;
-    const sub = moved
+    const occurrence=resolved.find(o=>o.plan===p&&o.month===ym);
+    const sub = occurrence?.record?'В этом месяце уже учтено записью':occurrence?.done?'В этом месяце пропущено':moved
       ? `в этом месяце — ${e.getDate()} ${MONTHS[e.getMonth()].slice(0,3)} (${WD_RU[e.getDay()]})`
       : 'каждый месяц';
     return `
@@ -3652,7 +3671,7 @@ function renderPlans(){
       </div>
       <div class="plan-sum num ${p.type}">${p.type==='inc'?'+':'−'}${fmt(p.sum)}</div>
       <button class="pro-plan-edit" data-id="${esc(p.id)}" aria-label="Изменить план">Изм.</button><button class="tx-del" data-id="${p.id}" aria-label="Удалить план">✕</button>
-    </div>`;}).join('');
+    </div>`;}).join('')+futureHtml;
   box.querySelectorAll('.pro-plan-edit').forEach(b=>b.onclick=()=>{const p=DB.plans.find(x=>x.id===b.dataset.id);if(!p)return;proEditingPlan=p.id;$('pname').value=p.name;$('psum').value=p.sum;$('pday').value=p.day;planShift=p.shift||'none';renderShiftChips();setPlanType(p.type);planWrap.classList.add('open');});
   box.querySelectorAll('.tx-del').forEach(b => b.onclick = () => {
     if (confirm('Удалить этот плановый платёж?')){
