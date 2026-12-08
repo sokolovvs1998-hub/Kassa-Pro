@@ -531,6 +531,50 @@
       return (t.date.slice(0,7)===month||t.date===scheduledDate)&&t.sum===plan.sum&&t.note===plan.name+' (по плану)';
     });
   }
+  // Reconcile an occurrence with at most one ledger record, without modifying history.
+  // Explicit links win. Manual matches must be unique in both directions.
+  function resolvePlanOccurrences(occurrences,txs){
+    const rows=occurrences.map(o=>({...o,record:null,done:false}));
+    const used=new Set();
+    function match(predicate){
+      const proposals=new Map(),counts=new Map();
+      for(const o of rows){
+        if(o.done)continue;
+        const candidates=txs.filter(t=>!used.has(t)&&t.type===o.plan.type&&predicate(o,t));
+        if(candidates.length===1)proposals.set(o,candidates[0]);
+        for(const t of candidates)counts.set(t,(counts.get(t)||0)+1);
+      }
+      for(const [o,t] of proposals)if(counts.get(t)===1){o.record=t;o.done=true;used.add(t);}
+    }
+    const unlinked=t=>!t.planId&&!t.planMonth;
+    const sameMonth=(o,t)=>t.date.slice(0,7)===o.month||t.date.slice(0,7)===o.date.slice(0,7);
+    const noteMatches=(o,t)=>!!recurringKey(o.plan.name)&&recurringKey(t.note)===recurringKey(o.plan.name);
+    const incomeCategory=(o,t)=>o.plan.type==='inc'&&!!recurringKey(o.plan.name)&&recurringKey(t.cat)===recurringKey(o.plan.name);
+    // An explicit link suppresses the template even if multiple ledger records exist;
+    // the recorded transactions themselves are never silently deleted or collapsed.
+    for(const o of rows){
+      const linked=txs.filter(t=>t.type===o.plan.type&&o.plan.id&&t.planId===o.plan.id&&t.planMonth===o.month);
+      if(linked.length){o.record=linked[0];o.done=true;linked.forEach(t=>used.add(t));}
+    }
+    match((o,t)=>unlinked(t)&&sameMonth(o,t)&&t.note===o.plan.name+' (по плану)'&&Number(t.sum)===Number(o.plan.sum));
+    for(const o of rows)if(o.plan.lastDone===o.month)o.done=true;
+    match((o,t)=>unlinked(t)&&t.date===o.date&&noteMatches(o,t));
+    match((o,t)=>unlinked(t)&&sameMonth(o,t)&&noteMatches(o,t));
+    match((o,t)=>unlinked(t)&&t.date===o.date&&incomeCategory(o,t)&&!String(t.note||'').trim());
+    // Salary may move within the month; avoid guessing when there are several
+    // candidates or templates (e.g. advance and salary).
+    match((o,t)=>unlinked(t)&&sameMonth(o,t)&&incomeCategory(o,t)&&recurringKey(o.plan.name)==='зарплата'&&!String(t.note||'').trim());
+    return rows;
+  }
+  function monthlyPlanSummary(txs,events,month,today){
+    const rows=txs.filter(t=>t.date.startsWith(month+'-'));
+    const total=(items,type)=>money(items.filter(t=>t.type===type).reduce((n,t)=>n+cents(Number(t.sum)||0),0));
+    const actual=rows.filter(t=>t.date<=today);
+    const pending=events.filter(e=>!e.recorded&&e.date.startsWith(month+'-'));
+    return {income:total(actual,'inc'),expense:total(actual,'exp'),
+      plannedIncome:money(cents(total(rows,'inc'))+cents(total(pending,'inc'))),
+      plannedExpense:money(cents(total(rows,'exp'))+cents(total(pending,'exp')))};
+  }
   function recurringExpenses(txs,today){
     const index=d=>Number(d.slice(0,4))*12+Number(d.slice(5,7))-1,current=index(today),groups=new Map();
     for(const t of txs){
@@ -923,5 +967,5 @@
     for(const t of rows){const key=t.date.slice(0,7);if(!months.has(key))months.set(key,[]);months.get(key).push(t);if(t.date<=today)actual.push(t);}
     return {actual,month(year,month){return months.get(String(year).padStart(4,'0')+'-'+String(month+1).padStart(2,'0'))||[];}};
   }
-  return Object.freeze({categoryRows,photoChecksum,parseFiscalReceipt,receiptAlreadyRecorded,reconcileBalance,validateLocalSnapshot,portableBackup,monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,movementAmount,rankCategories,expressPreferences,parseAccountAmount,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,csvRecords,detectBankCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,cashNavigator,simulateCash,creditOverview,comparePeriods,periodReport,financialReport,storageKey,demoDatabase,widgetLayout,reorderWidgetGroup,budgetPulse,expenseSeries,cashAllocation,favoriteTemplates,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,reviewImport,categoryRule,bulkCategory,updateCategoryRule,transferCandidates,mergeTransfer,splitTransfer,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,capitalSnapshot,capitalHistory,recordCapitalSnapshot,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,dataAudit,createStorageAdapter,transactionIndex});
+  return Object.freeze({categoryRows,photoChecksum,parseFiscalReceipt,receiptAlreadyRecorded,reconcileBalance,validateLocalSnapshot,portableBackup,monthSummary,calculateLoan,prepaymentScenarios,walletFlow,accountDelta,movementAmount,rankCategories,expressPreferences,parseAccountAmount,validateBackup,dashboardOverview,normalizeWidgetOrder,historyView,ledgerScope,ledgerPage,encodeCsv,csvRecords,detectBankCsv,expenseBreakdown,financeInsights,loanSchedule,forecastCalendar,cashNavigator,simulateCash,creditOverview,comparePeriods,periodReport,financialReport,storageKey,demoDatabase,widgetLayout,reorderWidgetGroup,budgetPulse,expenseSeries,cashAllocation,favoriteTemplates,savingsGoal,recurringExpenses,recurringKey,recurringStatus,planOccurrenceDone,resolvePlanOccurrences,monthlyPlanSummary,reviewImport,categoryRule,bulkCategory,updateCategoryRule,transferCandidates,mergeTransfer,splitTransfer,spendingChanges,hasInvestmentValue,markInvestment,investmentStats,capitalSnapshot,capitalHistory,recordCapitalSnapshot,loanDetails,recordLoanPayment,creditReminders,creditForecastEvents,isEncryptedBackup,backupEnvelope,encryptBackup,decryptBackup,recoveryCheckpoint,dataAudit,createStorageAdapter,transactionIndex});
 });
