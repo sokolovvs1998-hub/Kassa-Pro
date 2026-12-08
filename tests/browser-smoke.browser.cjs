@@ -937,7 +937,10 @@ for(const [name,engine,width] of [['Chromium',chromium,390],['WebKit',webkit,360
  await page.locator('#tabCap').click();
  const fact=await page.locator('#proPlanFact').textContent();
  assert.match(fact,/Получено\s*500/);assert.match(fact,/Потрачено\s*125/);
- assert.doesNotMatch(fact,/999|1\s?234/);
+ const sameMonth=await page.evaluate(()=>DB.txs[0].date.slice(0,7)===DB.txs[2].date.slice(0,7));
+ if(sameMonth){assert.match(fact,/Доходы по плану\s*1\s?234/);assert.match(fact,/Расходы по плану\s*999/);}
+ else {assert.match(fact,/Доходы по плану\s*0/);assert.match(fact,/Расходы по плану\s*0/);}
+ assert.doesNotMatch(fact,/Получено\s*1\s?234|Потрачено\s*999/);
  assert.equal(await page.evaluate(()=>proProjection().events.filter(e=>e.recorded).length),2);
  await page.locator('#tabHistory').click();
  await page.locator('#ledgerAdvanced > summary').click();
@@ -1749,4 +1752,28 @@ for(const [name,engine,width] of [['Chromium',chromium,412],['WebKit',webkit,390
  }
  await page.reload();
  assert.equal(await snapshot(),before);
+}));
+
+for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]])test(name+' confirms variable salary link, updates forecast and restores estimate after deletion',async()=>withPage(engine,390,async(page,base)=>{
+ await page.goto(base);
+ const setup=await page.evaluate(()=>{
+  const now=new Date(),today=proISO(now),future=proISO(new Date(now.getFullYear(),now.getMonth()+1,15)),ym=future.slice(0,7);
+  DB.accounts=[];DB.settings.handStart=30000;DB.settings.cur='₽';DB.settings.proCreditLines=[];
+  DB.plans=[{id:'salary-plan',type:'inc',name:'Зарплата',sum:100000,day:15,shift:'none'}];
+  DB.txs=[{id:'salary-manual',type:'inc',cat:'Зарплата',sum:85000,date:future,scheduledEntry:true}];
+  save();render();return {ym,future,today};
+ });
+ await page.locator('#tabCap').click();
+ const btn=page.locator('#proPlanFact button').filter({hasText:'Сверить: Зарплата'});
+ assert.equal(await btn.count(),1);await btn.click();
+ const result=await page.evaluate(({ym,future})=>{
+  const get=()=>proForecastEvents(new Date(new Date().setHours(0,0,0,0)),90).filter(e=>e.date.startsWith(ym)&&e.type==='inc');
+  const record=DB.txs[0],before=get(),balance=everydayMoney();
+  const linked=record.planId==='salary-plan'&&record.planMonth===ym;
+  record.sum=91000;save();render();const edited=get();
+  const removed=deleteTx(record.id);const restored=get();
+  $('undoBtn').click();const undone=get();
+  return {linked,before:before.map(e=>e.sum),edited:edited.map(e=>e.sum),restored:restored.map(e=>e.sum),undone:undone.map(e=>e.sum),balance,removed,count:DB.txs.length,actual:proActualTxs().length};
+ },setup);
+ assert.deepEqual(result,{linked:true,before:[85000],edited:[91000],restored:[100000],undone:[91000],balance:30000,removed:true,count:1,actual:0});
 }));

@@ -555,7 +555,7 @@
       else if(p.lastDone!==month)add(p,true);
     }
     for(const t of txs){
-      if(t.date<=today||!t.date.startsWith(month+'-')||matched.has(t))continue;
+      if((t.date<=today&&!t.scheduledEntry)||!t.date.startsWith(month+'-')||matched.has(t))continue;
       if(t.planId&&t.planMonth!==month&&plans.some(p=>p.id===t.planId))continue;
       add(t,true);
     }

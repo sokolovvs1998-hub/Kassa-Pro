@@ -2650,13 +2650,19 @@ function suggestPlanLink(record,txs){
 }
 function renderPlanLinkReview(){
   const box=$('proPlanFact'),month=proISO(new Date()).slice(0,7);
-  const candidates=DB.txs.filter(t=>t.date.slice(0,7)>=month&&KassaFinance.planLinkCandidates(t,DB.plans,DB.txs).length===1);
+  const candidates=[];
+  if(!DB.plans.length)return;
+  for(const t of DB.txs){if(t.date.slice(0,7)<month)continue;const matches=KassaFinance.planLinkCandidates(t,DB.plans,DB.txs);if(matches.length)candidates.push({t,matches});if(candidates.length>=20)break;}
   if(!candidates.length)return;
   const note=document.createElement('p');note.className='pro-caption';note.textContent='Есть операции, похожие на регулярные планы. Проверь связи, чтобы исключить двойной учёт.';box.appendChild(note);
-  for(const t of candidates.slice(0,20)){
-    const b=document.createElement('button');b.type='button';b.className='pro-switch';b.textContent='Сверить: '+(t.note||t.cat)+' · '+t.date+' · '+fmt(t.sum);
-    b.onclick=()=>{const rec={...t};if(!suggestPlanLink(rec,DB.txs))return;const next={...DB,txs:DB.txs.map(x=>x.id===t.id?rec:x)};try{storage.save(next);DB=next;render();}catch(e){if(e.code==='STALE_STORAGE')storageWarning(e);alert('Связь не сохранена: '+e.message);}};
-    box.appendChild(b);
+  for(const {t,matches} of candidates){
+    for(const p of matches){
+      const b=document.createElement('button');b.type='button';b.className='pro-switch';b.textContent='Сверить: '+(t.note||t.cat)+' · '+t.date+' · '+fmt(t.sum)+(matches.length>1?' → '+p.name+' ('+p.day+' числа, '+fmt(p.sum)+')':'');
+      b.onclick=()=>{const current=DB.txs.find(x=>x.id===t.id);if(!current||!KassaFinance.planLinkCandidates(current,DB.plans,DB.txs).some(x=>x.id===p.id))return;
+        if(!confirm('Связать операцию на '+current.date+' ('+fmt(current.sum)+') с планом «'+p.name+'» ('+p.day+' числа, '+fmt(p.sum)+')?'))return;
+        const rec={...current,planId:p.id,planMonth:current.date.slice(0,7)};const next={...DB,txs:DB.txs.map(x=>x.id===t.id?rec:x)};try{storage.save(next);DB=next;render();}catch(e){if(e.code==='STALE_STORAGE')storageWarning(e);alert('Связь не сохранена: '+e.message);}};
+      box.appendChild(b);
+    }
   }
 }
 function proLoanCalculate(principal,annual,months,extra){return KassaFinance.calculateLoan(principal,annual,months,extra);}
@@ -4442,6 +4448,7 @@ function buildExpressRecord(){
     if(KassaFinance.receiptAlreadyRecorded(DB.txs,formReceipt,editingId))throw Error('Этот чек уже записан.');
     rec.receiptQr=formReceipt.qr;
   }
+  if(['inc','exp'].includes(rec.type)&&(rec.date>proISO(new Date())||(prevRecord?.type===rec.type&&prevRecord.scheduledEntry===true)))rec.scheduledEntry=true;else delete rec.scheduledEntry;
   attachScan(rec);
   return {rec,prevRecord};
 }

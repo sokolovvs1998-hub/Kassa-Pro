@@ -52,3 +52,23 @@ test('separate income is retained; ambiguous matching must not be automatic',()=
  assert.equal(planLinkCandidates(t,[p,{...p,id:'q'}],[t]).length,2);
  assert.deepEqual(planLinkCandidates({...t,cat:'Премия'},[p],[t]),[]);
 });
+
+test('one-off scheduled entry remains in the monthly plan after its date arrives',()=>{
+ const t={id:'t',type:'inc',date:'2026-12-20',sum:85000,scheduledEntry:true};
+ for(const today of ['2026-12-08','2026-12-20','2026-12-31']){
+  const result=monthlyPlanFact([t],[],'2026-12',today);
+  assert.equal(result.plannedIncome,85000);
+  assert.equal(result.income,today>=t.date?85000:0);
+ }
+ assert.equal(monthlyPlanFact([t],[],'2027-01','2027-01-01').plannedIncome,0);
+});
+test('unlinking or deleting replacement restores recurring estimate without altering other income',()=>{
+ const p={id:'p',type:'inc',name:'Зарплата',sum:100000};
+ const t={id:'t',type:'inc',date:'2026-12-20',sum:85000,planId:'p',planMonth:'2026-12'};
+ const other={id:'bonus',type:'inc',date:'2026-12-22',sum:5000};
+ const calc=rows=>monthlyPlanFact(rows,[p],'2026-12','2026-12-08').plannedIncome;
+ assert.equal(calc([t,other]),90000);
+ assert.equal(calc([{...t,sum:91000},other]),96000);
+ assert.equal(calc([other]),105000);
+ assert.equal(calc([{...t,date:'2027-01-20',planMonth:'2027-01'},other]),105000);
+});
