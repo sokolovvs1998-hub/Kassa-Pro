@@ -1764,8 +1764,14 @@ for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]])test(name+'
   save();render();return {ym,future,today};
  });
  await page.locator('#tabCap').click();
+ await page.locator('[data-plan-section="forecast"]').click();
  const btn=page.locator('#proPlanFact button').filter({hasText:'Сверить: Зарплата'});
- assert.equal(await btn.count(),1);await btn.click();
+ assert.equal(await btn.count(),1);assert.equal(await btn.isVisible(),true);await btn.click();
+ await page.reload();
+ assert.equal(await page.evaluate(()=>DB.txs[0].planId==='salary-plan'&&DB.txs[0].scheduledEntry===true),true,'link persists after reload');
+ await page.locator('#tabCap').click();
+ await page.locator('[data-plan-section="forecast"]').click();
+ assert.equal(await btn.count(),0,'linked record no longer offered');
  const result=await page.evaluate(({ym,future})=>{
   const get=()=>proForecastEvents(new Date(new Date().setHours(0,0,0,0)),90).filter(e=>e.date.startsWith(ym)&&e.type==='inc');
   const record=DB.txs[0],before=get(),balance=everydayMoney();
